@@ -10,7 +10,8 @@ type ServerRequestOptions = {
   baseUrl?: string;
   data?: unknown;
   headers?: HeadersInit;
-  forwardCookies?: boolean;
+  forwardCookieNames?: string[];
+  cache?: RequestCache;
   errorTitle?: string;
 };
 
@@ -48,7 +49,8 @@ export async function serverRequest<T>({
   baseUrl,
   data,
   headers: requestHeaders,
-  forwardCookies = false,
+  forwardCookieNames = [],
+  cache = 'no-store',
   errorTitle = '',
 }: ServerRequestOptions): Promise<ApiResponse<T>> {
   try {
@@ -68,11 +70,14 @@ export async function serverRequest<T>({
       }
     }
 
-    if (forwardCookies) {
+    if (forwardCookieNames.length > 0) {
       const cookieStore = await cookies();
-      const cookieHeader = cookieStore
-        .getAll()
-        .map(({ name, value }) => `${name}=${value}`)
+      const cookieHeader = forwardCookieNames
+        .map((name) => {
+          const cookie = cookieStore.get(name);
+          return cookie ? `${cookie.name}=${cookie.value}` : null;
+        })
+        .filter((cookie): cookie is string => cookie !== null)
         .join('; ');
 
       if (cookieHeader) {
@@ -84,7 +89,7 @@ export async function serverRequest<T>({
       method: method.toUpperCase(),
       headers,
       body,
-      cache: 'no-store',
+      cache,
     });
 
     const result = (await response.json().catch(() => null)) as ApiResponse<T> | null;
