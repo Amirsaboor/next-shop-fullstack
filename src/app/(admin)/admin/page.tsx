@@ -95,9 +95,9 @@ export default async function AdminDashboardPage() {
       icon: 'receipt',
     },
     {
-      title: 'مشتریان',
+      title: 'کل کاربران',
       value: formatNumber(statsData.users.total),
-      note: 'تعداد کل حساب‌های کاربری',
+      note: 'مجموع حساب‌های ثبت‌شده',
       icon: 'users',
     },
   ];
@@ -341,22 +341,6 @@ export default async function AdminDashboardPage() {
         </article>
       </section>
 
-      <section className="flex flex-col gap-3 rounded-2xl border border-[#ffe0d4] bg-gradient-to-l from-[#fff4ef] to-white p-5 dark:border-[#ff5a1f]/15 dark:from-[#ff5a1f]/[0.08] dark:to-[#191d24] sm:flex-row sm:items-center sm:justify-between sm:px-6">
-        <div>
-          <p className="text-xs font-bold text-[#343941] dark:text-white">
-            می‌خواهید فروشگاه را از دید مشتری بررسی کنید؟
-          </p>
-          <p className="mt-1 text-[10px] leading-6 text-[#9299a3] dark:text-white/40">
-            برای مشاهده صفحه اصلی فروشگاه از لینک زیر استفاده کنید.
-          </p>
-        </div>
-        <Link
-          href="/"
-          className="inline-flex w-fit items-center gap-2 rounded-xl bg-[#ff5a1f] px-4 py-2.5 text-[10px] font-bold text-white shadow-lg shadow-[#ff5a1f]/15 transition hover:-translate-y-0.5 hover:bg-[#ed4c14]"
-        >
-          مشاهده فروشگاه <AppIcon name="arrow" size={15} />
-        </Link>
-      </section>
     </div>
   );
 }
