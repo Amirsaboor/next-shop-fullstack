@@ -1,4 +1,6 @@
 import AppIcon from '@/components/ui/AppIcon';
+import { serverRequest } from '@/lib/api/server-request';
+import { DashboardStats } from '@/modules/dashboard/types/dashboard.types';
 import Link from 'next/link';
 
 const quickLinks = [
@@ -22,8 +24,16 @@ const quickLinks = [
   },
 ];
 
+  const response = await serverRequest<DashboardStats>({
+    url: '/api/admin/dashboard',
+    forwardCookieNames: ['shop_session'],
+    errorTitle: 'دریافت اطلاعات داشبورد',
+  });
+  const statsData = response.data;
+  console.log('state : ', statsData);
+
 const stats = [
-  { title: 'کل محصولات', value: '—', note: 'آمار پس از اتصال داده‌ها', icon: 'box' },
+  { title: 'کل محصولات', value: statsData?.products?.total, note: 'آمار پس از اتصال داده‌ها', icon: 'box' },
   { title: 'دسته‌بندی‌ها', value: '—', note: 'گروه‌ها و زیرگروه‌ها', icon: 'layers' },
   { title: 'سفارش‌ها', value: '—', note: 'سفارش‌های ثبت‌شده', icon: 'receipt' },
   { title: 'مشتریان', value: '—', note: 'حساب‌های ثبت‌نام‌شده', icon: 'users' },
@@ -43,7 +53,9 @@ function EmptyState({ title, description }: { title: string; description: string
   );
 }
 
-export default function AdminDashboardPage() {
+export default async function AdminDashboardPage() {
+
+
   return (
     <div className="space-y-6">
       <section className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
@@ -188,7 +200,9 @@ export default function AdminDashboardPage() {
               مدیریتی را مرحله‌به‌مرحله فعال می‌کنیم.
             </p>
             <div className="mt-6 flex items-center justify-between border-t border-[#eef0f3] pt-4 dark:border-white/10">
-              <span className="text-[10px] text-[#9299a3] dark:text-white/45">مرحله بعدی توسعه</span>
+              <span className="text-[10px] text-[#9299a3] dark:text-white/45">
+                مرحله بعدی توسعه
+              </span>
               <span className="rounded-lg bg-[#f3f4f6] px-3 py-2 text-[10px] font-semibold text-[#6f7782] dark:bg-white/10 dark:text-white/80">
                 مدیریت محصولات
               </span>
