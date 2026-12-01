@@ -75,6 +75,10 @@ export default async function AdminDashboardPage() {
 
   const statsData = response.data;
 
+  if (!statsData) {
+    throw new Error('اطلاعات داشبورد از سرور دریافت نشد');
+  }
+
   const stats = [
     {
       title: 'کل محصولات',
