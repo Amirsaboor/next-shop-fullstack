@@ -7,7 +7,6 @@ type RequestMethod = 'get' | 'post' | 'put' | 'patch' | 'delete';
 type ServerRequestOptions = {
   method?: RequestMethod;
   url: string;
-  baseUrl?: string;
   data?: unknown;
   headers?: HeadersInit;
   forwardCookieNames?: string[];
@@ -27,26 +26,23 @@ type ServerRequestError = Error & {
   responseData?: unknown;
 };
 
-function resolveRequestUrl(url: string, baseUrl?: string) {
+function resolveRequestUrl(url: string) {
   try {
     return new URL(url);
   } catch {
-    const apiBaseUrl = baseUrl ?? process.env.BACKEND_API_URL;
+    const appUrl = process.env.APP_URL;
 
-    if (!apiBaseUrl) {
-      throw new Error(
-        'BACKEND_API_URL is not defined. Provide baseUrl or set it in the environment.',
-      );
+    if (!appUrl) {
+      throw new Error('APP_URL is not defined in the environment.');
     }
 
-    return new URL(url.replace(/^\/+/, ''), `${apiBaseUrl.replace(/\/+$/, '')}/`);
+    return new URL(url, `${appUrl.replace(/\/+$/, '')}/`);
   }
 }
 
 export async function serverRequest<T>({
   method = 'get',
   url,
-  baseUrl,
   data,
   headers: requestHeaders,
   forwardCookieNames = [],
@@ -85,7 +81,7 @@ export async function serverRequest<T>({
       }
     }
 
-    const response = await fetch(resolveRequestUrl(url, baseUrl), {
+    const response = await fetch(resolveRequestUrl(url), {
       method: method.toUpperCase(),
       headers,
       body,
