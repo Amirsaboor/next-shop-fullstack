@@ -105,10 +105,11 @@ export async function serverRequest<T>({
   } catch (error) {
     const requestError = error as ServerRequestError;
 
-    console.error(
-      `خطا در ${errorTitle || url}:`,
-      requestError.responseData ?? requestError.message,
-    );
+    console.error(`خطا در ${errorTitle || url}:`, {
+      message: requestError.message,
+      status: requestError.status,
+      responseData: requestError.responseData,
+    });
 
     throw error;
   }
