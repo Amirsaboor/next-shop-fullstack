@@ -130,7 +130,7 @@ export async function getAdminUserDetails(userId: string) {
     cart: cart
       ? {
           items: cart.items,
-          itemCount: cart.items.reduce<number>((total: number, item: { quantity: number }) => total + item.quantity, 0),
+          itemCount: cart.items.reduce((total: number, item: { quantity: number }) => total + item.quantity, 0),
           updatedAt: cart.updatedAt,
         }
       : { items: [], itemCount: 0, updatedAt: null },
