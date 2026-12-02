@@ -1,11 +1,9 @@
 import 'server-only';
-import { promisify } from 'node:util';
-import { randomBytes, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto';
+import { timingSafeEqual } from 'node:crypto';
 
 import { AppError } from '@/lib/errors/app-error';
 import User from '@/modules/users/models/user.model';
-
-const scrypt = promisify(scryptCallback);
+import { hashPassword, verifyPassword } from '@/lib/auth/password';
 
 type RegisterInput = {
   firstName: string;
@@ -20,22 +18,6 @@ type LoginInput = {
   identifier: string;
   password: string;
 };
-
-async function hashPassword(password: string) {
-  const salt = randomBytes(16).toString('hex');
-  const derivedKey = (await scrypt(password, salt, 64)) as Buffer;
-  return `${salt}:${derivedKey.toString('hex')}`;
-}
-
-async function verifyPassword(password: string, storedHash: string) {
-  const [salt, key] = storedHash.split(':');
-  if (!salt || !key) return false;
-
-  const storedKey = Buffer.from(key, 'hex');
-  const derivedKey = (await scrypt(password, salt, storedKey.length)) as Buffer;
-
-  return storedKey.length === derivedKey.length && timingSafeEqual(storedKey, derivedKey);
-}
 
 function normalizeMobile(mobile: string) {
   return mobile.replace(/[\s-]/g, '');
