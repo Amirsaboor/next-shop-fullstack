@@ -1,12 +1,27 @@
-import { NextResponse } from 'next/server';
+import { connection, NextResponse } from 'next/server';
 import { z } from 'zod';
 
 import { handleApiError } from '@/lib/api/handle-api-error';
 import { requireAdmin } from '@/lib/auth/require-admin';
-import { updateUserStatus } from '@/modules/users/services/user.service';
+import { getAdminUserDetails, updateUserStatus } from '@/modules/users/services/user.service';
 
 type RouteContext = { params: Promise<{ id: string }> };
 const updateSchema = z.object({ isActive: z.boolean() }).strict();
+
+
+export async function GET(_request: Request, { params }: RouteContext) {
+  await connection();
+
+  try {
+    await requireAdmin();
+    const { id } = await params;
+    const user = await getAdminUserDetails(id);
+
+    return NextResponse.json({ success: true, data: user });
+  } catch (error) {
+    return handleApiError(error, 'GET /api/admin/users/[id] error:', 'خطا در دریافت اطلاعات کاربر');
+  }
+}
 
 export async function PATCH(request: Request, { params }: RouteContext) {
   try {
