@@ -43,12 +43,12 @@ export async function GET(request: Request) {
 
 
 const createSchema = z.object({
-  firstName: z.string().trim().min(2).max(60),
-  lastName: z.string().trim().min(2).max(60),
-  username: z.string().trim().min(3).max(30).regex(/^[a-zA-Z0-9_.-]+$/, 'نام کاربری فقط می‌تواند شامل حروف انگلیسی، اعداد و نقطه، خط تیره یا زیرخط باشد.'),
-  mobile: z.string().trim().regex(/^09\d{9}$/),
-  email: z.string().trim().email().max(254),
-  password: z.string().min(8).max(128),
+  firstName: z.string().trim().min(2, 'نام باید حداقل ۲ کاراکتر باشد').max(60, 'نام نمی‌تواند بیشتر از ۶۰ کاراکتر باشد'),
+  lastName: z.string().trim().min(2, 'نام خانوادگی باید حداقل ۲ کاراکتر باشد').max(60, 'نام خانوادگی نمی‌تواند بیشتر از ۶۰ کاراکتر باشد'),
+  username: z.string().trim().min(3, 'نام کاربری باید حداقل ۳ کاراکتر باشد').max(30, 'نام کاربری نمی‌تواند بیشتر از ۳۰ کاراکتر باشد').regex(/^[a-zA-Z0-9_.-]+$/, 'نام کاربری فقط می‌تواند شامل حروف انگلیسی، اعداد و نقطه، خط تیره یا زیرخط باشد.'),
+  mobile: z.string().trim().regex(/^09\d{9}$/, 'شماره موبایل باید با ۰۹ شروع شود و ۱۱ رقم باشد.'),
+  email: z.string().trim().email('لطفاً یک آدرس ایمیل معتبر وارد کنید').max(254, 'ایمیل نمی‌تواند بیشتر از ۲۵۴ کاراکتر باشد'),
+  password: z.string().min(8, 'رمز عبور باید حداقل ۸ کاراکتر باشد').max(128, 'رمز عبور نمی‌تواند بیشتر از ۱۲۸ کاراکتر باشد'),
   role: z.enum(['customer', 'admin', 'super_admin']).optional(),
 }).strict();
 
