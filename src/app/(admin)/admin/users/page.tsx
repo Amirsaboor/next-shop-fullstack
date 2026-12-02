@@ -721,7 +721,6 @@ export default function UsersPage() {
                 ×
               </button>
               </div>
-            </div>
 
             {modalMode === 'view' && deleteConfirm && selected && (
               <div className="mt-5 rounded-2xl border border-rose-200 bg-rose-50 p-4 dark:border-rose-500/20 dark:bg-rose-500/[0.07]">
