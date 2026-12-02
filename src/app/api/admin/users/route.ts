@@ -34,7 +34,11 @@ export async function GET(request: Request) {
       success: true,
       data: result.items,
       pagination: result.pagination,
-      permissions: { canManageSuperAdmins: admin.user.role === 'super_admin' },
+      permissions: {
+        canManageSuperAdmins: admin.user.role === 'super_admin',
+        currentAdminId: admin.userId,
+        canDeleteAdmins: admin.user.role === 'super_admin',
+      },
     });
   } catch (error) {
     return handleApiError(error, 'GET /api/admin/users error:', 'خطا در دریافت کاربران');
