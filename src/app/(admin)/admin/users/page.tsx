@@ -657,7 +657,7 @@ export default function UsersPage() {
             aria-labelledby="user-modal-title"
             className="my-auto max-h-[calc(100dvh-1rem)] w-full max-w-4xl overflow-x-hidden overflow-y-auto overscroll-contain rounded-2xl border border-white/70 bg-[#f8f9fb] p-3 text-[#17191d] shadow-2xl dark:border-white/10 dark:bg-[#1c2028] dark:text-white sm:max-h-[92vh] sm:rounded-3xl sm:p-5 md:p-7"
           >
-            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#e9ebef] pb-4 dark:border-white/10 sm:pb-5">
+            <div className="flex flex-col items-stretch gap-3 border-b border-[#e9ebef] pb-4 dark:border-white/10 sm:flex-row sm:items-start sm:justify-between sm:gap-3 sm:pb-5">
               <div className="flex items-center gap-3">
                 <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#fff0e9] text-lg font-bold text-[#ff5a1f]">
                   {modalMode === 'create' ? '＋' : selected?.firstName.slice(0, 1)}
@@ -670,7 +670,7 @@ export default function UsersPage() {
                   {selected && <p className="mt-1 text-[10px] text-[#9299a3]">@{selected.username}</p>}
                 </div>
               </div>
-              <div className="flex flex-wrap items-center justify-end gap-2">
+              <div className="flex w-full items-center gap-2 sm:w-auto sm:justify-end">
                 {modalMode === 'view' && selected && selected._id !== currentAdminId &&
                   (selected.role === 'customer' || canManageSuperAdmins) && (
                     <button
@@ -679,7 +679,7 @@ export default function UsersPage() {
                         setDeleteError('');
                         setDeleteConfirm(true);
                       }}
-                      className="rounded-xl border border-rose-200 px-4 py-2 text-[10px] font-semibold text-rose-600 transition hover:bg-rose-50 dark:border-rose-500/20 dark:text-rose-400 dark:hover:bg-rose-500/10"
+                      className="flex-1 whitespace-nowrap rounded-xl border border-rose-200 px-3 py-2.5 text-center text-[10px] font-semibold text-rose-600 transition hover:bg-rose-50 dark:border-rose-500/20 dark:text-rose-400 dark:hover:bg-rose-500/10 sm:flex-none sm:px-4"
                     >
                       حذف کاربر
                     </button>
@@ -703,7 +703,7 @@ export default function UsersPage() {
                       setDeleteError('');
                       setModalMode('edit');
                     }}
-                    className="rounded-xl bg-[#ff5a1f] px-4 py-2 text-[10px] font-semibold text-white"
+                    className="flex-1 whitespace-nowrap rounded-xl bg-[#ff5a1f] px-3 py-2.5 text-center text-[10px] font-semibold text-white sm:flex-none sm:px-4"
                   >ویرایش</button>
                 )}
                 <button
