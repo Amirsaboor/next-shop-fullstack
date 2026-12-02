@@ -657,7 +657,7 @@ export default function UsersPage() {
             aria-labelledby="user-modal-title"
             className="my-auto max-h-[calc(100dvh-1rem)] w-full max-w-4xl overflow-x-hidden overflow-y-auto overscroll-contain rounded-2xl border border-white/70 bg-[#f8f9fb] p-3 text-[#17191d] shadow-2xl dark:border-white/10 dark:bg-[#1c2028] dark:text-white sm:max-h-[92vh] sm:rounded-3xl sm:p-5 md:p-7"
           >
-            <div className="flex flex-col items-stretch gap-3 border-b border-[#e9ebef] pb-4 dark:border-white/10 sm:flex-row sm:items-start sm:justify-between sm:gap-3 sm:pb-5">
+            <div className="relative flex flex-col items-stretch gap-3 border-b border-[#e9ebef] pb-4 pl-10 dark:border-white/10 sm:flex-row sm:items-start sm:justify-between sm:gap-3 sm:pb-5 sm:pl-0">
               <div className="flex items-center gap-3">
                 <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#fff0e9] text-lg font-bold text-[#ff5a1f]">
                   {modalMode === 'create' ? '＋' : selected?.firstName.slice(0, 1)}
@@ -706,7 +706,8 @@ export default function UsersPage() {
                     className="flex-1 whitespace-nowrap rounded-xl bg-[#ff5a1f] px-3 py-2.5 text-center text-[10px] font-semibold text-white sm:flex-none sm:px-4"
                   >ویرایش</button>
                 )}
-                <button
+              </div>
+              <button
                 type="button"
                 onClick={() => {
                   setModalMode(null);
@@ -715,10 +716,10 @@ export default function UsersPage() {
                   setDeleteError('');
                 }}
                 aria-label="بستن"
-                className="rounded-xl border border-[#e5e8ed] px-3 py-2 text-lg text-[#7d8591] hover:text-[#ff5a1f] dark:border-white/10"
-                >
-                  ×
-                </button>
+                className="absolute left-0 top-0 flex h-9 w-9 items-center justify-center rounded-full text-2xl font-semibold leading-none text-rose-500 transition hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10 sm:left-auto sm:right-0"
+              >
+                ×
+              </button>
               </div>
             </div>
 
