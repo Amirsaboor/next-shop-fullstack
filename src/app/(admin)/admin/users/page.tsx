@@ -503,6 +503,8 @@ export default function UsersPage() {
                   <tr
                     key={user._id}
                     onClick={() => {
+                      setDeleteConfirm(false);
+                      setDeleteError('');
                       setSelected(user);
                       setModalMode('view');
                       setActiveTab('overview');
@@ -563,6 +565,8 @@ export default function UsersPage() {
                         type="button"
                         onClick={(event) => {
                           event.stopPropagation();
+                          setDeleteConfirm(false);
+                          setDeleteError('');
                           setSelected(user);
                           setModalMode('view');
                           setActiveTab('overview');
@@ -641,6 +645,8 @@ export default function UsersPage() {
             if (event.target === event.currentTarget) {
               setModalMode(null);
               setSelected(null);
+              setDeleteConfirm(false);
+              setDeleteError('');
             }
           }}
         >
@@ -699,7 +705,12 @@ export default function UsersPage() {
                 )}
                 <button
                 type="button"
-                onClick={() => { setModalMode(null); setSelected(null); }}
+                onClick={() => {
+                  setModalMode(null);
+                  setSelected(null);
+                  setDeleteConfirm(false);
+                  setDeleteError('');
+                }}
                 aria-label="بستن"
                 className="rounded-xl border border-[#e5e8ed] px-3 py-2 text-lg text-[#7d8591] hover:text-[#ff5a1f] dark:border-white/10"
                 >
