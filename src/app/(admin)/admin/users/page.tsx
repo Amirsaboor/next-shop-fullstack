@@ -62,6 +62,7 @@ export default function UsersPage() {
   const [status, setStatus] = useState<'all' | 'active' | 'inactive'>('all');
   const [page, setPage] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
+  const [reloadKey, setReloadKey] = useState(0);
   const [error, setError] = useState('');
   const [selected, setSelected] = useState<User | null>(null);
 
@@ -110,7 +111,7 @@ export default function UsersPage() {
     return () => {
       isCurrent = false;
     };
-  }, [requestClient, page, search, role, status]);
+  }, [requestClient, page, search, role, status, reloadKey]);
 
   const resetFilters = () => {
     setSearch('');
@@ -321,7 +322,7 @@ export default function UsersPage() {
               <p className="text-xs font-semibold text-rose-500">{error}</p>
               <button
                 type="button"
-                onClick={() => setPage((current) => current)}
+                onClick={() => setReloadKey((current) => current + 1)}
                 className="mt-3 text-[10px] font-semibold text-[#ff5a1f]"
               >
                 تلاش مجدد
