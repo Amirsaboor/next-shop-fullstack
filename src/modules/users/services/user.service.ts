@@ -18,7 +18,7 @@ export async function getAdminUsers(options: {
 }) {
   const page = Math.max(1, Math.floor(options.page ?? 1));
   const limit = Math.min(100, Math.max(1, Math.floor(options.limit ?? 12)));
-  const filter: Record<string, unknown> = {};
+  const filter: Record<string, unknown> = { deletedAt: null };
 
   if (options.role && options.role !== 'all') filter.role = options.role;
   if (options.status === 'active') filter.isActive = true;
@@ -67,14 +67,14 @@ export async function updateUserStatus(
     throw new AppError('امکان غیرفعال کردن حساب کاربری خودتان وجود ندارد', 400);
   }
 
-  const targetUser = await User.findById(userId).select('role').lean();
+  const targetUser = await User.findOne({ _id: userId, deletedAt: null }).select('role').lean();
   if (!targetUser) throw new AppError('کاربر موردنظر پیدا نشد', 404);
   if (!isActive && targetUser.role !== 'customer' && currentAdminRole !== 'super_admin') {
     throw new AppError('فقط مدیر ارشد می‌تواند حساب مدیران را غیرفعال کند', 403);
   }
 
-  const user = await User.findByIdAndUpdate(
-    userId,
+  const user = await User.findOneAndUpdate(
+    { _id: userId, deletedAt: null },
     { $set: { isActive } },
     { new: true, runValidators: true },
   )
@@ -91,7 +91,7 @@ export async function getAdminUserDetails(userId: string) {
     throw new AppError('شناسه کاربر معتبر نیست', 400);
   }
 
-  const user = await User.findById(userId)
+  const user = await User.findOne({ _id: userId, deletedAt: null })
     .select('firstName lastName username mobile email role isActive createdAt updatedAt')
     .lean();
 
@@ -150,7 +150,7 @@ export async function getAdminUserOrders(userId: string, page = 1, limit = 10) {
     throw new AppError('شناسه کاربر معتبر نیست', 400);
   }
 
-  const userExists = await User.exists({ _id: userId });
+  const userExists = await User.exists({ _id: userId, deletedAt: null });
   if (!userExists) throw new AppError('کاربر موردنظر پیدا نشد', 404);
 
   const safePage = Math.max(1, Math.floor(page));
@@ -268,7 +268,7 @@ export async function updateAdminUser(
     throw new AppError('شناسه کاربر معتبر نیست', 400);
   }
 
-  const targetUser = await User.findById(userId).select('role').lean();
+  const targetUser = await User.findOne({ _id: userId, deletedAt: null }).select('role').lean();
   if (!targetUser) throw new AppError('کاربر موردنظر پیدا نشد', 404);
 
   if (targetUser.role === 'super_admin' && currentAdminRole !== 'super_admin') {
@@ -308,12 +308,51 @@ export async function updateAdminUser(
   if (input.role) update.role = input.role;
   if (typeof input.isActive === 'boolean') update.isActive = input.isActive;
 
-  const user = await User.findByIdAndUpdate(
-    userId,
+  const user = await User.findOneAndUpdate(
+    { _id: userId, deletedAt: null },
     { $set: update },
     { new: true, runValidators: true },
   ).select('firstName lastName username mobile email role isActive createdAt updatedAt').lean();
 
   if (!user) throw new AppError('کاربر موردنظر پیدا نشد', 404);
   return user;
+}
+
+
+export async function deleteAdminUser(
+  userId: string,
+  currentAdminId: string,
+  currentAdminRole: 'admin' | 'super_admin',
+) {
+  if (!mongoose.isObjectIdOrHexString(userId)) {
+    throw new AppError('شناسه کاربر معتبر نیست', 400);
+  }
+
+  if (userId === currentAdminId) {
+    throw new AppError('امکان حذف حساب کاربری خودتان وجود ندارد', 400);
+  }
+
+  const targetUser = await User.findOne({ _id: userId, deletedAt: null })
+    .select('role')
+    .lean();
+
+  if (!targetUser) {
+    throw new AppError('کاربر موردنظر پیدا نشد یا قبلاً حذف شده است', 404);
+  }
+
+  if (targetUser.role !== 'customer' && currentAdminRole !== 'super_admin') {
+    throw new AppError('فقط مدیر ارشد می‌تواند حساب مدیران را حذف کند', 403);
+  }
+
+  const deletedUser = await User.findOneAndUpdate(
+    { _id: userId, deletedAt: null },
+    { $set: { isActive: false, deletedAt: new Date() } },
+    { new: true, runValidators: true },
+  ).select('_id deletedAt').lean();
+
+  if (!deletedUser) {
+    throw new AppError('کاربر موردنظر پیدا نشد یا قبلاً حذف شده است', 404);
+  }
+
+  return { id: deletedUser._id.toString(), deletedAt: deletedUser.deletedAt };
 }
