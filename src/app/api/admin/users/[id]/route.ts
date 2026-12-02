@@ -48,6 +48,7 @@ const profileUpdateSchema = z.object({
   mobile: z.string().trim().regex(/^09\d{9}$/, 'شماره موبایل باید با ۰۹ شروع شود و ۱۱ رقم باشد.'),
   email: z.string().trim().email('لطفاً یک آدرس ایمیل معتبر وارد کنید').max(254, 'ایمیل نمی‌تواند بیشتر از ۲۵۴ کاراکتر باشد'),
   role: z.enum(['customer', 'admin', 'super_admin']).optional(),
+  isActive: z.boolean(),
 }).strict();
 
 export async function PUT(request: Request, { params }: RouteContext) {
