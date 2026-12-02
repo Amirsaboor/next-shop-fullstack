@@ -142,3 +142,39 @@ export async function getAdminUserDetails(userId: string) {
     },
   };
 }
+
+
+export async function getAdminUserOrders(userId: string, page = 1, limit = 10) {
+  if (!mongoose.isObjectIdOrHexString(userId)) {
+    throw new AppError('شناسه کاربر معتبر نیست', 400);
+  }
+
+  const userExists = await User.exists({ _id: userId });
+  if (!userExists) throw new AppError('کاربر موردنظر پیدا نشد', 404);
+
+  const safePage = Math.max(1, Math.floor(page));
+  const safeLimit = Math.min(50, Math.max(1, Math.floor(limit)));
+  const filter = { user: new mongoose.Types.ObjectId(userId) };
+
+  const [items, total] = await Promise.all([
+    Order.find(filter)
+      .sort({ createdAt: -1 })
+      .skip((safePage - 1) * safeLimit)
+      .limit(safeLimit)
+      .select('orderNumber items subtotal shippingCost discount total currency status payment createdAt updatedAt')
+      .lean(),
+    Order.countDocuments(filter),
+  ]);
+
+  return {
+    items,
+    pagination: {
+      page: safePage,
+      limit: safeLimit,
+      total,
+      totalPages: Math.ceil(total / safeLimit),
+      hasNextPage: safePage * safeLimit < total,
+      hasPreviousPage: safePage > 1,
+    },
+  };
+}
