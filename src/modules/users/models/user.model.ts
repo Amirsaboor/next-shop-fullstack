@@ -31,6 +31,7 @@ export const userSchema = new Schema(
       required: true,
     },
     isActive: { type: Boolean, default: true },
+    deletedAt: { type: Date, default: null, index: true },
   },
   { timestamps: true },
 );
