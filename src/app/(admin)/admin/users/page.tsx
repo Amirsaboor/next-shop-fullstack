@@ -5,6 +5,7 @@ import { useRequestClient } from '@/hooks/use-request-client';
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 type UserRole = 'customer' | 'admin' | 'super_admin';
 
@@ -638,9 +639,9 @@ export default function UsersPage() {
         </div>
       </section>
 
-      {modalMode !== null && (
+      {modalMode !== null && typeof document !== 'undefined' && createPortal(
         <div
-          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-3 backdrop-blur-sm sm:p-6"
+          className="fixed inset-0 z-[1000] flex items-start justify-center overflow-y-auto overscroll-contain bg-black/60 p-2 backdrop-blur-sm sm:items-center sm:p-4"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) {
               setModalMode(null);
@@ -654,9 +655,9 @@ export default function UsersPage() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="user-modal-title"
-            className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-3xl border border-white/70 bg-[#f8f9fb] p-5 text-[#17191d] shadow-2xl dark:border-white/10 dark:bg-[#1c2028] dark:text-white sm:p-7"
+            className="my-auto max-h-[calc(100dvh-1rem)] w-full max-w-4xl overflow-x-hidden overflow-y-auto overscroll-contain rounded-2xl border border-white/70 bg-[#f8f9fb] p-3 text-[#17191d] shadow-2xl dark:border-white/10 dark:bg-[#1c2028] dark:text-white sm:max-h-[92vh] sm:rounded-3xl sm:p-5 md:p-7"
           >
-            <div className="flex items-start justify-between gap-3 border-b border-[#e9ebef] pb-5 dark:border-white/10">
+            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#e9ebef] pb-4 dark:border-white/10 sm:pb-5">
               <div className="flex items-center gap-3">
                 <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#fff0e9] text-lg font-bold text-[#ff5a1f]">
                   {modalMode === 'create' ? '＋' : selected?.firstName.slice(0, 1)}
@@ -669,7 +670,7 @@ export default function UsersPage() {
                   {selected && <p className="mt-1 text-[10px] text-[#9299a3]">@{selected.username}</p>}
                 </div>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center justify-end gap-2">
                 {modalMode === 'view' && selected && selected._id !== currentAdminId &&
                   (selected.role === 'customer' || canManageSuperAdmins) && (
                     <button
@@ -772,7 +773,7 @@ export default function UsersPage() {
 
             {modalMode === 'view' && (
             <>
-            <div className="mt-5 flex flex-wrap gap-2 border-b border-[#e9ebef] pb-4 dark:border-white/10">
+            <div className="-mx-1 mt-4 flex flex-nowrap gap-2 overflow-x-auto overscroll-x-contain border-b border-[#e9ebef] px-1 pb-3 dark:border-white/10 sm:mt-5 sm:flex-wrap sm:overflow-visible sm:pb-4">
               {([
                 ['overview', 'نمای کلی'],
                 ['account', 'اطلاعات حساب'],
@@ -784,7 +785,7 @@ export default function UsersPage() {
                   key={tab}
                   type="button"
                   onClick={() => setActiveTab(tab)}
-                  className={`rounded-xl px-4 py-2.5 text-[10px] font-semibold transition-colors ${
+                  className={`shrink-0 rounded-xl px-3 py-2.5 text-[10px] font-semibold transition-colors sm:px-4 ${
                     activeTab === tab
                       ? 'bg-[#ff5a1f] text-white hover:!bg-[#e94d16] hover:!text-white'
                       : 'bg-white text-[#737c88] hover:!bg-[#fff0e9] hover:!text-[#737c88] dark:bg-white/[0.05] dark:text-white/65 dark:hover:!bg-[#3a2a24] dark:hover:!text-[#ff9b78]'
@@ -1087,7 +1088,8 @@ export default function UsersPage() {
               </form>
             )}
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );
