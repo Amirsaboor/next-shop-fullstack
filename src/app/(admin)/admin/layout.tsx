@@ -1,11 +1,11 @@
-import type { ReactNode } from 'react';
+import { Suspense, type ReactNode } from 'react';
 import { redirect } from 'next/navigation';
 
 import AdminShell from '@/components/admin/AdminShell';
 import { AppError } from '@/lib/errors/app-error';
 import { requireAdmin } from '@/lib/auth/require-admin';
 
-export default async function AdminLayout({ children }: { children: ReactNode }) {
+async function AdminLayoutContent({ children }: { children: ReactNode }) {
   try {
     await requireAdmin();
   } catch (error) {
@@ -19,4 +19,24 @@ export default async function AdminLayout({ children }: { children: ReactNode })
   }
 
   return <AdminShell>{children}</AdminShell>;
+}
+
+function AdminLayoutLoading() {
+  return (
+    <div
+      className="flex min-h-screen items-center justify-center bg-[#f5f6f8] dark:bg-[#101216]"
+      aria-label="در حال بررسی دسترسی"
+      aria-busy="true"
+    >
+      <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#ff5a1f]/20 border-t-[#ff5a1f]" />
+    </div>
+  );
+}
+
+export default function AdminLayout({ children }: { children: ReactNode }) {
+  return (
+    <Suspense fallback={<AdminLayoutLoading />}>
+      <AdminLayoutContent>{children}</AdminLayoutContent>
+    </Suspense>
+  );
 }
