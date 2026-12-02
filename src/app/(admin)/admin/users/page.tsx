@@ -238,7 +238,8 @@ export default function UsersPage() {
 
         setUsers(response.data ?? []);
         setPagination(response.pagination as Pagination);
-        setCanManageSuperAdmins(response.permissions?.canManageSuperAdmins === true);
+        const permissions = response.permissions as { canManageSuperAdmins?: boolean } | undefined;
+        setCanManageSuperAdmins(permissions?.canManageSuperAdmins === true);
       } catch {
         if (!isCurrent) return;
         setUsers([]);
@@ -628,7 +629,10 @@ export default function UsersPage() {
         <div
           className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-3 backdrop-blur-sm sm:p-6"
           onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setSelected(null);
+            if (event.target === event.currentTarget) {
+              setModalMode(null);
+              setSelected(null);
+            }
           }}
         >
           <div
