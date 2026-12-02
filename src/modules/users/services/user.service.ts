@@ -189,6 +189,7 @@ type AdminUserInput = {
   email: string;
   password?: string;
   role?: 'customer' | 'admin' | 'super_admin';
+  isActive?: boolean;
 };
 
 function normalizeAdminUserInput(input: AdminUserInput) {
@@ -278,6 +279,14 @@ export async function updateAdminUser(
     throw new AppError('فقط مدیر ارشد می‌تواند نقش مدیر ارشد را اختصاص دهد', 403);
   }
 
+  if (input.isActive === false && userId === currentAdminId) {
+    throw new AppError('امکان غیرفعال کردن حساب کاربری خودتان وجود ندارد', 400);
+  }
+
+  if (input.isActive === false && targetUser.role !== 'customer' && currentAdminRole !== 'super_admin') {
+    throw new AppError('فقط مدیر ارشد می‌تواند حساب مدیران را غیرفعال کند', 403);
+  }
+
   if (userId === currentAdminId && input.role && input.role !== targetUser.role) {
     throw new AppError('امکان تغییر نقش حساب خودتان وجود ندارد', 400);
   }
@@ -297,6 +306,7 @@ export async function updateAdminUser(
 
   const update: Record<string, unknown> = { ...fields };
   if (input.role) update.role = input.role;
+  if (typeof input.isActive === 'boolean') update.isActive = input.isActive;
 
   const user = await User.findByIdAndUpdate(
     userId,
