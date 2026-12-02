@@ -16,6 +16,7 @@ type UserFormValues = {
   email: string;
   password: string;
   role: UserRole;
+  isActive: boolean;
 };
 
 type User = {
@@ -202,7 +203,7 @@ export default function UsersPage() {
   const [modalMode, setModalMode] = useState<'view' | 'create' | 'edit' | null>(null);
   const [canManageSuperAdmins, setCanManageSuperAdmins] = useState(false);
   const [formValues, setFormValues] = useState<UserFormValues>({
-    firstName: '', lastName: '', username: '', mobile: '', email: '', password: '', role: 'customer',
+    firstName: '', lastName: '', username: '', mobile: '', email: '', password: '', role: 'customer', isActive: true,
   });
   const [formLoading, setFormLoading] = useState(false);
   const [formError, setFormError] = useState('');
@@ -667,6 +668,7 @@ export default function UsersPage() {
                         email: userDetails.user.email,
                         password: '',
                         role: userDetails.user.role,
+                        isActive: userDetails.user.isActive,
                       });
                       setFormError('');
                       setModalMode('edit');
@@ -902,6 +904,7 @@ export default function UsersPage() {
                       mobile: formValues.mobile,
                       email: formValues.email,
                       role: formValues.role,
+                      ...(!isCreate ? { isActive: formValues.isActive } : {}),
                       ...(isCreate ? { password: formValues.password } : {}),
                     };
                     const response = await requestClient<User>({
@@ -979,6 +982,19 @@ export default function UsersPage() {
                       {canManageSuperAdmins && <option value="super_admin">مدیر ارشد</option>}
                     </select>
                   </label>
+                  {modalMode === 'edit' && (
+                    <label className="block space-y-2 text-[10px] font-semibold text-[#68717d] dark:text-white/65">
+                      وضعیت حساب
+                      <select
+                        value={formValues.isActive ? 'active' : 'inactive'}
+                        onChange={(event) => setFormValues((current) => ({ ...current, isActive: event.target.value === 'active' }))}
+                        className="h-11 w-full rounded-xl border border-[#e5e8ed] bg-white px-3 text-xs font-normal text-[#252a31] outline-none focus:border-[#ff9b78] dark:border-white/10 dark:bg-[#20242c] dark:text-white"
+                      >
+                        <option value="active">فعال</option>
+                        <option value="inactive">غیرفعال</option>
+                      </select>
+                    </label>
+                  )}
                 </div>
                 {formError && <p className="rounded-xl bg-rose-50 p-3 text-[10px] text-rose-600 dark:bg-rose-500/10 dark:text-rose-400">{formError}</p>}
                 <div className="flex flex-wrap justify-end gap-2 border-t border-[#e9ebef] pt-4 dark:border-white/10">
