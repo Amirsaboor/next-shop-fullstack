@@ -102,6 +102,7 @@ export async function loginUser(input: LoginInput) {
   const user = await User.findOne({
     $or: [{ username: identifier }, { email: identifier }, { mobile: identifier }],
     isActive: true,
+    deletedAt: null,
   }).select('+passwordHash');
 
   if (!user || !(await verifyPassword(input.password, user.passwordHash))) {
@@ -120,7 +121,7 @@ export async function loginUser(input: LoginInput) {
 }
 
 export async function getPublicUserById(userId: string) {
-  const user = await User.findOne({ _id: userId, isActive: true })
+  const user = await User.findOne({ _id: userId, isActive: true, deletedAt: null })
     .select('firstName lastName username mobile email role createdAt')
     .lean();
 
