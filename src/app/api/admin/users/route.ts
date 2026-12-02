@@ -22,7 +22,7 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
 
   try {
-    await requireAdmin();
+    const admin = await requireAdmin();
     const validation = querySchema.safeParse(Object.fromEntries(searchParams.entries()));
     if (!validation.success) {
       return NextResponse.json({ success: false, message: validation.error.issues[0]?.message ?? 'فیلتر کاربران معتبر نیست' }, { status: 400 });
@@ -30,7 +30,12 @@ export async function GET(request: Request) {
 
     await connectToDatabase();
     const result = await getAdminUsers(validation.data);
-    return NextResponse.json({ success: true, data: result.items, pagination: result.pagination });
+    return NextResponse.json({
+      success: true,
+      data: result.items,
+      pagination: result.pagination,
+      permissions: { canManageSuperAdmins: admin.user.role === 'super_admin' },
+    });
   } catch (error) {
     return handleApiError(error, 'GET /api/admin/users error:', 'خطا در دریافت کاربران');
   }
