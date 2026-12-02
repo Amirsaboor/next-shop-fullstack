@@ -8,6 +8,16 @@ import { useEffect, useState } from 'react';
 
 type UserRole = 'customer' | 'admin' | 'super_admin';
 
+type UserFormValues = {
+  firstName: string;
+  lastName: string;
+  username: string;
+  mobile: string;
+  email: string;
+  password: string;
+  role: UserRole;
+};
+
 type User = {
   _id: string;
   firstName: string;
@@ -189,6 +199,13 @@ export default function UsersPage() {
   const [ordersReloadKey, setOrdersReloadKey] = useState(0);
   const [ordersLoading, setOrdersLoading] = useState(false);
   const [ordersError, setOrdersError] = useState('');
+  const [modalMode, setModalMode] = useState<'view' | 'create' | 'edit' | null>(null);
+  const [canManageSuperAdmins, setCanManageSuperAdmins] = useState(false);
+  const [formValues, setFormValues] = useState<UserFormValues>({
+    firstName: '', lastName: '', username: '', mobile: '', email: '', password: '', role: 'customer',
+  });
+  const [formLoading, setFormLoading] = useState(false);
+  const [formError, setFormError] = useState('');
 
   useEffect(() => {
     let isCurrent = true;
@@ -221,6 +238,7 @@ export default function UsersPage() {
 
         setUsers(response.data ?? []);
         setPagination(response.pagination as Pagination);
+        setCanManageSuperAdmins(response.permissions?.canManageSuperAdmins === true);
       } catch {
         if (!isCurrent) return;
         setUsers([]);
@@ -346,9 +364,24 @@ export default function UsersPage() {
             اطلاعات حساب‌ها، نقش‌ها و وضعیت کاربران فروشگاه.
           </p>
         </div>
-        <div className="rounded-xl border border-[#e8eaee] bg-white/70 px-4 py-2.5 text-[11px] text-[#657080] dark:border-white/10 dark:bg-white/[0.04] dark:text-white/65">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setSelected(null);
+              setFormValues({ firstName: '', lastName: '', username: '', mobile: '', email: '', password: '', role: 'customer' });
+              setFormError('');
+              setModalMode('create');
+            }}
+            className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#ff5a1f] px-4 text-[10px] font-bold text-white transition hover:bg-[#ed4d16]"
+          >
+            <AppIcon name="plus" size={15} />
+            افزودن کاربر
+          </button>
+          <div className="rounded-xl border border-[#e8eaee] bg-white/70 px-4 py-2.5 text-[11px] text-[#657080] dark:border-white/10 dark:bg-white/[0.04] dark:text-white/65">
           تعداد کل کاربران:
           <strong className="mr-2 text-[#ff5a1f]">{formatNumber(pagination.total)}</strong>
+          </div>
         </div>
       </div>
 
@@ -461,6 +494,7 @@ export default function UsersPage() {
                     key={user._id}
                     onClick={() => {
                       setSelected(user);
+                      setModalMode('view');
                       setActiveTab('overview');
                       setOrdersPage(1);
                       setOrders([]);
@@ -520,6 +554,7 @@ export default function UsersPage() {
                         onClick={(event) => {
                           event.stopPropagation();
                           setSelected(user);
+                          setModalMode('view');
                           setActiveTab('overview');
                           setOrdersPage(1);
                           setOrders([]);
@@ -589,7 +624,7 @@ export default function UsersPage() {
         </div>
       </section>
 
-      {selected && (
+      {modalMode !== null && (
         <div
           className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-3 backdrop-blur-sm sm:p-6"
           onMouseDown={(event) => {
@@ -605,26 +640,49 @@ export default function UsersPage() {
             <div className="flex items-start justify-between gap-3 border-b border-[#e9ebef] pb-5 dark:border-white/10">
               <div className="flex items-center gap-3">
                 <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#fff0e9] text-lg font-bold text-[#ff5a1f]">
-                  {selected.firstName.slice(0, 1)}
+                  {modalMode === 'create' ? '＋' : selected?.firstName.slice(0, 1)}
                 </span>
                 <div>
-                  <p className="text-[10px] text-[#9299a3]">پروفایل کاربر</p>
+                  <p className="text-[10px] text-[#9299a3]">{modalMode === 'create' ? 'حساب کاربری جدید' : modalMode === 'edit' ? 'ویرایش اطلاعات کاربر' : 'پروفایل کاربر'}</p>
                   <h2 id="user-modal-title" className="mt-1 text-lg font-extrabold">
-                    {selected.firstName} {selected.lastName}
+                    {modalMode === 'create' ? 'افزودن کاربر' : selected ? `${selected.firstName} ${selected.lastName}` : ''}
                   </h2>
-                  <p className="mt-1 text-[10px] text-[#9299a3]">@{selected.username}</p>
+                  {selected && <p className="mt-1 text-[10px] text-[#9299a3]">@{selected.username}</p>}
                 </div>
               </div>
-              <button
+              <div className="flex items-center gap-2">
+                {modalMode === 'view' && selected && userDetails && !(selected.role === 'super_admin' && !canManageSuperAdmins) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFormValues({
+                        firstName: userDetails.user.firstName,
+                        lastName: userDetails.user.lastName,
+                        username: userDetails.user.username,
+                        mobile: userDetails.user.mobile,
+                        email: userDetails.user.email,
+                        password: '',
+                        role: userDetails.user.role,
+                      });
+                      setFormError('');
+                      setModalMode('edit');
+                    }}
+                    className="rounded-xl bg-[#ff5a1f] px-4 py-2 text-[10px] font-semibold text-white"
+                  >ویرایش</button>
+                )}
+                <button
                 type="button"
-                onClick={() => setSelected(null)}
+                onClick={() => { setModalMode(null); setSelected(null); }}
                 aria-label="بستن"
                 className="rounded-xl border border-[#e5e8ed] px-3 py-2 text-lg text-[#7d8591] hover:text-[#ff5a1f] dark:border-white/10"
-              >
-                ×
-              </button>
+                >
+                  ×
+                </button>
+              </div>
             </div>
 
+            {modalMode === 'view' && (
+            <>
             <div className="mt-5 flex flex-wrap gap-2 border-b border-[#e9ebef] pb-4 dark:border-white/10">
               {([
                 ['overview', 'نمای کلی'],
@@ -822,15 +880,109 @@ export default function UsersPage() {
               </div>
             )}
 
-            <div className="mt-6 flex justify-end">
-              <button
-                type="button"
-                onClick={() => setSelected(null)}
-                className="h-10 rounded-xl bg-[#252a31] px-5 text-[11px] font-semibold text-white dark:bg-white/10"
+            </>
+            )}
+
+            {(modalMode === 'create' || modalMode === 'edit') && (
+              <form
+                onSubmit={async (event) => {
+                  event.preventDefault();
+                  setFormLoading(true);
+                  setFormError('');
+                  try {
+                    const isCreate = modalMode === 'create';
+                    const payload = {
+                      firstName: formValues.firstName,
+                      lastName: formValues.lastName,
+                      username: formValues.username,
+                      mobile: formValues.mobile,
+                      email: formValues.email,
+                      role: formValues.role,
+                      ...(isCreate ? { password: formValues.password } : {}),
+                    };
+                    const response = await requestClient<User>({
+                      method: isCreate ? 'post' : 'put',
+                      url: isCreate ? '/api/admin/users' : `/api/admin/users/${selected?._id}`,
+                      data: payload,
+                      errorTitle: isCreate ? 'ایجاد کاربر' : 'ویرایش کاربر',
+                    });
+                    if (!response?.data) throw new Error('عملیات با موفقیت انجام نشد.');
+                    if (isCreate) {
+                      setModalMode(null);
+                      setSelected(null);
+                      setPage(1);
+                      setReloadKey((current) => current + 1);
+                    } else {
+                      const updatedUser = response.data;
+                      setSelected(updatedUser);
+                      setUserDetails((current) => current ? { ...current, user: { ...current.user, ...updatedUser } } : current);
+                      setModalMode('view');
+                      setReloadKey((current) => current + 1);
+                    }
+                  } catch (error) {
+                    setFormError(error instanceof Error ? error.message : 'در ذخیره اطلاعات خطایی رخ داد.');
+                  } finally {
+                    setFormLoading(false);
+                  }
+                }}
+                className="mt-6 space-y-5"
               >
-                بستن
-              </button>
-            </div>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  {([
+                    ['firstName', 'نام', 'نام کاربر', 'text'],
+                    ['lastName', 'نام خانوادگی', 'نام خانوادگی کاربر', 'text'],
+                    ['username', 'نام کاربری', 'مثلاً amir.saboor', 'text'],
+                    ['mobile', 'شماره موبایل', '0912xxxxxxx', 'tel'],
+                    ['email', 'ایمیل', 'name@example.com', 'email'],
+                  ] as const).map(([field, label, placeholder, type]) => (
+                    <label key={field} className="block space-y-2 text-[10px] font-semibold text-[#68717d] dark:text-white/65">
+                      {label}
+                      <input
+                        type={type}
+                        required
+                        value={formValues[field]}
+                        onChange={(event) => setFormValues((current) => ({ ...current, [field]: event.target.value }))}
+                        placeholder={placeholder}
+                        className="h-11 w-full rounded-xl border border-[#e5e8ed] bg-white px-3 text-xs font-normal text-[#252a31] outline-none focus:border-[#ff9b78] dark:border-white/10 dark:bg-white/[0.04] dark:text-white"
+                      />
+                    </label>
+                  ))}
+                  {modalMode === 'create' && (
+                    <label className="block space-y-2 text-[10px] font-semibold text-[#68717d] dark:text-white/65">
+                      رمز عبور
+                      <input
+                        type="password"
+                        required
+                        minLength={8}
+                        maxLength={128}
+                        value={formValues.password}
+                        onChange={(event) => setFormValues((current) => ({ ...current, password: event.target.value }))}
+                        placeholder="حداقل ۸ کاراکتر"
+                        autoComplete="new-password"
+                        className="h-11 w-full rounded-xl border border-[#e5e8ed] bg-white px-3 text-xs font-normal text-[#252a31] outline-none focus:border-[#ff9b78] dark:border-white/10 dark:bg-white/[0.04] dark:text-white"
+                      />
+                    </label>
+                  )}
+                  <label className="block space-y-2 text-[10px] font-semibold text-[#68717d] dark:text-white/65">
+                    نقش کاربر
+                    <select
+                      value={formValues.role}
+                      onChange={(event) => setFormValues((current) => ({ ...current, role: event.target.value as UserRole }))}
+                      className="h-11 w-full rounded-xl border border-[#e5e8ed] bg-white px-3 text-xs font-normal text-[#252a31] outline-none focus:border-[#ff9b78] dark:border-white/10 dark:bg-[#20242c] dark:text-white"
+                    >
+                      <option value="customer">مشتری</option>
+                      <option value="admin">مدیر</option>
+                      {canManageSuperAdmins && <option value="super_admin">مدیر ارشد</option>}
+                    </select>
+                  </label>
+                </div>
+                {formError && <p className="rounded-xl bg-rose-50 p-3 text-[10px] text-rose-600 dark:bg-rose-500/10 dark:text-rose-400">{formError}</p>}
+                <div className="flex flex-wrap justify-end gap-2 border-t border-[#e9ebef] pt-4 dark:border-white/10">
+                  <button type="button" onClick={() => setModalMode(selected ? 'view' : null)} disabled={formLoading} className="h-10 rounded-xl border border-[#e5e8ed] px-5 text-[10px] font-semibold text-[#68717d] dark:border-white/10 dark:text-white/65">انصراف</button>
+                  <button type="submit" disabled={formLoading} className="h-10 rounded-xl bg-[#ff5a1f] px-6 text-[10px] font-semibold text-white disabled:opacity-50">{formLoading ? 'در حال ذخیره...' : modalMode === 'create' ? 'ایجاد کاربر' : 'ذخیره تغییرات'}</button>
+                </div>
+              </form>
+            )}
           </div>
         </div>
       )}
