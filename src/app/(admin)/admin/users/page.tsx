@@ -79,6 +79,17 @@ type UserDetails = {
 type UserOrder = {
   _id: string;
   orderNumber: string;
+  shippingAddress: {
+    label: string;
+    recipientName: string;
+    mobile: string;
+    province: string;
+    city: string;
+    postalCode: string;
+    address: string;
+    plaque: string;
+    unit: string;
+  };
   items: {
     productCode: string;
     name: string;
@@ -782,9 +793,20 @@ export default function UsersPage() {
                             </div>
                           ))}
                         </div>
-                        <div className="mt-3 flex flex-wrap justify-between gap-2 border-t border-[#edf0f3] pt-3 text-[10px] dark:border-white/10">
-                          <span className="text-[#9299a3]">وضعیت پرداخت: {paymentStatusLabels[order.payment.status] ?? order.payment.status}</span>
-                          <strong>{formatMoney(order.total)}</strong>
+                        <div className="mt-3 rounded-xl bg-[#f7f8fa] p-3 text-[9px] leading-6 text-[#737c88] dark:bg-white/[0.035] dark:text-white/60">
+                          <p className="font-bold text-[#454c56] dark:text-white/75">نشانی ارسال: {order.shippingAddress.recipientName} · {order.shippingAddress.mobile}</p>
+                          <p>{order.shippingAddress.province}، {order.shippingAddress.city}، {order.shippingAddress.address}</p>
+                          <p>کد پستی: {order.shippingAddress.postalCode} · پلاک: {order.shippingAddress.plaque || '—'} · واحد: {order.shippingAddress.unit || '—'}</p>
+                        </div>
+                        <div className="mt-3 space-y-2 border-t border-[#edf0f3] pt-3 text-[10px] dark:border-white/10">
+                          <div className="flex justify-between gap-2"><span className="text-[#9299a3]">جمع محصولات</span><span>{formatMoney(order.subtotal)}</span></div>
+                          <div className="flex justify-between gap-2"><span className="text-[#9299a3]">هزینه ارسال</span><span>{formatMoney(order.shippingCost)}</span></div>
+                          <div className="flex justify-between gap-2"><span className="text-[#9299a3]">تخفیف</span><span>{formatMoney(order.discount)}</span></div>
+                          <div className="flex flex-wrap justify-between gap-2 border-t border-[#edf0f3] pt-2 dark:border-white/10">
+                            <span className="text-[#9299a3]">پرداخت: {paymentStatusLabels[order.payment.status] ?? order.payment.status}</span>
+                            <strong>{formatMoney(order.total)}</strong>
+                          </div>
+                          {order.payment.transactionId && <p className="break-all text-[9px] text-[#9299a3]">شناسه تراکنش: {order.payment.transactionId}</p>}
                         </div>
                       </div>
                     ))}
