@@ -241,7 +241,7 @@ export async function createAdminUser(
     fields.firstName.length < 2 || fields.firstName.length > 60 ||
     fields.lastName.length < 2 || fields.lastName.length > 60 ||
     !/^[a-zA-Z0-9_.-]{3,30}$/.test(fields.username) ||
-    !/^09\\d{9}$/.test(fields.mobile) ||
+    !/^09\d{9}$/.test(fields.mobile) ||
     !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(fields.email) ||
     input.password.length < 8 || input.password.length > 128
   ) {
@@ -287,7 +287,7 @@ export async function updateAdminUser(
     fields.firstName.length < 2 || fields.firstName.length > 60 ||
     fields.lastName.length < 2 || fields.lastName.length > 60 ||
     !/^[a-zA-Z0-9_.-]{3,30}$/.test(fields.username) ||
-    !/^09\\d{9}$/.test(fields.mobile) ||
+    !/^09\d{9}$/.test(fields.mobile) ||
     !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(fields.email)
   ) {
     throw new AppError('اطلاعات واردشده معتبر نیست', 400);
