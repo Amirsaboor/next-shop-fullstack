@@ -3,7 +3,7 @@ import { z } from 'zod';
 
 import { handleApiError } from '@/lib/api/handle-api-error';
 import { requireAdmin } from '@/lib/auth/require-admin';
-import { getAdminUserDetails, updateAdminUser, updateUserStatus } from '@/modules/users/services/user.service';
+import { deleteAdminUser, getAdminUserDetails, updateAdminUser, updateUserStatus } from '@/modules/users/services/user.service';
 
 type RouteContext = { params: Promise<{ id: string }> };
 const updateSchema = z.object({ isActive: z.boolean() }).strict();
@@ -37,6 +37,19 @@ export async function PATCH(request: Request, { params }: RouteContext) {
     return NextResponse.json({ success: true, data: user });
   } catch (error) {
     return handleApiError(error, 'PATCH /api/admin/users/[id] error:', 'خطا در تغییر وضعیت کاربر');
+  }
+}
+
+
+export async function DELETE(_request: Request, { params }: RouteContext) {
+  try {
+    const admin = await requireAdmin();
+    const { id } = await params;
+    const result = await deleteAdminUser(id, admin.userId, admin.user.role);
+
+    return NextResponse.json({ success: true, data: result });
+  } catch (error) {
+    return handleApiError(error, 'DELETE /api/admin/users/[id] error:', 'خطا در حذف کاربر');
   }
 }
 
