@@ -7,6 +7,7 @@ import User from '@/modules/users/models/user.model';
 import Address from '@/modules/addresses/models/address.model';
 import Cart from '@/modules/cart/models/cart.model';
 import Order from '@/modules/orders/models/order.model';
+import { hashPassword } from '@/lib/auth/password';
 
 export async function getAdminUsers(options: {
   page?: number;
@@ -177,4 +178,132 @@ export async function getAdminUserOrders(userId: string, page = 1, limit = 10) {
       hasPreviousPage: safePage > 1,
     },
   };
+}
+
+
+type AdminUserInput = {
+  firstName: string;
+  lastName: string;
+  username: string;
+  mobile: string;
+  email: string;
+  password?: string;
+  role?: 'customer' | 'admin' | 'super_admin';
+};
+
+function normalizeAdminUserInput(input: AdminUserInput) {
+  return {
+    firstName: input.firstName.trim(),
+    lastName: input.lastName.trim(),
+    username: input.username.trim().toLowerCase(),
+    mobile: input.mobile.replace(/[\\s-]/g, ''),
+    email: input.email.trim().toLowerCase(),
+  };
+}
+
+async function ensureUniqueUserFields(
+  fields: ReturnType<typeof normalizeAdminUserInput>,
+  excludedUserId?: string,
+) {
+  const conditions = [
+    { username: fields.username },
+    { email: fields.email },
+    { mobile: fields.mobile },
+  ];
+  const existingUser = await User.findOne({
+    ...(excludedUserId ? { _id: { $ne: excludedUserId } } : {}),
+    $or: conditions,
+  }).select('username email mobile').lean();
+
+  if (!existingUser) return;
+
+  if (existingUser.username === fields.username) {
+    throw new AppError('این نام کاربری قبلاً ثبت شده است', 409);
+  }
+  if (existingUser.email === fields.email) {
+    throw new AppError('این ایمیل قبلاً ثبت شده است', 409);
+  }
+  throw new AppError('این شماره موبایل قبلاً ثبت شده است', 409);
+}
+
+export async function createAdminUser(
+  input: AdminUserInput & { password: string },
+  currentAdminRole: 'admin' | 'super_admin',
+) {
+  const fields = normalizeAdminUserInput(input);
+  const role = input.role ?? 'customer';
+
+  if (role === 'super_admin' && currentAdminRole !== 'super_admin') {
+    throw new AppError('فقط مدیر ارشد می‌تواند مدیر ارشد جدید ایجاد کند', 403);
+  }
+
+  if (
+    fields.firstName.length < 2 || fields.firstName.length > 60 ||
+    fields.lastName.length < 2 || fields.lastName.length > 60 ||
+    !/^[a-zA-Z0-9_.-]{3,30}$/.test(fields.username) ||
+    !/^09\\d{9}$/.test(fields.mobile) ||
+    !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(fields.email) ||
+    input.password.length < 8 || input.password.length > 128
+  ) {
+    throw new AppError('اطلاعات واردشده معتبر نیست', 400);
+  }
+
+  await ensureUniqueUserFields(fields);
+  const passwordHash = await hashPassword(input.password);
+  const user = await User.create({ ...fields, passwordHash, role });
+
+  return User.findById(user._id)
+    .select('firstName lastName username mobile email role isActive createdAt')
+    .lean();
+}
+
+export async function updateAdminUser(
+  userId: string,
+  input: AdminUserInput,
+  currentAdminId: string,
+  currentAdminRole: 'admin' | 'super_admin',
+) {
+  if (!mongoose.isObjectIdOrHexString(userId)) {
+    throw new AppError('شناسه کاربر معتبر نیست', 400);
+  }
+
+  const targetUser = await User.findById(userId).select('role').lean();
+  if (!targetUser) throw new AppError('کاربر موردنظر پیدا نشد', 404);
+
+  if (targetUser.role === 'super_admin' && currentAdminRole !== 'super_admin') {
+    throw new AppError('فقط مدیر ارشد می‌تواند اطلاعات مدیر ارشد را ویرایش کند', 403);
+  }
+
+  if (input.role === 'super_admin' && currentAdminRole !== 'super_admin') {
+    throw new AppError('فقط مدیر ارشد می‌تواند نقش مدیر ارشد را اختصاص دهد', 403);
+  }
+
+  if (userId === currentAdminId && input.role && input.role !== targetUser.role) {
+    throw new AppError('امکان تغییر نقش حساب خودتان وجود ندارد', 400);
+  }
+
+  const fields = normalizeAdminUserInput(input);
+  if (
+    fields.firstName.length < 2 || fields.firstName.length > 60 ||
+    fields.lastName.length < 2 || fields.lastName.length > 60 ||
+    !/^[a-zA-Z0-9_.-]{3,30}$/.test(fields.username) ||
+    !/^09\\d{9}$/.test(fields.mobile) ||
+    !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(fields.email)
+  ) {
+    throw new AppError('اطلاعات واردشده معتبر نیست', 400);
+  }
+
+  await ensureUniqueUserFields(fields, userId);
+
+  const update: Record<string, unknown> = { ...fields };
+  if (input.role) update.role = input.role;
+
+  const user = await User.findByIdAndUpdate(
+    userId,
+    { $set: update },
+    { new: true, runValidators: true },
+  ).select('firstName lastName username mobile email role isActive createdAt updatedAt').lean();
+
+  if (!user) throw new AppError('کاربر موردنظر پیدا نشد', 404);
+  return user;
 }
