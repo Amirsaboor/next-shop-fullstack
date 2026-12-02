@@ -274,6 +274,7 @@ export default function UsersPage() {
       return;
     }
 
+    const selectedUserId = selected._id;
     let isCurrent = true;
 
     async function loadUserDetails() {
@@ -282,7 +283,7 @@ export default function UsersPage() {
 
       try {
         const response = await requestClient<UserDetails>({
-          url: `/api/admin/users/${selected._id}`,
+          url: `/api/admin/users/${selectedUserId}`,
           errorTitle: 'دریافت جزئیات کاربر',
         });
 
@@ -311,6 +312,7 @@ export default function UsersPage() {
   useEffect(() => {
     if (!selected || activeTab !== 'orders') return;
 
+    const selectedUserId = selected._id;
     let isCurrent = true;
 
     async function loadUserOrders() {
@@ -323,7 +325,7 @@ export default function UsersPage() {
           limit: '5',
         });
         const response = await requestClient<UserOrder[]>({
-          url: `/api/admin/users/${selected._id}/orders?${params.toString()}`,
+          url: `/api/admin/users/${selectedUserId}/orders?${params.toString()}`,
           errorTitle: 'دریافت سفارش‌های کاربر',
         });
 
@@ -380,7 +382,7 @@ export default function UsersPage() {
             type="button"
             onClick={() => {
               setSelected(null);
-              setFormValues({ firstName: '', lastName: '', username: '', mobile: '', email: '', password: '', role: 'customer' });
+              setFormValues({ firstName: '', lastName: '', username: '', mobile: '', email: '', password: '', role: 'customer', isActive: true });
               setFormError('');
               setModalMode('create');
             }}
@@ -810,7 +812,7 @@ export default function UsersPage() {
                 <button
                   type="button"
                   onClick={() => {
-                    setSelected({ ...selected });
+                    setSelected((current) => current ? { ...current } : null);
                     setActiveTab('overview');
                   }}
                   className="mt-3 text-[10px] font-semibold text-[#ff5a1f]"
