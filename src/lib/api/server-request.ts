@@ -36,7 +36,7 @@ function resolveRequestUrl(url: string) {
       throw new Error('APP_URL is not defined in the environment.');
     }
 
-    return new URL(url, `${appUrl.replace(/\/+$/, '')}/`);
+    return new URL(url, `${appUrl.replace(/\\/+$/, '')}/`);
   }
 }
 
@@ -49,38 +49,41 @@ export async function serverRequest<T>({
   cache = 'no-store',
   errorTitle = '',
 }: ServerRequestOptions): Promise<ApiResponse<T>> {
+  const headers = new Headers(requestHeaders);
+  let body: BodyInit | undefined;
+
+  if (data !== undefined) {
+    if (method === 'get') {
+      throw new Error('GET requests cannot include a request body.');
+    }
+
+    if (data instanceof FormData) {
+      body = data;
+    } else {
+      headers.set('Content-Type', 'application/json');
+      body = JSON.stringify(data);
+    }
+  }
+
+  // Read request cookies before entering the fetch error handler.
+  // Next.js uses a special control-flow error while prerendering dynamic APIs;
+  // catching it here would interfere with the nearest Suspense boundary.
+  if (forwardCookieNames.length > 0) {
+    const cookieStore = await cookies();
+    const cookieHeader = forwardCookieNames
+      .map((name) => {
+        const cookie = cookieStore.get(name);
+        return cookie ? `${cookie.name}=${cookie.value}` : null;
+      })
+      .filter((cookie): cookie is string => cookie !== null)
+      .join('; ');
+
+    if (cookieHeader) {
+      headers.set('Cookie', cookieHeader);
+    }
+  }
+
   try {
-    const headers = new Headers(requestHeaders);
-    let body: BodyInit | undefined;
-
-    if (data !== undefined) {
-      if (method === 'get') {
-        throw new Error('GET requests cannot include a request body.');
-      }
-
-      if (data instanceof FormData) {
-        body = data;
-      } else {
-        headers.set('Content-Type', 'application/json');
-        body = JSON.stringify(data);
-      }
-    }
-
-    if (forwardCookieNames.length > 0) {
-      const cookieStore = await cookies();
-      const cookieHeader = forwardCookieNames
-        .map((name) => {
-          const cookie = cookieStore.get(name);
-          return cookie ? `${cookie.name}=${cookie.value}` : null;
-        })
-        .filter((cookie): cookie is string => cookie !== null)
-        .join('; ');
-
-      if (cookieHeader) {
-        headers.set('Cookie', cookieHeader);
-      }
-    }
-
     const response = await fetch(resolveRequestUrl(url), {
       method: method.toUpperCase(),
       headers,
