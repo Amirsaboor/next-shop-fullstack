@@ -1,5 +1,6 @@
 "use client";
 
+import { useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 
 type ApiResponse<T> = {
@@ -26,7 +27,7 @@ type RequestClientError = Error & {
 export const useRequestClient = () => {
   const router = useRouter();
 
-  const requestClient = async <T,>({
+  const requestClient = useCallback(async <T,>({
     method = 'get',
     url,
     data,
@@ -82,7 +83,7 @@ export const useRequestClient = () => {
 
       throw error;
     }
-  };
+  }, [router]);
 
   return requestClient;
 };
