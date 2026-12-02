@@ -161,7 +161,7 @@ export async function getAdminUserOrders(userId: string, page = 1, limit = 10) {
       .sort({ createdAt: -1 })
       .skip((safePage - 1) * safeLimit)
       .limit(safeLimit)
-      .select('orderNumber items subtotal shippingCost discount total currency status payment createdAt updatedAt')
+      .select('orderNumber items shippingAddress subtotal shippingCost discount total currency status payment createdAt updatedAt')
       .lean(),
     Order.countDocuments(filter),
   ]);
