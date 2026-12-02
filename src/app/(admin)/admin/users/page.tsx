@@ -699,10 +699,10 @@ export default function UsersPage() {
                   key={tab}
                   type="button"
                   onClick={() => setActiveTab(tab)}
-                  className={`rounded-xl px-4 py-2.5 text-[10px] font-semibold transition ${
+                  className={`rounded-xl px-4 py-2.5 text-[10px] font-semibold transition-colors ${
                     activeTab === tab
-                      ? 'bg-[#ff5a1f] text-white'
-                      : 'bg-white text-[#737c88] hover:bg-[#fff0e9] dark:bg-white/[0.05] dark:text-white/65'
+                      ? 'bg-[#ff5a1f] text-white hover:!bg-[#e94d16] hover:!text-white'
+                      : 'bg-white text-[#737c88] hover:!bg-[#fff0e9] hover:!text-[#737c88] dark:bg-white/[0.05] dark:text-white/65 dark:hover:!bg-[#3a2a24] dark:hover:!text-[#ff9b78]'
                   }`}
                 >
                   {label}
