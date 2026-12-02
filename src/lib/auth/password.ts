@@ -1,3 +1,5 @@
+import 'server-only';
+
 import { promisify } from 'node:util';
 import { randomBytes, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto';
 
