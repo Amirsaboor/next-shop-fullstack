@@ -20,6 +20,109 @@ type User = {
   createdAt: string;
 };
 
+
+type UserAddress = {
+  _id: string;
+  label: string;
+  recipientName: string;
+  mobile: string;
+  province: string;
+  city: string;
+  postalCode: string;
+  address: string;
+  plaque: string;
+  unit: string;
+  isDefault: boolean;
+};
+
+type CartProduct = {
+  _id: string;
+  name: string;
+  productCode: string;
+  slug: string;
+  price: number;
+  compareAtPrice: number | null;
+  hasVariants: boolean;
+  variants: { _id: string; name: string; sku: string; price: number }[];
+};
+
+type UserCartItem = {
+  _id: string;
+  product: CartProduct | null;
+  variantId: string | null;
+  quantity: number;
+};
+
+type UserDetails = {
+  user: User & { updatedAt: string };
+  addresses: UserAddress[];
+  cart: {
+    items: UserCartItem[];
+    itemCount: number;
+    updatedAt: string | null;
+  };
+  orderStats: {
+    totalOrders: number;
+    deliveredOrders: number;
+    totalPaidAmount: number;
+    currency: string;
+    latestOrder: {
+      orderNumber: string;
+      status: string;
+      total: number;
+      currency: string;
+      createdAt: string;
+    } | null;
+  };
+};
+
+type UserOrder = {
+  _id: string;
+  orderNumber: string;
+  items: {
+    productCode: string;
+    name: string;
+    quantity: number;
+    unitPrice: number;
+    lineTotal: number;
+    variant: { name: string | null; sku: string | null };
+  }[];
+  subtotal: number;
+  shippingCost: number;
+  discount: number;
+  total: number;
+  currency: string;
+  status: string;
+  payment: {
+    provider: string;
+    status: string;
+    transactionId: string;
+    paidAt: string | null;
+  };
+  createdAt: string;
+};
+
+const orderStatusLabels: Record<string, string> = {
+  pending_payment: 'در انتظار پرداخت',
+  paid: 'پرداخت‌شده',
+  processing: 'در حال پردازش',
+  shipped: 'ارسال‌شده',
+  delivered: 'تحویل‌شده',
+  cancelled: 'لغوشده',
+  refunded: 'مرجوع‌شده',
+};
+
+const paymentStatusLabels: Record<string, string> = {
+  pending: 'در انتظار پرداخت',
+  paid: 'پرداخت موفق',
+  failed: 'ناموفق',
+  cancelled: 'لغوشده',
+  refunded: 'مستردشده',
+};
+
+const formatMoney = (value: number) =>
+  `${new Intl.NumberFormat('fa-IR').format(value)} تومان`;
+
 type Pagination = {
   page: number;
   limit: number;
@@ -65,6 +168,15 @@ export default function UsersPage() {
   const [reloadKey, setReloadKey] = useState(0);
   const [error, setError] = useState('');
   const [selected, setSelected] = useState<User | null>(null);
+  const [activeTab, setActiveTab] = useState<'overview' | 'account' | 'addresses' | 'cart' | 'orders'>('overview');
+  const [userDetails, setUserDetails] = useState<UserDetails | null>(null);
+  const [detailsLoading, setDetailsLoading] = useState(false);
+  const [detailsError, setDetailsError] = useState('');
+  const [orders, setOrders] = useState<UserOrder[]>([]);
+  const [ordersPagination, setOrdersPagination] = useState<Pagination | null>(null);
+  const [ordersPage, setOrdersPage] = useState(1);
+  const [ordersLoading, setOrdersLoading] = useState(false);
+  const [ordersError, setOrdersError] = useState('');
 
   useEffect(() => {
     let isCurrent = true;
@@ -112,6 +224,90 @@ export default function UsersPage() {
       isCurrent = false;
     };
   }, [requestClient, page, search, role, status, reloadKey]);
+
+
+  useEffect(() => {
+    if (!selected) {
+      setUserDetails(null);
+      setDetailsError('');
+      return;
+    }
+
+    let isCurrent = true;
+
+    async function loadUserDetails() {
+      setDetailsLoading(true);
+      setDetailsError('');
+
+      try {
+        const response = await requestClient<UserDetails>({
+          url: `/api/admin/users/${selected._id}`,
+          errorTitle: 'دریافت جزئیات کاربر',
+        });
+
+        if (!isCurrent) return;
+
+        if (!response?.data) {
+          setDetailsError('جزئیات کاربر دریافت نشد.');
+          return;
+        }
+
+        setUserDetails(response.data);
+      } catch {
+        if (isCurrent) setDetailsError('در دریافت جزئیات کاربر خطایی رخ داد.');
+      } finally {
+        if (isCurrent) setDetailsLoading(false);
+      }
+    }
+
+    void loadUserDetails();
+
+    return () => {
+      isCurrent = false;
+    };
+  }, [requestClient, selected]);
+
+  useEffect(() => {
+    if (!selected || activeTab !== 'orders') return;
+
+    let isCurrent = true;
+
+    async function loadUserOrders() {
+      setOrdersLoading(true);
+      setOrdersError('');
+
+      try {
+        const params = new URLSearchParams({
+          page: String(ordersPage),
+          limit: '5',
+        });
+        const response = await requestClient<UserOrder[]>({
+          url: `/api/admin/users/${selected._id}/orders?${params.toString()}`,
+          errorTitle: 'دریافت سفارش‌های کاربر',
+        });
+
+        if (!isCurrent) return;
+
+        if (!response) {
+          setOrdersError('سفارش‌های کاربر دریافت نشد.');
+          return;
+        }
+
+        setOrders(response.data ?? []);
+        setOrdersPagination(response.pagination as Pagination);
+      } catch {
+        if (isCurrent) setOrdersError('در دریافت سفارش‌ها خطایی رخ داد.');
+      } finally {
+        if (isCurrent) setOrdersLoading(false);
+      }
+    }
+
+    void loadUserOrders();
+
+    return () => {
+      isCurrent = false;
+    };
+  }, [requestClient, selected, activeTab, ordersPage]);
 
   const resetFilters = () => {
     setSearch('');
@@ -251,7 +447,17 @@ export default function UsersPage() {
                 users.map((user, index) => (
                   <tr
                     key={user._id}
-                    onClick={() => setSelected(user)}
+                    onClick={() => {
+                      setSelected(user);
+                          setActiveTab('overview');
+                          setOrdersPage(1);
+                          setOrders([]);
+                          setOrdersPagination(null);
+                      setActiveTab('overview');
+                      setOrdersPage(1);
+                      setOrders([]);
+                      setOrdersPagination(null);
+                    }}
                     className="cursor-pointer text-[11px] transition hover:bg-[#fffaf7] dark:hover:bg-white/[0.025]"
                   >
                     <td className="border-b border-[#f0f1f3] px-4 py-3.5 dark:border-white/[0.06]">
@@ -382,7 +588,7 @@ export default function UsersPage() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="user-modal-title"
-            className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-3xl border border-white/70 bg-[#f8f9fb] p-5 text-[#17191d] shadow-2xl dark:border-white/10 dark:bg-[#1c2028] dark:text-white sm:p-7"
+            className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-3xl border border-white/70 bg-[#f8f9fb] p-5 text-[#17191d] shadow-2xl dark:border-white/10 dark:bg-[#1c2028] dark:text-white sm:p-7"
           >
             <div className="flex items-start justify-between gap-3 border-b border-[#e9ebef] pb-5 dark:border-white/10">
               <div className="flex items-center gap-3">
@@ -406,25 +612,194 @@ export default function UsersPage() {
                 ×
               </button>
             </div>
-            <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {[
-                ['شماره موبایل', selected.mobile],
-                ['ایمیل', selected.email],
-                ['نام کاربری', selected.username],
-                ['تاریخ عضویت', formatDate(selected.createdAt)],
-                ['نقش کاربری', roleLabels[selected.role]],
-                ['وضعیت حساب', selected.isActive ? 'فعال' : 'غیرفعال'],
-              ].map(([label, value]) => (
-                <div key={label} className="rounded-2xl bg-white p-4 dark:bg-white/[0.045]">
-                  <p className="text-[9px] text-[#9299a3]">{label}</p>
-                  <p className="mt-2 break-words text-xs font-bold">{value}</p>
-                </div>
+
+            <div className="mt-5 flex flex-wrap gap-2 border-b border-[#e9ebef] pb-4 dark:border-white/10">
+              {([
+                ['overview', 'نمای کلی'],
+                ['account', 'اطلاعات حساب'],
+                ['addresses', 'آدرس‌ها'],
+                ['cart', 'سبد خرید'],
+                ['orders', 'سفارش‌ها'],
+              ] as const).map(([tab, label]) => (
+                <button
+                  key={tab}
+                  type="button"
+                  onClick={() => setActiveTab(tab)}
+                  className={`rounded-xl px-4 py-2.5 text-[10px] font-semibold transition ${
+                    activeTab === tab
+                      ? 'bg-[#ff5a1f] text-white'
+                      : 'bg-white text-[#737c88] hover:bg-[#fff0e9] dark:bg-white/[0.05] dark:text-white/65'
+                  }`}
+                >
+                  {label}
+                </button>
               ))}
             </div>
-            <p className="mt-4 text-[10px] leading-6 text-[#9299a3]">
-              برای مشاهده آدرس‌ها، سبد خرید و سوابق سفارش، اتصال جزئیات کامل کاربر در مرحله بعد انجام می‌شود.
-            </p>
-            <div className="mt-5 flex justify-end">
+
+            {detailsLoading && (
+              <div className="grid grid-cols-1 gap-3 py-8 sm:grid-cols-2">
+                {Array.from({ length: 4 }).map((_, index) => (
+                  <div key={index} className="h-20 animate-pulse rounded-2xl bg-[#e9edf1] dark:bg-white/10" />
+                ))}
+              </div>
+            )}
+
+            {!detailsLoading && detailsError && (
+              <div className="py-12 text-center">
+                <p className="text-xs font-semibold text-rose-500">{detailsError}</p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelected({ ...selected });
+                    setActiveTab('overview');
+                  }}
+                  className="mt-3 text-[10px] font-semibold text-[#ff5a1f]"
+                >
+                  بستن و باز کردن مجدد
+                </button>
+              </div>
+            )}
+
+            {!detailsLoading && !detailsError && userDetails && (
+              <div className="pt-5">
+                {activeTab === 'overview' && (
+                  <div className="space-y-4">
+                    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                      {[
+                        ['تعداد سفارش‌ها', formatNumber(userDetails.orderStats.totalOrders)],
+                        ['سفارش‌های تحویل‌شده', formatNumber(userDetails.orderStats.deliveredOrders)],
+                        ['مجموع پرداخت موفق', formatMoney(userDetails.orderStats.totalPaidAmount)],
+                        ['تعداد اقلام سبد', formatNumber(userDetails.cart.itemCount)],
+                      ].map(([label, value]) => (
+                        <div key={label} className="rounded-2xl bg-white p-4 dark:bg-white/[0.045]">
+                          <p className="text-[9px] text-[#9299a3]">{label}</p>
+                          <p className="mt-2 break-words text-sm font-extrabold">{value}</p>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="rounded-2xl bg-white p-4 dark:bg-white/[0.045]">
+                      <p className="text-[10px] font-bold">آخرین سفارش</p>
+                      {userDetails.orderStats.latestOrder ? (
+                        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-[10px]">
+                          <span>{userDetails.orderStats.latestOrder.orderNumber}</span>
+                          <span>{orderStatusLabels[userDetails.orderStats.latestOrder.status] ?? userDetails.orderStats.latestOrder.status}</span>
+                          <strong>{formatMoney(userDetails.orderStats.latestOrder.total)}</strong>
+                          <span className="text-[#9299a3]">{formatDate(userDetails.orderStats.latestOrder.createdAt)}</span>
+                        </div>
+                      ) : (
+                        <p className="mt-3 text-[10px] text-[#9299a3]">این کاربر هنوز سفارشی ثبت نکرده است.</p>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {activeTab === 'account' && (
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    {[
+                      ['نام', userDetails.user.firstName],
+                      ['نام خانوادگی', userDetails.user.lastName],
+                      ['نام کاربری', userDetails.user.username],
+                      ['شماره موبایل', userDetails.user.mobile],
+                      ['ایمیل', userDetails.user.email],
+                      ['نقش', roleLabels[userDetails.user.role]],
+                      ['وضعیت حساب', userDetails.user.isActive ? 'فعال' : 'غیرفعال'],
+                      ['تاریخ ایجاد', formatDate(userDetails.user.createdAt)],
+                      ['آخرین بروزرسانی', formatDate(userDetails.user.updatedAt)],
+                    ].map(([label, value]) => (
+                      <div key={label} className="rounded-2xl bg-white p-4 dark:bg-white/[0.045]">
+                        <p className="text-[9px] text-[#9299a3]">{label}</p>
+                        <p className="mt-2 break-words text-xs font-bold">{value}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {activeTab === 'addresses' && (
+                  <div className="space-y-3">
+                    {userDetails.addresses.length ? userDetails.addresses.map((address) => (
+                      <div key={address._id} className="rounded-2xl bg-white p-4 dark:bg-white/[0.045]">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <h3 className="text-xs font-bold">{address.label}</h3>
+                          {address.isDefault && <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[9px] text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400">آدرس پیش‌فرض</span>}
+                        </div>
+                        <p className="mt-3 text-[10px] leading-6 text-[#737c88] dark:text-white/65">{address.province}، {address.city}، {address.address}</p>
+                        <div className="mt-2 flex flex-wrap gap-x-5 gap-y-2 text-[9px] text-[#9299a3]">
+                          <span>گیرنده: {address.recipientName}</span>
+                          <span>موبایل: {address.mobile}</span>
+                          <span>کد پستی: {address.postalCode}</span>
+                          <span>پلاک: {address.plaque || '—'}</span>
+                          <span>واحد: {address.unit || '—'}</span>
+                        </div>
+                      </div>
+                    )) : <p className="py-10 text-center text-xs text-[#9299a3]">برای این کاربر آدرسی ثبت نشده است.</p>}
+                  </div>
+                )}
+
+                {activeTab === 'cart' && (
+                  <div className="space-y-3">
+                    {userDetails.cart.items.length ? userDetails.cart.items.map((item) => (
+                      <div key={item._id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white p-4 dark:bg-white/[0.045]">
+                        <div>
+                          <p className="text-xs font-bold">{item.product?.name ?? 'محصول حذف‌شده'}</p>
+                          <p className="mt-1 text-[9px] text-[#9299a3]">{item.product?.productCode ?? '—'}{item.variantId ? ` · شناسه تنوع: ${item.variantId}` : ''}</p>
+                        </div>
+                        <div className="text-left">
+                          <p className="text-[10px] font-bold">{item.product ? formatMoney(item.product.price) : '—'}</p>
+                          <p className="mt-1 text-[9px] text-[#9299a3]">تعداد: {formatNumber(item.quantity)}</p>
+                        </div>
+                      </div>
+                    )) : <p className="py-10 text-center text-xs text-[#9299a3]">سبد خرید این کاربر خالی است.</p>}
+                  </div>
+                )}
+
+                {activeTab === 'orders' && (
+                  <div className="space-y-3">
+                    {ordersLoading && <div className="space-y-3">{Array.from({ length: 3 }).map((_, index) => <div key={index} className="h-24 animate-pulse rounded-2xl bg-[#e9edf1] dark:bg-white/10" />)}</div>}
+                    {!ordersLoading && ordersError && (
+                      <div className="py-8 text-center">
+                        <p className="text-xs text-rose-500">{ordersError}</p>
+                        <button type="button" onClick={() => setOrdersPage((current) => current)} className="mt-3 text-[10px] text-[#ff5a1f]">تلاش مجدد</button>
+                      </div>
+                    )}
+                    {!ordersLoading && !ordersError && orders.length === 0 && (
+                      <p className="py-10 text-center text-xs text-[#9299a3]">سفارشی برای نمایش وجود ندارد.</p>
+                    )}
+                    {!ordersLoading && !ordersError && orders.map((order) => (
+                      <div key={order._id} className="rounded-2xl bg-white p-4 dark:bg-white/[0.045]">
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#edf0f3] pb-3 dark:border-white/10">
+                          <div>
+                            <p className="text-xs font-bold">{order.orderNumber}</p>
+                            <p className="mt-1 text-[9px] text-[#9299a3]">{formatDate(order.createdAt)}</p>
+                          </div>
+                          <span className="rounded-full bg-[#fff0e9] px-3 py-1.5 text-[9px] font-semibold text-[#ff5a1f]">{orderStatusLabels[order.status] ?? order.status}</span>
+                        </div>
+                        <div className="mt-3 space-y-2">
+                          {order.items.map((item, index) => (
+                            <div key={index} className="flex flex-wrap justify-between gap-2 text-[10px]">
+                              <span>{item.name} × {formatNumber(item.quantity)}{item.variant?.name ? ` · ${item.variant.name}` : ''}</span>
+                              <span className="font-semibold">{formatMoney(item.lineTotal)}</span>
+                            </div>
+                          ))}
+                        </div>
+                        <div className="mt-3 flex flex-wrap justify-between gap-2 border-t border-[#edf0f3] pt-3 text-[10px] dark:border-white/10">
+                          <span className="text-[#9299a3]">وضعیت پرداخت: {paymentStatusLabels[order.payment.status] ?? order.payment.status}</span>
+                          <strong>{formatMoney(order.total)}</strong>
+                        </div>
+                      </div>
+                    ))}
+                    {!ordersLoading && ordersPagination && ordersPagination.totalPages > 1 && (
+                      <div className="flex items-center justify-between pt-2 text-[10px] text-[#9299a3]">
+                        <button type="button" disabled={!ordersPagination.hasPreviousPage} onClick={() => setOrdersPage((current) => Math.max(1, current - 1))} className="rounded-lg border border-[#e8eaee] px-3 py-2 disabled:opacity-40 dark:border-white/10">قبلی</button>
+                        <span>صفحه {formatNumber(ordersPagination.page)} از {formatNumber(ordersPagination.totalPages)}</span>
+                        <button type="button" disabled={!ordersPagination.hasNextPage} onClick={() => setOrdersPage((current) => current + 1)} className="rounded-lg border border-[#e8eaee] px-3 py-2 disabled:opacity-40 dark:border-white/10">بعدی</button>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div className="mt-6 flex justify-end">
               <button
                 type="button"
                 onClick={() => setSelected(null)}
