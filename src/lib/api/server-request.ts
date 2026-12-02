@@ -36,7 +36,7 @@ function resolveRequestUrl(url: string) {
       throw new Error('APP_URL is not defined in the environment.');
     }
 
-    return new URL(url, `${appUrl.replace(/\\/+$/, '')}/`);
+    return new URL(url, appUrl.replace(/\/+$/, '') + '/');
   }
 }
 
