@@ -1,11 +1,16 @@
 import { Suspense, type ReactNode } from 'react';
 import { redirect } from 'next/navigation';
+import { connection } from 'next/server';
 
 import AdminShell from '@/components/admin/AdminShell';
 import { AppError } from '@/lib/errors/app-error';
 import { requireAdmin } from '@/lib/auth/require-admin';
 
 async function AdminLayoutContent({ children }: { children: ReactNode }) {
+  // Admin pages depend on the current session and token expiration time.
+  // Wait for a real request before verifying the session.
+  await connection();
+
   try {
     await requireAdmin();
   } catch (error) {
