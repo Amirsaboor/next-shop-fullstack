@@ -202,6 +202,10 @@ export default function UsersPage() {
   const [ordersError, setOrdersError] = useState('');
   const [modalMode, setModalMode] = useState<'view' | 'create' | 'edit' | null>(null);
   const [canManageSuperAdmins, setCanManageSuperAdmins] = useState(false);
+  const [currentAdminId, setCurrentAdminId] = useState('');
+  const [deleteConfirm, setDeleteConfirm] = useState(false);
+  const [deleteLoading, setDeleteLoading] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
   const [formValues, setFormValues] = useState<UserFormValues>({
     firstName: '', lastName: '', username: '', mobile: '', email: '', password: '', role: 'customer', isActive: true,
   });
@@ -239,8 +243,12 @@ export default function UsersPage() {
 
         setUsers(response.data ?? []);
         setPagination(response.pagination as Pagination);
-        const permissions = response.permissions as { canManageSuperAdmins?: boolean } | undefined;
+        const permissions = response.permissions as {
+          canManageSuperAdmins?: boolean;
+          currentAdminId?: string;
+        } | undefined;
         setCanManageSuperAdmins(permissions?.canManageSuperAdmins === true);
+        setCurrentAdminId(permissions?.currentAdminId ?? '');
       } catch {
         if (!isCurrent) return;
         setUsers([]);
@@ -656,6 +664,19 @@ export default function UsersPage() {
                 </div>
               </div>
               <div className="flex items-center gap-2">
+                {modalMode === 'view' && selected && selected._id !== currentAdminId &&
+                  (selected.role === 'customer' || canManageSuperAdmins) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDeleteError('');
+                        setDeleteConfirm(true);
+                      }}
+                      className="rounded-xl border border-rose-200 px-4 py-2 text-[10px] font-semibold text-rose-600 transition hover:bg-rose-50 dark:border-rose-500/20 dark:text-rose-400 dark:hover:bg-rose-500/10"
+                    >
+                      حذف کاربر
+                    </button>
+                  )}
                 {modalMode === 'view' && selected && userDetails && !(selected.role === 'super_admin' && !canManageSuperAdmins) && (
                   <button
                     type="button"
@@ -686,6 +707,55 @@ export default function UsersPage() {
                 </button>
               </div>
             </div>
+
+            {modalMode === 'view' && deleteConfirm && selected && (
+              <div className="mt-5 rounded-2xl border border-rose-200 bg-rose-50 p-4 dark:border-rose-500/20 dark:bg-rose-500/[0.07]">
+                <p className="text-sm font-bold text-rose-700 dark:text-rose-300">حذف حساب کاربر</p>
+                <p className="mt-2 text-xs leading-6 text-rose-700/80 dark:text-rose-200/75">
+                  حساب «{selected.firstName} {selected.lastName}» از فهرست کاربران خارج و غیرفعال می‌شود.
+                  سفارش‌ها و سوابق این کاربر حذف نخواهند شد.
+                </p>
+                {deleteError && <p className="mt-3 text-xs text-rose-600 dark:text-rose-300">{deleteError}</p>}
+                <div className="mt-4 flex justify-end gap-2">
+                  <button
+                    type="button"
+                    disabled={deleteLoading}
+                    onClick={() => setDeleteConfirm(false)}
+                    className="rounded-xl border border-rose-200 px-4 py-2 text-[10px] font-semibold text-rose-700 disabled:opacity-50 dark:border-white/10 dark:text-white/70"
+                  >
+                    انصراف
+                  </button>
+                  <button
+                    type="button"
+                    disabled={deleteLoading}
+                    onClick={async () => {
+                      setDeleteLoading(true);
+                      setDeleteError('');
+                      try {
+                        const response = await requestClient<{ id: string; deletedAt: string }>({
+                          method: 'delete',
+                          url: `/api/admin/users/${selected._id}`,
+                          errorTitle: 'حذف کاربر',
+                        });
+                        if (!response?.data) throw new Error('حذف کاربر انجام نشد.');
+                        setDeleteConfirm(false);
+                        setModalMode(null);
+                        setSelected(null);
+                        setUserDetails(null);
+                        setReloadKey((current) => current + 1);
+                      } catch (error) {
+                        setDeleteError(error instanceof Error ? error.message : 'در حذف کاربر خطایی رخ داد.');
+                      } finally {
+                        setDeleteLoading(false);
+                      }
+                    }}
+                    className="rounded-xl bg-rose-600 px-4 py-2 text-[10px] font-semibold text-white disabled:opacity-50"
+                  >
+                    {deleteLoading ? 'در حال حذف...' : 'تأیید حذف'}
+                  </button>
+                </div>
+              </div>
+            )}
 
             {modalMode === 'view' && (
             <>
