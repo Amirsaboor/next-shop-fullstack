@@ -4,6 +4,9 @@ import mongoose from 'mongoose';
 
 import { AppError } from '@/lib/errors/app-error';
 import User from '@/modules/users/models/user.model';
+import Address from '@/modules/addresses/models/address.model';
+import Cart from '@/modules/cart/models/cart.model';
+import Order from '@/modules/orders/models/order.model';
 
 export async function getAdminUsers(options: {
   page?: number;
@@ -79,4 +82,63 @@ export async function updateUserStatus(
 
   if (!user) throw new AppError('کاربر موردنظر پیدا نشد', 404);
   return user;
+}
+
+
+export async function getAdminUserDetails(userId: string) {
+  if (!mongoose.isObjectIdOrHexString(userId)) {
+    throw new AppError('شناسه کاربر معتبر نیست', 400);
+  }
+
+  const user = await User.findById(userId)
+    .select('firstName lastName username mobile email role isActive createdAt updatedAt')
+    .lean();
+
+  if (!user) throw new AppError('کاربر موردنظر پیدا نشد', 404);
+
+  const [addresses, cart, totalOrders, deliveredOrders, paidAmount, latestOrder] =
+    await Promise.all([
+      Address.find({ user: userId }).sort({ isDefault: -1, createdAt: -1 }).lean(),
+      Cart.findOne({ user: userId })
+        .select('items createdAt updatedAt')
+        .populate({
+          path: 'items.product',
+          select: 'name slug productCode images price compareAtPrice hasVariants variants',
+        })
+        .lean(),
+      Order.countDocuments({ user: userId }),
+      Order.countDocuments({ user: userId, status: 'delivered' }),
+      Order.aggregate([
+        {
+          $match: {
+            user: new mongoose.Types.ObjectId(userId),
+            'payment.status': 'paid',
+          },
+        },
+        { $group: { _id: null, total: { $sum: '$total' } } },
+      ]),
+      Order.findOne({ user: userId })
+        .select('orderNumber status total currency createdAt')
+        .sort({ createdAt: -1 })
+        .lean(),
+    ]);
+
+  return {
+    user,
+    addresses,
+    cart: cart
+      ? {
+          items: cart.items,
+          itemCount: cart.items.reduce((total, item) => total + item.quantity, 0),
+          updatedAt: cart.updatedAt,
+        }
+      : { items: [], itemCount: 0, updatedAt: null },
+    orderStats: {
+      totalOrders,
+      deliveredOrders,
+      totalPaidAmount: paidAmount[0]?.total ?? 0,
+      currency: 'TOMAN',
+      latestOrder,
+    },
+  };
 }
