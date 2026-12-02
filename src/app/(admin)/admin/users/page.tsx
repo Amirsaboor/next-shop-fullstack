@@ -175,6 +175,7 @@ export default function UsersPage() {
   const [orders, setOrders] = useState<UserOrder[]>([]);
   const [ordersPagination, setOrdersPagination] = useState<Pagination | null>(null);
   const [ordersPage, setOrdersPage] = useState(1);
+  const [ordersReloadKey, setOrdersReloadKey] = useState(0);
   const [ordersLoading, setOrdersLoading] = useState(false);
   const [ordersError, setOrdersError] = useState('');
 
@@ -307,7 +308,7 @@ export default function UsersPage() {
     return () => {
       isCurrent = false;
     };
-  }, [requestClient, selected, activeTab, ordersPage]);
+  }, [requestClient, selected, activeTab, ordersPage, ordersReloadKey]);
 
   const resetFilters = () => {
     setSearch('');
@@ -449,10 +450,6 @@ export default function UsersPage() {
                     key={user._id}
                     onClick={() => {
                       setSelected(user);
-                          setActiveTab('overview');
-                          setOrdersPage(1);
-                          setOrders([]);
-                          setOrdersPagination(null);
                       setActiveTab('overview');
                       setOrdersPage(1);
                       setOrders([]);
@@ -512,6 +509,10 @@ export default function UsersPage() {
                         onClick={(event) => {
                           event.stopPropagation();
                           setSelected(user);
+                          setActiveTab('overview');
+                          setOrdersPage(1);
+                          setOrders([]);
+                          setOrdersPagination(null);
                         }}
                         className="rounded-lg border border-[#e8eaee] px-3 py-2 text-[9px] font-semibold text-[#68717d] transition hover:border-[#ffb69c] hover:text-[#ff5a1f] dark:border-white/10 dark:text-white/60"
                       >
@@ -758,7 +759,7 @@ export default function UsersPage() {
                     {!ordersLoading && ordersError && (
                       <div className="py-8 text-center">
                         <p className="text-xs text-rose-500">{ordersError}</p>
-                        <button type="button" onClick={() => setOrdersPage((current) => current)} className="mt-3 text-[10px] text-[#ff5a1f]">تلاش مجدد</button>
+                        <button type="button" onClick={() => setOrdersReloadKey((current) => current + 1)} className="mt-3 text-[10px] text-[#ff5a1f]">تلاش مجدد</button>
                       </div>
                     )}
                     {!ordersLoading && !ordersError && orders.length === 0 && (
