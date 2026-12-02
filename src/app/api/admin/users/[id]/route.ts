@@ -44,7 +44,7 @@ export async function PATCH(request: Request, { params }: RouteContext) {
 const profileUpdateSchema = z.object({
   firstName: z.string().trim().min(2).max(60),
   lastName: z.string().trim().min(2).max(60),
-  username: z.string().trim().min(3).max(30).regex(/^[a-zA-Z0-9_.-]+$/),
+  username: z.string().trim().min(3).max(30).regex(/^[a-zA-Z0-9_.-]+$/, 'نام کاربری فقط می‌تواند شامل حروف انگلیسی، اعداد و نقطه، خط تیره یا زیرخط باشد.'),
   mobile: z.string().trim().regex(/^09\d{9}$/),
   email: z.string().trim().email().max(254),
   role: z.enum(['customer', 'admin', 'super_admin']).optional(),
