@@ -26,6 +26,7 @@ const categoryRows = [
   ['gaming-laptops', 'لپ‌تاپ گیمینگ', 'laptops'],
   ['business-laptops', 'لپ‌تاپ اداری و دانشجویی', 'laptops'],
   ['asus-gaming', 'لپ‌تاپ گیمینگ ایسوس', 'gaming-laptops'],
+  ['asus-tuf-series', 'سری TUF ایسوس', 'asus-gaming'],
   ['lenovo-gaming', 'لپ‌تاپ گیمینگ لنوو', 'gaming-laptops'],
   ['lenovo-business', 'لپ‌تاپ اداری لنوو', 'business-laptops'],
   ['graphics-cards', 'کارت گرافیک', 'components'],
@@ -37,6 +38,8 @@ const categoryRows = [
   ['android-phones', 'گوشی اندرویدی', 'phones'],
   ['iphone', 'گوشی آیفون', 'phones'],
   ['samsung-phones', 'گوشی سامسونگ', 'android-phones'],
+  ['samsung-galaxy-s-series', 'سری Galaxy S سامسونگ', 'samsung-phones'],
+  ['samsung-galaxy-a-series', 'سری Galaxy A سامسونگ', 'samsung-phones'],
   ['xiaomi-phones', 'گوشی شیائومی', 'android-phones'],
   ['android-tablets', 'تبلت اندرویدی', 'tablets'],
   ['samsung-tablets', 'تبلت سامسونگ', 'android-tablets'],
@@ -71,7 +74,7 @@ const categoryRows = [
 ];
 
 const productRows = [
-  { code:'LAP-AS-001', slug:'asus-tuf-a15', name:'لپ‌تاپ ایسوس TUF Gaming A15', category:'asus-gaming', brand:'ASUS', price:58900000, old:62900000, stock:8, tags:['لپ‌تاپ','گیمینگ','ایسوس'], specs:[['پردازنده','AMD Ryzen 7'],['حافظه رم','16GB'],['حافظه','512GB SSD'],['نمایشگر','15.6 اینچ'],['گرافیک','RTX 4060']] },
+  { code:'LAP-AS-001', slug:'asus-tuf-a15', name:'لپ‌تاپ ایسوس TUF Gaming A15', category:'asus-tuf-series', brand:'ASUS', price:58900000, old:62900000, stock:8, tags:['لپ‌تاپ','گیمینگ','ایسوس'], specs:[['پردازنده','AMD Ryzen 7'],['حافظه رم','16GB'],['حافظه','512GB SSD'],['نمایشگر','15.6 اینچ'],['گرافیک','RTX 4060']] },
   { code:'LAP-AS-002', slug:'asus-rog-strix-g16', name:'لپ‌تاپ ایسوس ROG Strix G16', category:'asus-gaming', brand:'ASUS', price:89900000, old:94900000, stock:4, tags:['ROG','گیمینگ'], specs:[['پردازنده','Intel Core i7'],['حافظه رم','32GB'],['حافظه','1TB SSD'],['گرافیک','RTX 4070']] },
   { code:'LAP-LN-001', slug:'lenovo-legion-5', name:'لپ‌تاپ لنوو Legion 5', category:'lenovo-gaming', brand:'Lenovo', price:74900000, old:78900000, stock:6, tags:['لنوو','گیمینگ'], specs:[['پردازنده','AMD Ryzen 7'],['حافظه رم','16GB'],['حافظه','1TB SSD'],['گرافیک','RTX 4060']] },
   { code:'LAP-LN-002', slug:'lenovo-ideapad-slim-5', name:'لپ‌تاپ لنوو IdeaPad Slim 5', category:'lenovo-business', brand:'Lenovo', price:42900000, old:44900000, stock:11, tags:['اداری','دانشجویی'], specs:[['پردازنده','Intel Core i5'],['حافظه رم','16GB'],['حافظه','512GB SSD']] },
@@ -79,8 +82,8 @@ const productRows = [
   { code:'GPU-NV-002', slug:'msi-rtx-4070-super', name:'کارت گرافیک MSI RTX 4070 SUPER', category:'nvidia-cards', brand:'MSI', price:56900000, old:59900000, stock:3, tags:['گرافیک','گیمینگ'], specs:[['حافظه گرافیکی','12GB'],['نوع حافظه','GDDR6X']] },
   { code:'MON-001', slug:'lg-ultragear-27', name:'مانیتور گیمینگ LG UltraGear 27', category:'gaming-monitors', brand:'LG', price:16900000, old:18200000, stock:9, tags:['مانیتور','گیمینگ'], specs:[['اندازه','27 اینچ'],['رزولوشن','QHD'],['نرخ نوسازی','165Hz']] },
 
-  { code:'MOB-SA-001', slug:'samsung-galaxy-s24', name:'گوشی سامسونگ Galaxy S24', category:'samsung-phones', brand:'Samsung', price:45900000, old:48900000, stock:12, tags:['سامسونگ','موبایل'], specs:[['حافظه','256GB'],['رم','8GB'],['نمایشگر','6.2 اینچ']] },
-  { code:'MOB-SA-002', slug:'samsung-galaxy-a55', name:'گوشی سامسونگ Galaxy A55', category:'samsung-phones', brand:'Samsung', price:21900000, old:22900000, stock:15, tags:['سامسونگ','میان‌رده'], specs:[['حافظه','256GB'],['رم','8GB'],['باتری','5000mAh']] },
+  { code:'MOB-SA-001', slug:'samsung-galaxy-s24', name:'گوشی سامسونگ Galaxy S24', category:'samsung-galaxy-s-series', brand:'Samsung', price:45900000, old:48900000, stock:12, tags:['سامسونگ','موبایل'], specs:[['حافظه','256GB'],['رم','8GB'],['نمایشگر','6.2 اینچ']] },
+  { code:'MOB-SA-002', slug:'samsung-galaxy-a55', name:'گوشی سامسونگ Galaxy A55', category:'samsung-galaxy-a-series', brand:'Samsung', price:21900000, old:22900000, stock:15, tags:['سامسونگ','میان‌رده'], specs:[['حافظه','256GB'],['رم','8GB'],['باتری','5000mAh']] },
   { code:'MOB-XI-001', slug:'xiaomi-redmi-note-13-pro', name:'گوشی شیائومی Redmi Note 13 Pro', category:'xiaomi-phones', brand:'Xiaomi', price:18900000, old:19900000, stock:10, tags:['شیائومی','موبایل'], specs:[['حافظه','256GB'],['رم','8GB'],['دوربین','200MP']] },
   { code:'MOB-IP-001', slug:'iphone-15-128', name:'گوشی Apple iPhone 15', category:'iphone', brand:'Apple', price:62900000, old:65900000, stock:5, tags:['آیفون','اپل'], specs:[['حافظه','128GB'],['نمایشگر','6.1 اینچ']] },
   { code:'TAB-SA-001', slug:'samsung-tab-s9-fe', name:'تبلت سامسونگ Galaxy Tab S9 FE', category:'samsung-tablets', brand:'Samsung', price:27900000, old:29900000, stock:6, tags:['تبلت','سامسونگ'], specs:[['نمایشگر','10.9 اینچ'],['حافظه','128GB'],['قلم','پشتیبانی می‌کند']] },
@@ -157,8 +160,8 @@ async function seedProducts(categoryIds) {
     if (!category) throw new Error('Product category missing: ' + row.category);
     const hasVariants = index % 5 === 0;
     const variants = hasVariants ? [
-      { name: 'مشکی', sku: row.code + '-BLK', attributes: [{ name: 'رنگ', value: 'مشکی' }], price: row.price, compareAtPrice: row.old, stock: Math.max(1, Math.floor(row.stock / 2)), isActive: true },
-      { name: 'نقره‌ای', sku: row.code + '-SLV', attributes: [{ name: 'رنگ', value: 'نقره‌ای' }], price: row.price + 150000, compareAtPrice: row.old + 150000, stock: Math.max(1, Math.ceil(row.stock / 2)), isActive: true },
+      { name: 'مشکی', sku: row.code + '-BLK', attributes: [{ name: 'رنگ', value: 'مشکی' }], price: row.price, compareAtPrice: row.old, stock: Math.max(10, row.stock * 2), isActive: true },
+      { name: 'نقره‌ای', sku: row.code + '-SLV', attributes: [{ name: 'رنگ', value: 'نقره‌ای' }], price: row.price + 150000, compareAtPrice: row.old + 150000, stock: Math.max(10, row.stock * 2), isActive: true },
     ] : [];
     const imageUrl = 'https://placehold.co/600x600/png?text=' + encodeURIComponent(row.brand + ' ' + row.code);
     const product = await Product.findOneAndUpdate(
@@ -225,14 +228,22 @@ async function seedOrders(users, addresses, products) {
     const productB = products[(index * 2 + 3) % products.length];
     const quantityA = (index % 3) + 1;
     const quantityB = index % 2 === 0 ? 1 : 2;
-    const items = [productA, productB].map((product, itemIndex) => ({
-      product: product._id, productCode: product.productCode, name: product.name, slug: product.slug,
-      image: product.images?.[0]?.url ?? null,
-      variant: { id: null, name: null, sku: null, attributes: [] },
-      quantity: itemIndex === 0 ? quantityA : quantityB,
-      unitPrice: product.price, compareAtPrice: product.compareAtPrice ?? null,
-      lineTotal: product.price * (itemIndex === 0 ? quantityA : quantityB),
-    }));
+    const items = [productA, productB].map((product, itemIndex) => {
+      const quantity = itemIndex === 0 ? quantityA : quantityB;
+      const selectedVariant = product.hasVariants ? product.variants[0] : null;
+      const unitPrice = selectedVariant?.price ?? product.price;
+      return {
+        product: product._id, productCode: product.productCode, name: product.name, slug: product.slug,
+        image: product.images?.[0]?.url ?? null,
+        variant: selectedVariant ? {
+          id: selectedVariant._id.toString(), name: selectedVariant.name, sku: selectedVariant.sku,
+          attributes: selectedVariant.attributes.map((attribute) => ({ name: attribute.name, value: attribute.value })),
+        } : { id: null, name: null, sku: null, attributes: [] },
+        quantity, unitPrice,
+        compareAtPrice: selectedVariant?.compareAtPrice ?? product.compareAtPrice ?? null,
+        lineTotal: unitPrice * quantity,
+      };
+    });
     const subtotal = items.reduce((sum, item) => sum + item.lineTotal, 0);
     const discount = index % 4 === 0 ? Math.round(subtotal * 0.05) : 0;
     const shippingCost = index % 3 === 0 ? 0 : 85000;
@@ -271,7 +282,7 @@ async function seedCarts(users, products) {
       { user: user._id },
       { $setOnInsert: {
         user: user._id,
-        items: selected.map((product, itemIndex) => ({ product: product._id, variantId: null, quantity: itemIndex + 1 })),
+        items: selected.map((product, itemIndex) => ({ product: product._id, variantId: product.hasVariants ? product.variants[0]._id.toString() : null, quantity: itemIndex + 1 })),
       } },
       { upsert: true, new: true, setDefaultsOnInsert: true },
     );
