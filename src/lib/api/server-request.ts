@@ -106,13 +106,24 @@ export async function serverRequest<T>({
 
     return result;
   } catch (error) {
-    const requestError = error as ServerRequestError;
+    // Next.js uses this internal rejection to stop pending fetches when
+    // the Partial Prerendering phase finishes. It must reach React/Suspense,
+    // but it is not an application/API error and should not be logged as one.
+    const isPrerenderAbort =
+      typeof error === 'object' &&
+      error !== null &&
+      'digest' in error &&
+      error.digest === 'HANGING_PROMISE_REJECTION';
 
-    console.error(`خطا در ${errorTitle || url}:`, {
-      message: requestError.message,
-      status: requestError.status,
-      responseData: requestError.responseData,
-    });
+    if (!isPrerenderAbort) {
+      const requestError = error as ServerRequestError;
+
+      console.error(`خطا در ${errorTitle || url}:`, {
+        message: requestError.message,
+        status: requestError.status,
+        responseData: requestError.responseData,
+      });
+    }
 
     throw error;
   }
