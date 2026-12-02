@@ -196,7 +196,7 @@ function normalizeAdminUserInput(input: AdminUserInput) {
     firstName: input.firstName.trim(),
     lastName: input.lastName.trim(),
     username: input.username.trim().toLowerCase(),
-    mobile: input.mobile.replace(/[\\s-]/g, ''),
+    mobile: input.mobile.replace(/[\s-]/g, ''),
     email: input.email.trim().toLowerCase(),
   };
 }
@@ -242,7 +242,7 @@ export async function createAdminUser(
     fields.lastName.length < 2 || fields.lastName.length > 60 ||
     !/^[a-zA-Z0-9_.-]{3,30}$/.test(fields.username) ||
     !/^09\d{9}$/.test(fields.mobile) ||
-    !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(fields.email) ||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fields.email) ||
     input.password.length < 8 || input.password.length > 128
   ) {
     throw new AppError('اطلاعات واردشده معتبر نیست', 400);
@@ -288,7 +288,7 @@ export async function updateAdminUser(
     fields.lastName.length < 2 || fields.lastName.length > 60 ||
     !/^[a-zA-Z0-9_.-]{3,30}$/.test(fields.username) ||
     !/^09\d{9}$/.test(fields.mobile) ||
-    !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(fields.email)
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fields.email)
   ) {
     throw new AppError('اطلاعات واردشده معتبر نیست', 400);
   }
