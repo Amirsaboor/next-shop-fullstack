@@ -1,5 +1,4 @@
 import 'server-only';
-import { timingSafeEqual } from 'node:crypto';
 
 import { AppError } from '@/lib/errors/app-error';
 import User from '@/modules/users/models/user.model';
