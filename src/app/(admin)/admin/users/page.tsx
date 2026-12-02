@@ -698,6 +698,8 @@ export default function UsersPage() {
                         isActive: userDetails.user.isActive,
                       });
                       setFormError('');
+                      setDeleteConfirm(false);
+                      setDeleteError('');
                       setModalMode('edit');
                     }}
                     className="rounded-xl bg-[#ff5a1f] px-4 py-2 text-[10px] font-semibold text-white"
