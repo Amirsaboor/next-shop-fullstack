@@ -6,7 +6,7 @@ import { handleApiError } from '@/lib/api/handle-api-error';
 import { requireAdmin } from '@/lib/auth/require-admin';
 import { getAdminOrders } from '@/modules/orders/services/order.service';
 
-const dateSchema = z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/).refine((value) => {
+const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => {
   const parsed = new Date(value + 'T00:00:00.000Z');
   return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 }, 'تاریخ معتبر نیست');
@@ -17,8 +17,8 @@ const querySchema = z.object({
   status: z.enum(['all', 'pending_payment', 'paid', 'processing', 'shipped', 'delivered', 'cancelled', 'refunded']).default('all'),
   paymentStatus: z.enum(['all', 'pending', 'paid', 'failed', 'cancelled', 'refunded']).default('all'),
   search: z.string().trim().max(100).optional(),
-  dateFrom: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-  dateTo: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  dateFrom: dateSchema.optional(),
+  dateTo: dateSchema.optional(),
   minTotal: z.coerce.number().min(0).optional(),
   maxTotal: z.coerce.number().min(0).optional(),
   city: z.string().trim().max(80).optional(),
