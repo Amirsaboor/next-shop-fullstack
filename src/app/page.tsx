@@ -79,7 +79,7 @@ export default function Home() {
               htmlFor="identifier"
               className="mb-2 block text-xs font-semibold text-[#424954] dark:text-white/75"
             >
-              نام کاربری، ایمیل یا شماره موبایل
+              نام کاربری، ایمیل یا شماره موبایل <span className="mr-1 text-rose-500">*</span>
             </label>
             <input
               id="identifier"
@@ -100,7 +100,7 @@ export default function Home() {
               htmlFor="password"
               className="mb-2 block text-xs font-semibold text-[#424954] dark:text-white/75"
             >
-              رمز عبور
+              رمز عبور <span className="mr-1 text-rose-500">*</span>
             </label>
             <input
               id="password"
