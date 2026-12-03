@@ -28,7 +28,7 @@ export type CreateProductInput = {
   category: string;
   categories?: string[];
   brand?: string;
-  brandId?: string;
+  brandId?: string | null;
   attributes?: { attributeId: string; value: string }[];
   images?: ProductImageInput[];
   specifications?: ProductSpecificationInput[];
@@ -76,7 +76,7 @@ async function validateCategories(categoryIds: string[]) {
   return uniqueIds;
 }
 
-async function validateBrandAndAttributes(brandId?: string, attributes: { attributeId: string; value: string }[] = []) {
+async function validateBrandAndAttributes(brandId?: string | null, attributes: { attributeId: string; value: string }[] = []) {
   if (brandId) {
     if (!mongoose.isObjectIdOrHexString(brandId) || !(await Brand.exists({ _id: brandId, isActive: true }))) {
       throw new AppError('برند انتخاب‌شده معتبر یا فعال نیست', 400);
@@ -181,7 +181,7 @@ export async function getProducts(options: GetProductsOptions = {}) {
     const [matchingCodeProducts, matchingCodeTotal] = await Promise.all([
       Product.find(productCodeFilter).sort(sortOptions[options.sort ?? 'newest'])
         .skip((page - 1) * limit).limit(limit)
-        .populate('category', 'name slug').populate('categories', 'name slug').lean(),
+        .populate('category', 'name slug').populate('categories', 'name slug').populate('brandId', 'name').populate('attributes.attribute', 'name values').lean(),
       Product.countDocuments(productCodeFilter),
     ]);
 
@@ -217,7 +217,7 @@ export async function getProducts(options: GetProductsOptions = {}) {
 export async function getProductById(id: string, includeInactive = false) {
   validateProductId(id);
   const product = await Product.findOne({ _id: id, ...(includeInactive ? {} : { isActive: true }) })
-    .populate('category', 'name slug').populate('categories', 'name slug').lean();
+    .populate('category', 'name slug').populate('categories', 'name slug').populate('brandId', 'name').populate('attributes.attribute', 'name values').lean();
   if (!product) throw new AppError('محصول پیدا نشد', 404);
   return product;
 }
