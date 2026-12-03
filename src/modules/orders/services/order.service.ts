@@ -557,6 +557,119 @@ export async function getAdminOrderById(orderId: string) {
   return { ...order, shipments };
 }
 
+export type AdminShipmentStatus = 'shipped' | 'delivered';
+
+export async function updateShipmentStatus(
+  orderId: string,
+  shipmentId: string,
+  status: AdminShipmentStatus,
+  trackingCode: string,
+  handledBy: string,
+) {
+  if (
+    !mongoose.isObjectIdOrHexString(orderId) ||
+    !mongoose.isObjectIdOrHexString(shipmentId) ||
+    !mongoose.isObjectIdOrHexString(handledBy)
+  ) {
+    throw new AppError('شناسه سفارش، محموله یا مدیر معتبر نیست', 400);
+  }
+
+  const session = await mongoose.startSession();
+  try {
+    await session.withTransaction(async () => {
+      const [order, shipment] = await Promise.all([
+        Order.findById(orderId).session(session),
+        Shipment.findOne({ _id: shipmentId, order: orderId }).session(session),
+      ]);
+      if (!order) throw new AppError('سفارش موردنظر پیدا نشد', 404);
+      if (!shipment) throw new AppError('محموله موردنظر پیدا نشد', 404);
+      if (order.status === 'cancelled') throw new AppError('سفارش لغو شده و امکان تغییر محموله وجود ندارد', 409);
+
+      const now = new Date();
+      if (status === 'shipped') {
+        if (shipment.status !== 'pending') throw new AppError('این محموله قبلاً از مرحله آماده‌سازی عبور کرده است', 409);
+        if (order.status !== 'processing') throw new AppError('سفارش هنوز آماده ارسال نیست', 409);
+
+        const reservations = await InventoryReservation.find({
+          order: order._id,
+          warehouse: shipment.warehouse,
+          status: 'confirmed',
+        }).session(session);
+
+        if (reservations.length !== shipment.items.length) {
+          throw new AppError('رزروهای این محموله با اقلام ثبت‌شده مطابقت ندارند', 409);
+        }
+
+        for (const reservation of reservations) {
+          const matchingItem = shipment.items.find((item) =>
+            item.orderItemIndex === reservation.orderItemIndex &&
+            item.product.toString() === reservation.product.toString() &&
+            (item.variant?.toString() ?? '') === (reservation.variant?.toString() ?? '') &&
+            item.quantity === reservation.quantity,
+          );
+          if (!matchingItem) throw new AppError('جزئیات رزرو با محموله مطابقت ندارد', 409);
+
+          const balance = await InventoryBalance.findOneAndUpdate(
+            {
+              warehouse: reservation.warehouse,
+              product: reservation.product,
+              variant: reservation.variant,
+              quantity: { $gte: reservation.quantity },
+              reserved: { $gte: reservation.quantity },
+            },
+            { $inc: { quantity: -reservation.quantity, reserved: -reservation.quantity } },
+            { new: true, session },
+          );
+          if (!balance) throw new AppError('موجودی رزروشده این محموله با وضعیت انبار سازگار نیست', 409);
+
+          await InventoryMovement.create([{
+            warehouse: reservation.warehouse,
+            product: reservation.product,
+            variant: reservation.variant,
+            type: 'sale',
+            quantity: reservation.quantity,
+            balanceBefore: balance.quantity + reservation.quantity,
+            balanceAfter: balance.quantity,
+            referenceType: 'order',
+            referenceId: order._id,
+            note: 'ارسال محموله ' + shipment.shipmentNumber,
+            performedBy: new mongoose.Types.ObjectId(handledBy),
+          }], { session });
+
+          reservation.status = 'consumed';
+          reservation.consumedAt = now;
+          await reservation.save({ session });
+        }
+
+        shipment.status = 'shipped';
+        shipment.shippedAt = now;
+      } else {
+        if (shipment.status !== 'shipped') throw new AppError('ابتدا باید محموله ارسال شود', 409);
+        shipment.status = 'delivered';
+        shipment.deliveredAt = now;
+      }
+
+      shipment.trackingCode = trackingCode.trim() || shipment.trackingCode;
+      shipment.handledBy = new mongoose.Types.ObjectId(handledBy);
+      await shipment.save({ session });
+
+      const allShipments = await Shipment.find({ order: order._id }).session(session);
+      if (allShipments.length > 0 && allShipments.every((item) => item.status === 'delivered')) {
+        order.status = 'delivered';
+      } else if (allShipments.length > 0 && allShipments.every((item) => ['shipped', 'delivered'].includes(item.status))) {
+        order.status = 'shipped';
+      } else {
+        order.status = 'processing';
+      }
+      await order.save({ session });
+    });
+  } finally {
+    await session.endSession();
+  }
+
+  return getAdminOrderById(orderId);
+}
+
 export async function updateAdminOrderStatus(orderId: string, status: AdminOrderStatus) {
   if (!mongoose.isObjectIdOrHexString(orderId)) throw new AppError('شناسه سفارش معتبر نیست', 400);
 
@@ -630,6 +743,11 @@ export async function updateAdminOrderStatus(orderId: string, status: AdminOrder
       }
 
       if (status === 'cancelled') {
+        const existingShipments = await Shipment.find({ order: order._id }).session(session);
+        if (existingShipments.some((shipment) => ['shipped', 'delivered'].includes(shipment.status))) {
+          throw new AppError('حداقل یک محموله ارسال شده است؛ لغو کامل سفارش مجاز نیست', 409);
+        }
+
         const reservations = await InventoryReservation.find({
           order: order._id,
           status: { $in: ['active', 'confirmed'] },
