@@ -6,6 +6,11 @@ import { handleApiError } from '@/lib/api/handle-api-error';
 import { requireAdmin } from '@/lib/auth/require-admin';
 import { getAdminOrders } from '@/modules/orders/services/order.service';
 
+const dateSchema = z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/).refine((value) => {
+  const parsed = new Date(value + 'T00:00:00.000Z');
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}, 'تاریخ معتبر نیست');
+
 const querySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(12),
