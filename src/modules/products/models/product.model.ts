@@ -51,20 +51,29 @@ export const productSchema = new Schema(
     },
     description: { type: String, default: "" },
     summary: { type: String, default: "", trim: true },
+    // Keep category for compatibility with existing storefront and older product documents.
     category: {
       type: Schema.Types.ObjectId,
       ref: "Category",
       required: true,
+    },
+    categories: {
+      type: [{ type: Schema.Types.ObjectId, ref: "Category" }],
+      default: [],
     },
     brand: { type: String, default: "", trim: true },
     images: { type: [productImageSchema], default: [] },
     specifications: { type: [productSpecificationSchema], default: [] },
     price: { type: Number, required: true, min: 0 },
     compareAtPrice: { type: Number, default: null, min: 0 },
+    discountPercent: { type: Number, default: null, min: 0, max: 100 },
     stock: { type: Number, default: 0, min: 0 },
     hasVariants: { type: Boolean, default: false },
     variants: { type: [productVariantSchema], default: [] },
     tags: { type: [String], default: [] },
+    seoTitle: { type: String, default: "", trim: true, maxlength: 180 },
+    metaDescription: { type: String, default: "", trim: true, maxlength: 320 },
+    metaKeywords: { type: [String], default: [] },
     isFeatured: { type: Boolean, default: false },
     isActive: { type: Boolean, default: true },
     sortOrder: { type: Number, default: 0, min: 0 },
@@ -75,6 +84,7 @@ export const productSchema = new Schema(
 productSchema.index({ productCode: 1 }, { unique: true, partialFilterExpression: { productCode: { $type: "string" } } });
 productSchema.index({ name: "text", summary: "text", description: "text", tags: "text" });
 productSchema.index({ category: 1, isActive: 1, sortOrder: 1 });
+productSchema.index({ categories: 1, isActive: 1, sortOrder: 1 });
 productSchema.index({ price: 1, isActive: 1 });
 
 const Product =
