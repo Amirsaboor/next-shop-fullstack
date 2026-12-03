@@ -10,11 +10,12 @@ export const inventoryReservationSchema = new Schema(
     quantity: { type: Number, required: true, min: 1 },
     status: {
       type: String,
-      enum: ['active', 'released', 'consumed', 'expired'],
+      enum: ['active', 'confirmed', 'released', 'consumed', 'expired'],
       default: 'active',
       required: true,
     },
     expiresAt: { type: Date, required: true },
+    confirmedAt: { type: Date, default: null },
     releasedAt: { type: Date, default: null },
     expiredAt: { type: Date, default: null },
     consumedAt: { type: Date, default: null },
