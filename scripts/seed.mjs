@@ -222,6 +222,8 @@ async function seedAddresses(users) {
 
 async function seedOrders(users, addresses, products) {
   let created = 0;
+  let skipped = 0;
+
   for (let index = 0; index < orderStatuses.length; index += 1) {
     const userIndex = index % users.length;
     const productA = products[(index * 2) % products.length];
@@ -233,17 +235,27 @@ async function seedOrders(users, addresses, products) {
       const selectedVariant = product.hasVariants ? product.variants[0] : null;
       const unitPrice = selectedVariant?.price ?? product.price;
       return {
-        product: product._id, productCode: product.productCode, name: product.name, slug: product.slug,
+        product: product._id,
+        productCode: product.productCode,
+        name: product.name,
+        slug: product.slug,
         image: product.images?.[0]?.url ?? null,
         variant: selectedVariant ? {
-          id: selectedVariant._id.toString(), name: selectedVariant.name, sku: selectedVariant.sku,
-          attributes: selectedVariant.attributes.map((attribute) => ({ name: attribute.name, value: attribute.value })),
+          id: selectedVariant._id.toString(),
+          name: selectedVariant.name,
+          sku: selectedVariant.sku,
+          attributes: selectedVariant.attributes.map((attribute) => ({
+            name: attribute.name,
+            value: attribute.value,
+          })),
         } : { id: null, name: null, sku: null, attributes: [] },
-        quantity, unitPrice,
+        quantity,
+        unitPrice,
         compareAtPrice: selectedVariant?.compareAtPrice ?? product.compareAtPrice ?? null,
         lineTotal: unitPrice * quantity,
       };
     });
+
     const subtotal = items.reduce((sum, item) => sum + item.lineTotal, 0);
     const discount = index % 4 === 0 ? Math.round(subtotal * 0.05) : 0;
     const shippingCost = index % 3 === 0 ? 0 : 85000;
@@ -253,27 +265,69 @@ async function seedOrders(users, addresses, products) {
     const daysAgo = [2, 5, 8, 12, 16, 20, 25, 31, 38, 44][index];
     const createdAt = new Date(Date.now() - daysAgo * 24 * 60 * 60 * 1000);
     const orderNumber = 'DEMO-' + String(2026000 + index + 1);
-    const result = await Order.updateOne(
-      { orderNumber },
-      { $setOnInsert: {
-        user: users[userIndex]._id, orderNumber, items,
-        shippingAddress: {
-          label: address.label, recipientName: address.recipientName, mobile: address.mobile,
-          province: address.province, city: address.city, postalCode: address.postalCode,
-          address: address.address, plaque: address.plaque, unit: address.unit,
-        },
-        subtotal, shippingCost, discount, total, currency: 'TOMAN', status,
-        payment: { provider: 'demo', status: paymentStatus, transactionId: paymentStatus === 'paid' ? 'DEMO-TXN-' + index : '', paidAt: paymentStatus === 'paid' ? createdAt : null },
-        customerNote: index % 3 === 0 ? 'لطفاً قبل از ارسال تماس گرفته شود.' : '',
-        createdAt, updatedAt: createdAt,
-      } },
-      { upsert: true },
-    );
-    if (result.upsertedCount) created += 1;
-  }
-  console.log('Orders inserted:', created, '(10 demo order numbers are maintained)');
-}
 
+    const existingOrder = await Order.findOne({ orderNumber }).select('_id').lean();
+    if (existingOrder) {
+      skipped += 1;
+      continue;
+    }
+
+    try {
+      await Order.create({
+        user: users[userIndex]._id,
+        orderNumber,
+        items,
+        shippingAddress: {
+          label: address.label,
+          recipientName: address.recipientName,
+          mobile: address.mobile,
+          province: address.province,
+          city: address.city,
+          postalCode: address.postalCode,
+          address: address.address,
+          plaque: address.plaque,
+          unit: address.unit,
+        },
+        subtotal,
+        shippingCost,
+        discount,
+        total,
+        currency: 'TOMAN',
+        status,
+        payment: {
+          provider: 'demo',
+          status: paymentStatus,
+          transactionId: paymentStatus === 'paid' ? 'DEMO-TXN-' + index : '',
+          paidAt: paymentStatus === 'paid' ? createdAt : null,
+        },
+        customerNote: index % 3 === 0 ? 'لطفاً قبل از ارسال تماس گرفته شود.' : '',
+        createdAt,
+        updatedAt: createdAt,
+      });
+
+      created += 1;
+      console.log('Created order:', orderNumber, status, paymentStatus);
+    } catch (error) {
+      console.error('Failed to create order:', orderNumber, error);
+      throw error;
+    }
+  }
+
+  const totalDemoOrders = await Order.countDocuments({
+    orderNumber: { $regex: /^DEMO-2026/ },
+  });
+
+  console.log('Orders created in this run:', created);
+  console.log('Existing demo orders skipped:', skipped);
+  console.log('Total demo orders in database:', totalDemoOrders);
+
+  if (totalDemoOrders < orderStatuses.length) {
+    throw new Error(
+      'Expected at least ' + orderStatuses.length +
+      ' demo orders, but found ' + totalDemoOrders,
+    );
+  }
+}
 async function seedCarts(users, products) {
   for (let index = 0; index < 2; index += 1) {
     const user = users[index];
