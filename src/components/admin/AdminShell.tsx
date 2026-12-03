@@ -32,7 +32,7 @@ const menuItems: MenuItem[] = [
       { label: 'گروه‌ها', href: '/admin/groups', icon: 'layers' },
       { label: 'زیرگروه‌ها', href: '/admin/subgroups', icon: 'layers' },
       { label: 'محصولات', href: '/admin/products', icon: 'box' },
-      { label: 'برندها', href: '/admin/brands', icon: 'tag' },
+      { label: 'برندها', href: '/admin/brands', icon: 'box' },
       { label: 'ویژگی‌ها', href: '/admin/attributes', icon: 'settings' },
     ],
   },
