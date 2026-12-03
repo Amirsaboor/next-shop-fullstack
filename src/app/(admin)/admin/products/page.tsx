@@ -101,6 +101,28 @@ export default function ProductsPage() {
     return () => { active = false; };
   },[request]);
 
+  const editRequested = useRef(false);
+  useEffect(() => {
+    const productId = new URLSearchParams(window.location.search).get('editProduct');
+    if (!productId || editRequested.current) return;
+    editRequested.current = true;
+    setDetailsLoading(true);
+    request<Product>({ url: '/api/admin/products/' + productId, errorTitle: 'دریافت محصول برای ویرایش' })
+      .then((result) => {
+        if (!result?.data) {
+          setError('محصول موردنظر پیدا نشد.');
+          return;
+        }
+        setSelected(result.data);
+        setForm(toForm(result.data));
+        setStep(0);
+        setFormError('');
+        setMode('edit');
+      })
+      .catch((reason) => setError(reason instanceof Error ? reason.message : 'دریافت محصول برای ویرایش ناموفق بود'))
+      .finally(() => setDetailsLoading(false));
+  }, [request]);
+
   const load = useCallback(async () => {
     const id = ++requestId.current;
     setLoading(true); setError('');
