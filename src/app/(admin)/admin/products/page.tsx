@@ -205,7 +205,18 @@ export default function ProductsPage() {
     if (!quickAttributeName.trim() || !/^[a-zA-Z0-9-]{2,120}$/.test(quickAttributeSlug) || values.length===0) { setFormError('نام، شناسه انگلیسی و حداقل یک مقدار ویژگی را وارد کنید.'); return; }
     try {
       const result=await request<Attribute>({method:'post',url:'/api/admin/attributes',data:{name:quickAttributeName.trim(),slug:quickAttributeSlug.trim(),values,sortOrder:catalog.length+1},errorTitle:'ایجاد ویژگی'});
-      if(result?.data){setCatalog((current)=>[...current,result.data]);update('attributes',[...form.attributes,{attributeId:result.data._id,values:[]}]);setQuickAttributeOpen(false);setQuickAttributeName('');setQuickAttributeSlug('');setQuickAttributeValues('');setFormError('');}
+      const createdAttribute = result?.data;
+      if (!createdAttribute) {
+        setFormError('ویژگی ایجاد شد اما اطلاعات آن از سرور دریافت نشد.');
+        return;
+      }
+      setCatalog((current) => [...current, createdAttribute]);
+      update('attributes', [...form.attributes, { attributeId: createdAttribute._id, values: [] }]);
+      setQuickAttributeOpen(false);
+      setQuickAttributeName('');
+      setQuickAttributeSlug('');
+      setQuickAttributeValues('');
+      setFormError('');
     } catch(reason){setFormError(reason instanceof Error?reason.message:'ایجاد ویژگی ناموفق بود');}
   }
 
