@@ -1,75 +1,200 @@
 'use client';
 
 import AppIcon from '@/components/ui/AppIcon';
-
+import { useRequestClient } from '@/hooks/use-request-client';
 import Link from 'next/link';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
-const products = [
-  {
-    code: 'KB-1042',
-    name: 'کیبورد مکانیکال گیمینگ',
-    category: 'لوازم جانبی کامپیوتر',
-    price: '۳,۸۵۰,۰۰۰',
-    stock: 18,
-    status: 'فعال',
-    color: 'emerald',
-  },
-  {
-    code: 'MS-2081',
-    name: 'ماوس بی‌سیم ارگونومیک',
-    category: 'لوازم جانبی کامپیوتر',
-    price: '۱,۲۹۰,۰۰۰',
-    stock: 0,
-    status: 'غیرفعال',
-    color: 'slate',
-  },
-  {
-    code: 'HP-3015',
-    name: 'هدفون بلوتوثی نویز کنسلینگ',
-    category: 'هدفون و هدست',
-    price: '۲,۷۵۰,۰۰۰',
-    stock: 7,
-    status: 'فعال',
-    color: 'emerald',
-  },
-  {
-    code: 'MN-4100',
-    name: 'مانیتور ۲۷ اینچ IPS',
-    category: 'تجهیزات کامپیوتر',
-    price: '۹,۸۰۰,۰۰۰',
-    stock: 4,
-    status: 'فعال',
-    color: 'emerald',
-  },
-  {
-    code: 'CB-5102',
-    name: 'کابل USB-C بافته‌شده',
-    category: 'کابل و تبدیل',
-    price: '۳۹۰,۰۰۰',
-    stock: 42,
-    status: 'فعال',
-    color: 'emerald',
-  },
-  {
-    code: 'SP-6020',
-    name: 'اسپیکر قابل حمل',
-    category: 'لوازم جانبی موبایل',
-    price: '۱,۶۵۰,۰۰۰',
-    stock: 2,
-    status: 'غیرفعال',
-    color: 'slate',
-  },
-];
+type ProductCategory = {
+  _id: string;
+  name: string;
+  parent: string | null;
+};
+
+type Product = {
+  _id: string;
+  name: string;
+  productCode: string;
+  slug: string;
+  category: { _id: string; name: string; slug: string } | string;
+  images: { url: string; alt?: string; isPrimary?: boolean }[];
+  price: number;
+  compareAtPrice?: number | null;
+  stock: number;
+  hasVariants: boolean;
+  variants: { stock: number; isActive: boolean }[];
+  isActive: boolean;
+  isFeatured: boolean;
+  createdAt: string;
+};
+
+type Pagination = {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+  hasNextPage: boolean;
+  hasPreviousPage: boolean;
+};
+
+type Filters = {
+  search: string;
+  category: string;
+  status: 'all' | 'active' | 'inactive';
+  sort: 'newest' | 'oldest' | 'price-asc' | 'price-desc' | 'name';
+  limit: string;
+};
+
+const initialFilters: Filters = {
+  search: '',
+  category: '',
+  status: 'all',
+  sort: 'newest',
+  limit: '12',
+};
+
+const numberFormat = new Intl.NumberFormat('fa-IR');
+const formatNumber = (value: number) => numberFormat.format(value);
+const formatMoney = (value: number) => `${formatNumber(value)} تومان`;
+
+const inputClass =
+  'h-11 w-full rounded-xl border border-[#e7e9ed] bg-white px-3 text-[11px] text-[#343a43] outline-none transition placeholder:text-[#a0a6af] focus:border-[#ff9b78] dark:border-white/10 dark:bg-[#1d222a] dark:text-white';
+
+function getStock(product: Product) {
+  return product.hasVariants
+    ? product.variants.reduce((total, variant) => total + (variant.isActive ? variant.stock : 0), 0)
+    : product.stock;
+}
+
+function getCategoryName(product: Product) {
+  return typeof product.category === 'string' ? '—' : product.category?.name ?? '—';
+}
 
 export default function ProductsPage() {
+  const requestClient = useRequestClient();
+  const requestId = useRef(0);
+
+  const [products, setProducts] = useState<Product[]>([]);
+  const [categories, setCategories] = useState<ProductCategory[]>([]);
+  const [pagination, setPagination] = useState<Pagination>({
+    page: 1,
+    limit: 12,
+    total: 0,
+    totalPages: 0,
+    hasNextPage: false,
+    hasPreviousPage: false,
+  });
+  const [filters, setFilters] = useState<Filters>(initialFilters);
+  const [appliedFilters, setAppliedFilters] = useState<Filters>(initialFilters);
+  const [page, setPage] = useState(1);
+  const [isLoading, setIsLoading] = useState(true);
+  const [categoriesLoading, setCategoriesLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    let isCurrent = true;
+
+    async function loadCategories() {
+      setCategoriesLoading(true);
+      try {
+        const response = await requestClient<ProductCategory[]>({
+          url: '/api/admin/categories?status=all',
+          errorTitle: 'دریافت دسته‌بندی‌ها',
+        });
+        if (isCurrent) setCategories(response?.data ?? []);
+      } catch {
+        if (isCurrent) setCategories([]);
+      } finally {
+        if (isCurrent) setCategoriesLoading(false);
+      }
+    }
+
+    void loadCategories();
+    return () => {
+      isCurrent = false;
+    };
+  }, [requestClient]);
+
+  const loadProducts = useCallback(async () => {
+    const currentRequestId = ++requestId.current;
+    setIsLoading(true);
+    setError('');
+
+    const params = new URLSearchParams({
+      page: String(page),
+      limit: appliedFilters.limit,
+      status: appliedFilters.status,
+      sort: appliedFilters.sort,
+    });
+
+    if (appliedFilters.search.trim()) params.set('search', appliedFilters.search.trim());
+    if (appliedFilters.category) params.set('category', appliedFilters.category);
+
+    try {
+      const response = await requestClient<Product[]>({
+        url: '/api/admin/products?' + params.toString(),
+        errorTitle: 'دریافت محصولات',
+      });
+
+      if (currentRequestId !== requestId.current) return;
+
+      if (!response?.data) {
+        setProducts([]);
+        setError('اطلاعات محصولات دریافت نشد.');
+        return;
+      }
+
+      setProducts(response.data);
+      if (response.pagination && typeof response.pagination === 'object') {
+        setPagination(response.pagination as Pagination);
+      }
+    } catch (requestError) {
+      if (currentRequestId !== requestId.current) return;
+      setProducts([]);
+      setError(
+        requestError instanceof Error
+          ? requestError.message
+          : 'در دریافت محصولات خطایی رخ داد. دوباره تلاش کنید.',
+      );
+    } finally {
+      if (currentRequestId === requestId.current) setIsLoading(false);
+    }
+  }, [requestClient, page, appliedFilters]);
+
+  useEffect(() => {
+    void loadProducts();
+  }, [loadProducts, reloadKey]);
+
+  const applyFilters = () => {
+    setPage(1);
+    setAppliedFilters({ ...filters });
+  };
+
+  const clearFilters = () => {
+    setFilters(initialFilters);
+    setAppliedFilters(initialFilters);
+    setPage(1);
+  };
+
+  const updateFilter = <K extends keyof Filters>(key: K, value: Filters[K]) => {
+    setFilters((current) => ({ ...current, [key]: value }));
+  };
+
+  const categoryOptions = categories.map((category) => {
+    const parent = categories.find((item) => item._id === category.parent);
+    return {
+      ...category,
+      label: parent ? `${parent.name} / ${category.name}` : category.name,
+    };
+  });
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <div className="space-y-6" dir="rtl">
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <div className="mb-2 flex items-center gap-2 text-[11px] text-[#9299a3] dark:text-white/40">
-            <Link href="/admin" className="hover:text-[#ff5a1f]">
-              داشبورد
-            </Link>
+            <Link href="/admin" className="transition hover:text-[#ff5a1f]">داشبورد</Link>
             <span>/</span>
             <span className="text-[#ff5a1f]">محصولات</span>
           </div>
@@ -77,186 +202,264 @@ export default function ProductsPage() {
             مدیریت محصولات
           </h1>
           <p className="mt-2 text-xs text-[#8d949e] dark:text-white/45">
-            محصولات فروشگاه را مشاهده و مدیریت کنید.
+            فهرست محصولات، قیمت‌ها و وضعیت موجودی فروشگاه
           </p>
         </div>
-        <button className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#ff5a1f] px-5 text-xs font-bold text-white shadow-lg shadow-[#ff5a1f]/20 transition hover:-translate-y-0.5 hover:bg-[#ed4c14]">
-          <AppIcon name="plus" size={16} /> افزودن محصول
+
+        <button
+          type="button"
+          onClick={() => setReloadKey((value) => value + 1)}
+          className="inline-flex h-10 items-center justify-center gap-2 self-start rounded-xl border border-[#e7e9ed] bg-white px-4 text-[11px] font-semibold text-[#626c79] transition hover:border-[#ffb69c] hover:text-[#ff5a1f] dark:border-white/10 dark:bg-white/[0.04] dark:text-white/65"
+        >
+          <AppIcon name="refresh-cw" size={14} />
+          بروزرسانی
         </button>
-      </div>
+      </header>
 
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        {[
-          ['همه محصولات', '۱۲۸', 'grid'],
-          ['محصولات فعال', '۱۰۶', 'check-circle'],
-          ['غیرفعال', '۱۴', 'minus-circle'],
-          ['ناموجود', '۸', 'package'],
-        ].map(([label, value, icon], i) => (
-          <div
-            key={label}
-            className="relative overflow-hidden rounded-2xl border border-white/80 bg-white/70 p-4 shadow-[0_8px_28px_rgba(18,20,23,.04)] backdrop-blur-xl dark:border-white/10 dark:bg-[#20242c]/70 sm:p-5"
-          >
-            <div className="absolute -left-7 -top-8 h-24 w-24 rounded-full bg-[#ff5a1f]/[0.08] blur-2xl" />
-            <div className="relative flex items-center justify-between">
-              <div>
-                <p className="text-[10px] text-[#8d949e] dark:text-white/45">{label}</p>
-                <p className="mt-2 text-2xl font-extrabold text-[#252a31] dark:text-white">
-                  {value}
-                </p>
-              </div>
-              <span
-                className={`flex h-10 w-10 items-center justify-center rounded-xl text-lg ${i === 1 ? 'bg-emerald-50 text-emerald-600' : 'bg-[#fff0e9] text-[#ff5a1f]'}`}
-              >
-                <AppIcon name={icon} size={18} />
-              </span>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      <section className="rounded-2xl border border-white/85 bg-white/70 p-4 shadow-[0_8px_30px_rgba(18,20,23,.045)] backdrop-blur-2xl dark:border-white/10 dark:bg-[#20242c]/70 sm:p-5">
-        <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      <section className="overflow-hidden rounded-2xl border border-[#e9ebef] bg-white dark:border-white/10 dark:bg-[#20242c]">
+        <div className="flex flex-col gap-3 border-b border-[#edf0f3] px-4 py-4 dark:border-white/[0.07] sm:flex-row sm:items-center sm:justify-between sm:px-5">
           <div>
             <h2 className="text-sm font-bold text-[#252a31] dark:text-white">فهرست محصولات</h2>
             <p className="mt-1 text-[10px] text-[#9299a3] dark:text-white/40">
-              جست‌وجو و فیلتر محصولات بر اساس مشخصات
+              {isLoading ? 'در حال دریافت اطلاعات...' : `${formatNumber(pagination.total)} محصول در مجموع`}
             </p>
           </div>
-          <button className="h-9 rounded-lg border border-[#e8eaee] px-3 text-[10px] font-semibold text-[#69717d] hover:border-[#ffb69c] dark:border-white/10 dark:text-white/65">
-            <AppIcon name="download" size={14} /> خروجی گرفتن
-          </button>
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(220px,1.7fr)_1fr_1fr_1fr_auto]">
-          <label className="relative">
-            <AppIcon name="search" size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-[#a0a6af]" />
-            <input
-              placeholder="جست‌وجوی نام یا کد محصول..."
-              className="h-11 w-full rounded-xl border border-[#e8eaee] bg-white/75 pr-9 pl-3 text-[11px] outline-none placeholder:text-[#a6acb5] focus:border-[#ff9b78] dark:border-white/10 dark:bg-white/[0.04] dark:text-white"
-            />
-          </label>
-          <select className="h-11 rounded-xl border border-[#e8eaee] bg-white/75 px-3 text-[11px] text-[#69717d] outline-none dark:border-white/10 dark:bg-[#20242c] dark:text-white">
-            <option>همه گروه‌ها</option>
-            <option>لوازم جانبی کامپیوتر</option>
-            <option>تجهیزات کامپیوتر</option>
-          </select>
-          <select className="h-11 rounded-xl border border-[#e8eaee] bg-white/75 px-3 text-[11px] text-[#69717d] outline-none dark:border-white/10 dark:bg-[#20242c] dark:text-white">
-            <option>همه وضعیت‌ها</option>
-            <option>فعال</option>
-            <option>غیرفعال</option>
-          </select>
-          <select className="h-11 rounded-xl border border-[#e8eaee] bg-white/75 px-3 text-[11px] text-[#69717d] outline-none dark:border-white/10 dark:bg-[#20242c] dark:text-white">
-            <option>همه موجودی‌ها</option>
-            <option>موجود</option>
-            <option>کم‌موجود</option>
-            <option>ناموجود</option>
-          </select>
-          <button className="h-11 rounded-xl bg-[#252a31] px-4 text-[10px] font-semibold text-white transition hover:bg-[#11151c] dark:bg-white/10 dark:hover:bg-white/15">
-            پاک‌سازی
-          </button>
+          <div className="flex items-center gap-2 text-[10px] text-[#9299a3] dark:text-white/40">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#ff5a1f]" />
+            اطلاعات زنده از پایگاه داده
+          </div>
         </div>
 
-        <div className="mt-5 overflow-x-auto">
-          <table className="w-full min-w-[780px] border-separate border-spacing-0 text-right">
+        <div className="grid gap-3 border-b border-[#edf0f3] p-4 dark:border-white/[0.07] sm:grid-cols-2 xl:grid-cols-[minmax(220px,1.7fr)_minmax(160px,1fr)_minmax(140px,.8fr)_minmax(150px,.9fr)_auto] sm:p-5">
+          <label className="relative block">
+            <span className="sr-only">جست‌وجوی محصول</span>
+            <AppIcon name="search" size={15} className="absolute right-3 top-1/2 -translate-y-1/2 text-[#a0a6af]" />
+            <input
+              value={filters.search}
+              onChange={(event) => updateFilter('search', event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') applyFilters();
+              }}
+              placeholder="نام یا کد محصول..."
+              className={inputClass + ' pr-9'}
+            />
+          </label>
+
+          <label>
+            <span className="sr-only">دسته‌بندی</span>
+            <select
+              value={filters.category}
+              onChange={(event) => updateFilter('category', event.target.value)}
+              className={inputClass}
+              disabled={categoriesLoading}
+            >
+              <option value="">همه دسته‌بندی‌ها</option>
+              {categoryOptions.map((category) => (
+                <option key={category._id} value={category._id}>{category.label}</option>
+              ))}
+            </select>
+          </label>
+
+          <label>
+            <span className="sr-only">وضعیت محصول</span>
+            <select
+              value={filters.status}
+              onChange={(event) => updateFilter('status', event.target.value as Filters['status'])}
+              className={inputClass}
+            >
+              <option value="all">همه وضعیت‌ها</option>
+              <option value="active">فعال</option>
+              <option value="inactive">غیرفعال</option>
+            </select>
+          </label>
+
+          <label>
+            <span className="sr-only">مرتب‌سازی</span>
+            <select
+              value={filters.sort}
+              onChange={(event) => updateFilter('sort', event.target.value as Filters['sort'])}
+              className={inputClass}
+            >
+              <option value="newest">جدیدترین</option>
+              <option value="oldest">قدیمی‌ترین</option>
+              <option value="price-asc">ارزان‌ترین</option>
+              <option value="price-desc">گران‌ترین</option>
+              <option value="name">نام محصول</option>
+            </select>
+          </label>
+
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={applyFilters}
+              className="h-11 flex-1 rounded-xl bg-[#17191d] px-4 text-[10px] font-bold text-white transition hover:bg-[#30343b] dark:bg-[#ff5a1f] dark:hover:bg-[#ed4c14]"
+            >
+              اعمال فیلتر
+            </button>
+            <button
+              type="button"
+              onClick={clearFilters}
+              title="پاک‌کردن فیلترها"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#e7e9ed] text-[#7b8490] transition hover:border-[#ffb69c] hover:text-[#ff5a1f] dark:border-white/10 dark:text-white/55"
+            >
+              <AppIcon name="rotate-ccw" size={15} />
+            </button>
+          </div>
+        </div>
+
+        {error && (
+          <div className="m-4 flex flex-col gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-[11px] text-rose-700 dark:border-rose-500/20 dark:bg-rose-500/[0.08] dark:text-rose-300 sm:flex-row sm:items-center sm:justify-between">
+            <span>{error}</span>
+            <button
+              type="button"
+              onClick={() => setReloadKey((value) => value + 1)}
+              className="self-start font-bold underline underline-offset-4"
+            >
+              تلاش مجدد
+            </button>
+          </div>
+        )}
+
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[790px] border-separate border-spacing-0 text-right">
             <thead>
-              <tr className="bg-[#f7f8fa] text-[10px] text-[#9299a3] dark:bg-white/[0.035] dark:text-white/40">
-                {['محصول', 'کد محصول', 'گروه', 'قیمت', 'موجودی', 'وضعیت', 'عملیات'].map((x) => (
-                  <th
-                    key={x}
-                    className="border-y border-[#edf0f3] px-4 py-3 font-semibold first:rounded-r-lg last:rounded-l-lg dark:border-white/[0.06]"
-                  >
-                    {x}
+              <tr className="bg-[#f7f8fa] text-[10px] text-[#9299a3] dark:bg-white/[0.035] dark:text-white/45">
+                {['محصول', 'کد محصول', 'دسته‌بندی', 'قیمت', 'موجودی', 'وضعیت'].map((label) => (
+                  <th key={label} className="border-b border-[#edf0f3] px-4 py-3 font-semibold dark:border-white/[0.07]">
+                    {label}
                   </th>
                 ))}
               </tr>
             </thead>
             <tbody>
-              {products.map((p, i) => (
-                <tr
-                  key={p.code}
-                  className="group text-[11px] transition hover:bg-[#fffaf7] dark:hover:bg-white/[0.025]"
-                >
-                  <td className="border-b border-[#f0f1f3] px-4 py-3.5 dark:border-white/[0.06]">
-                    <div className="flex items-center gap-3">
-                      <div
-                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-lg ${['bg-[#fff0e9] text-[#ff5a1f]', 'bg-[#eef2ff] text-[#6574c9]', 'bg-[#eff7f5] text-[#4a9280]'][i % 3]}`}
-                      >
-                        <AppIcon name={['cpu', 'headphones', 'music', 'monitor', 'link', 'volume'][i]} size={19} />
-                      </div>
-                      <div>
-                        <p className="font-bold text-[#343a43] dark:text-white/85">{p.name}</p>
-                        <p className="mt-1 text-[9px] text-[#a0a6af] dark:text-white/35">
-                          محصول فیزیکی
-                        </p>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="border-b border-[#f0f1f3] px-4 py-3.5 font-mono text-[10px] text-[#7e8792] dark:border-white/[0.06] dark:text-white/45">
-                    {p.code}
-                  </td>
-                  <td className="border-b border-[#f0f1f3] px-4 py-3.5 text-[#737c88] dark:border-white/[0.06] dark:text-white/55">
-                    {p.category}
-                  </td>
-                  <td className="border-b border-[#f0f1f3] px-4 py-3.5 font-semibold text-[#343a43] dark:border-white/[0.06] dark:text-white/75">
-                    {p.price}
-                    <span className="mr-1 text-[9px] font-normal text-[#a0a6af]">تومان</span>
-                  </td>
-                  <td className="border-b border-[#f0f1f3] px-4 py-3.5">
-                    <span
-                      className={`font-semibold ${p.stock === 0 ? 'text-rose-500' : p.stock < 5 ? 'text-amber-500' : 'text-[#59616c] dark:text-white/65'}`}
-                    >
-                      {p.stock} عدد
-                    </span>
-                  </td>
-                  <td className="border-b border-[#f0f1f3] px-4 py-3.5 dark:border-white/[0.06]">
-                    <span
-                      className={`rounded-full px-2.5 py-1 text-[9px] font-semibold ${p.status === 'فعال' ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400' : 'bg-slate-100 text-slate-500 dark:bg-white/[0.07] dark:text-white/45'}`}
-                    >
-                      {p.status}
-                    </span>
-                  </td>
-                  <td className="border-b border-[#f0f1f3] px-4 py-3.5 dark:border-white/[0.06]">
-                    <div className="flex items-center gap-1">
-                      <button
-                        className="rounded-lg p-2 text-[#818995] hover:bg-[#fff0e9] hover:text-[#ff5a1f]"
-                        title="ویرایش"
-                      >
-                        <AppIcon name="edit" size={16} />
-                      </button>
-                      <button
-                        className="rounded-lg p-2 text-[#818995] hover:bg-rose-50 hover:text-rose-500"
-                        title="بیشتر"
-                      >
-                        <AppIcon name="more" size={16} />
-                      </button>
-                    </div>
-                  </td>
+              {isLoading && Array.from({ length: 5 }).map((_, index) => (
+                <tr key={index}>
+                  {Array.from({ length: 6 }).map((__, cellIndex) => (
+                    <td key={cellIndex} className="border-b border-[#f0f1f3] px-4 py-4 dark:border-white/[0.06]">
+                      <div className="h-8 animate-pulse rounded-lg bg-[#eef0f3] dark:bg-white/[0.07]" />
+                    </td>
+                  ))}
                 </tr>
               ))}
+
+              {!isLoading && !error && products.map((product) => {
+                const stock = getStock(product);
+                const primaryImage = product.images?.find((image) => image.isPrimary) ?? product.images?.[0];
+
+                return (
+                  <tr key={product._id} className="text-[11px] transition hover:bg-[#fffaf7] dark:hover:bg-white/[0.025]">
+                    <td className="border-b border-[#f0f1f3] px-4 py-3.5 dark:border-white/[0.06]">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#edf0f3] bg-[#f7f8fa] dark:border-white/10 dark:bg-white/[0.04]">
+                          {primaryImage?.url ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={primaryImage.url} alt={primaryImage.alt || product.name} className="h-full w-full object-cover" />
+                          ) : (
+                            <AppIcon name="package" size={18} className="text-[#a0a6af]" />
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="truncate font-bold text-[#343a43] dark:text-white/85">{product.name}</p>
+                          <div className="mt-1 flex flex-wrap items-center gap-2 text-[9px] text-[#a0a6af] dark:text-white/35">
+                            {product.isFeatured && <span className="text-[#ff5a1f]">ویژه</span>}
+                            {product.hasVariants && <span>دارای تنوع</span>}
+                          </div>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="border-b border-[#f0f1f3] px-4 py-3.5 font-mono text-[10px] text-[#7e8792] dark:border-white/[0.06] dark:text-white/45">
+                      {product.productCode}
+                    </td>
+                    <td className="border-b border-[#f0f1f3] px-4 py-3.5 text-[#737c88] dark:border-white/[0.06] dark:text-white/55">
+                      {getCategoryName(product)}
+                    </td>
+                    <td className="border-b border-[#f0f1f3] px-4 py-3.5 font-semibold text-[#343a43] dark:border-white/[0.06] dark:text-white/75">
+                      {formatMoney(product.price)}
+                      {product.compareAtPrice != null && product.compareAtPrice > product.price && (
+                        <p className="mt-1 text-[9px] font-normal text-[#a0a6af] line-through">{formatMoney(product.compareAtPrice)}</p>
+                      )}
+                    </td>
+                    <td className="border-b border-[#f0f1f3] px-4 py-3.5 dark:border-white/[0.06]">
+                      <span className={stock === 0 ? 'font-semibold text-rose-500' : stock < 5 ? 'font-semibold text-amber-500' : 'text-[#59616c] dark:text-white/65'}>
+                        {formatNumber(stock)} عدد
+                      </span>
+                    </td>
+                    <td className="border-b border-[#f0f1f3] px-4 py-3.5 dark:border-white/[0.06]">
+                      <span className={product.isActive
+                        ? 'rounded-full bg-emerald-50 px-2.5 py-1 text-[9px] font-semibold text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400'
+                        : 'rounded-full bg-slate-100 px-2.5 py-1 text-[9px] font-semibold text-slate-500 dark:bg-white/[0.07] dark:text-white/45'}
+                      >
+                        {product.isActive ? 'فعال' : 'غیرفعال'}
+                      </span>
+                    </td>
+                  </tr>
+                );
+              })}
+
+              {!isLoading && !error && products.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="px-4 py-16 text-center">
+                    <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#f4f5f7] text-[#9aa1ab] dark:bg-white/[0.05]">
+                      <AppIcon name="package-search" size={21} />
+                    </div>
+                    <p className="mt-3 text-xs font-bold text-[#4c5561] dark:text-white/75">محصولی پیدا نشد</p>
+                    <p className="mt-1 text-[10px] text-[#9299a3] dark:text-white/40">فیلترها را تغییر دهید یا دوباره جست‌وجو کنید.</p>
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
-        <div className="mt-4 flex flex-col gap-3 border-t border-[#edf0f3] pt-4 text-[10px] text-[#9299a3] dark:border-white/[0.06] sm:flex-row sm:items-center sm:justify-between">
-          <span>نمایش ۱ تا ۶ از ۱۲۸ محصول</span>
-          <div className="flex items-center gap-1">
-            <button className="h-8 rounded-lg border border-[#e8eaee] px-3 dark:border-white/10">
-              قبلی
+
+        <footer className="flex flex-col gap-3 border-t border-[#edf0f3] px-4 py-4 text-[10px] text-[#9299a3] dark:border-white/[0.06] sm:flex-row sm:items-center sm:justify-between sm:px-5">
+          <div className="flex flex-wrap items-center gap-3">
+            <span>
+              {pagination.total === 0
+                ? '۰ محصول'
+                : `نمایش ${formatNumber((page - 1) * pagination.limit + 1)} تا ${formatNumber(Math.min(page * pagination.limit, pagination.total))} از ${formatNumber(pagination.total)} محصول`}
+            </span>
+            <label className="flex items-center gap-2">
+              تعداد در صفحه
+              <select
+                value={filters.limit}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  updateFilter('limit', value);
+                  setPage(1);
+                  setAppliedFilters((current) => ({ ...current, limit: value }));
+                }}
+                className="h-8 rounded-lg border border-[#e7e9ed] bg-white px-2 text-[10px] text-[#626c79] outline-none dark:border-white/10 dark:bg-[#1d222a] dark:text-white"
+              >
+                <option value="12">۱۲</option>
+                <option value="24">۲۴</option>
+                <option value="50">۵۰</option>
+              </select>
+            </label>
+          </div>
+
+          <div className="flex items-center gap-1 self-end sm:self-auto">
+            <button
+              type="button"
+              disabled={!pagination.hasPreviousPage || isLoading}
+              onClick={() => setPage((current) => Math.max(1, current - 1))}
+              className="flex h-8 items-center gap-1 rounded-lg border border-[#e7e9ed] px-3 transition hover:border-[#ffb69c] disabled:cursor-not-allowed disabled:opacity-40 dark:border-white/10"
+            >
+              <AppIcon name="chevron-right" size={13} /> قبلی
             </button>
-            <button className="h-8 w-8 rounded-lg bg-[#ff5a1f] font-bold text-white">۱</button>
-            <button className="h-8 w-8 rounded-lg border border-[#e8eaee] dark:border-white/10">
-              ۲
-            </button>
-            <button className="h-8 w-8 rounded-lg border border-[#e8eaee] dark:border-white/10">
-              ۳
-            </button>
-            <button className="h-8 rounded-lg border border-[#e8eaee] px-3 dark:border-white/10">
-              بعدی
+            <span className="min-w-20 text-center text-[#626c79] dark:text-white/60">
+              {formatNumber(page)} از {formatNumber(pagination.totalPages)}
+            </span>
+            <button
+              type="button"
+              disabled={!pagination.hasNextPage || isLoading}
+              onClick={() => setPage((current) => current + 1)}
+              className="flex h-8 items-center gap-1 rounded-lg border border-[#e7e9ed] px-3 transition hover:border-[#ffb69c] disabled:cursor-not-allowed disabled:opacity-40 dark:border-white/10"
+            >
+              بعدی <AppIcon name="chevron-left" size={13} />
             </button>
           </div>
-        </div>
+        </footer>
       </section>
-      <p className="text-center text-[9px] text-[#a0a6af] dark:text-white/30">
-        این صفحه در حال حاضر نمایشی است و اطلاعات آن نمونه هستند.
-      </p>
     </div>
   );
 }
