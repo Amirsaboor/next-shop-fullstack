@@ -6,8 +6,15 @@ const specificationSchema = z.object({
   value: z.string().trim().min(1).max(500),
 }).strict();
 
+const imageUrlSchema = z.string().max(2048).refine((value) => {
+  if (value.startsWith('/uploads/products/')) {
+    return /^\\/uploads\\/products\\/[a-f0-9-]+\\.(jpg|png|webp)$/i.test(value);
+  }
+  return z.string().url().safeParse(value).success;
+}, "آدرس تصویر معتبر نیست");
+
 const imageSchema = z.object({
-  url: z.string().url("آدرس تصویر معتبر نیست").max(2048),
+  url: imageUrlSchema,
   alt: z.string().max(250).optional(),
   isPrimary: z.boolean().optional(),
 }).strict();
