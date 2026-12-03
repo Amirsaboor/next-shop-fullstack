@@ -34,6 +34,11 @@ const productFields = {
   category: objectIdSchema,
   categories: z.array(objectIdSchema).min(1).max(30).optional(),
   brand: z.string().max(100).optional(),
+  brandId: objectIdSchema.optional(),
+  attributes: z.array(z.object({
+    attributeId: objectIdSchema,
+    value: z.string().trim().min(1).max(100),
+  }).strict()).max(100).optional(),
   images: z.array(imageSchema).max(30).optional(),
   specifications: z.array(specificationSchema).max(100).optional(),
   price: z.number().finite().min(0),
