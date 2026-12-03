@@ -1,0 +1,91 @@
+import 'server-only';
+
+import mongoose from 'mongoose';
+
+import { AppError } from '@/lib/errors/app-error';
+import InventoryBalance from '@/modules/inventory/models/inventory-balance.model';
+import InventoryReservation from '@/modules/inventory/models/inventory-reservation.model';
+import Warehouse from '@/modules/inventory/models/warehouse.model';
+import type { CreateWarehouseInput, UpdateWarehouseInput } from '@/lib/validations/warehouse.schema';
+
+export async function listWarehouses() {
+  return Warehouse.find().sort({ priority: 1, province: 1, city: 1, name: 1 }).lean();
+}
+
+export async function createWarehouse(input: CreateWarehouseInput) {
+  const code = input.code.toUpperCase();
+  const duplicate = await Warehouse.findOne({
+    $or: [{ code }, { name: input.name }],
+  }).lean();
+
+  if (duplicate) {
+    throw new AppError(
+      duplicate.code === code ? 'کد این انبار قبلاً ثبت شده است' : 'انبار دیگری با این نام وجود دارد',
+      409,
+    );
+  }
+
+  return Warehouse.create({ ...input, code, priority: input.priority ?? 0 });
+}
+
+export async function updateWarehouse(warehouseId: string, input: UpdateWarehouseInput) {
+  if (!mongoose.isObjectIdOrHexString(warehouseId)) {
+    throw new AppError('شناسه انبار معتبر نیست', 400);
+  }
+
+  const warehouse = await Warehouse.findById(warehouseId);
+  if (!warehouse) throw new AppError('انبار موردنظر پیدا نشد', 404);
+
+  if (input.code || input.name) {
+    const duplicateConditions = [
+      ...(input.code ? [{ code: input.code.toUpperCase() }] : []),
+      ...(input.name ? [{ name: input.name }] : []),
+    ];
+    const duplicate = await Warehouse.findOne({
+      _id: { $ne: warehouseId },
+      $or: duplicateConditions,
+    }).lean();
+
+    if (duplicate) {
+      throw new AppError(
+        input.code && duplicate.code === input.code.toUpperCase()
+          ? 'کد این انبار قبلاً ثبت شده است'
+          : 'انبار دیگری با این نام وجود دارد',
+        409,
+      );
+    }
+  }
+
+  Object.assign(warehouse, input);
+  if (input.code) warehouse.code = input.code.toUpperCase();
+  await warehouse.save();
+  return warehouse;
+}
+
+export async function deactivateWarehouse(warehouseId: string) {
+  if (!mongoose.isObjectIdOrHexString(warehouseId)) {
+    throw new AppError('شناسه انبار معتبر نیست', 400);
+  }
+
+  const warehouse = await Warehouse.findById(warehouseId);
+  if (!warehouse) throw new AppError('انبار موردنظر پیدا نشد', 404);
+
+  const [balanceCount, activeReservationCount] = await Promise.all([
+    InventoryBalance.countDocuments({
+      warehouse: warehouseId,
+      $or: [{ quantity: { $gt: 0 } }, { reserved: { $gt: 0 } }],
+    }),
+    InventoryReservation.countDocuments({ warehouse: warehouseId, status: 'active' }),
+  ]);
+
+  if (balanceCount > 0 || activeReservationCount > 0) {
+    throw new AppError(
+      'این انبار هنوز موجودی یا رزرو فعال دارد؛ ابتدا موجودی را منتقل و رزروها را تعیین تکلیف کنید',
+      409,
+    );
+  }
+
+  warehouse.isActive = false;
+  await warehouse.save();
+  return warehouse;
+}

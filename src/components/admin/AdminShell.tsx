@@ -19,6 +19,7 @@ function getPageTitle(pathname: string) {
   if (pathname.startsWith('/admin/groups')) return 'گروه‌ها';
   if (pathname.startsWith('/admin/subgroups')) return 'زیرگروه‌ها';
   if (pathname.startsWith('/admin/orders')) return 'سفارش‌ها';
+  if (pathname.startsWith('/admin/warehouses')) return 'مدیریت انبارها';
   if (pathname.startsWith('/admin/users')) return 'کاربران';
   return 'داشبورد';
 }
@@ -37,6 +38,7 @@ const menuItems: MenuItem[] = [
     ],
   },
   { label: 'سفارش‌ها', href: '/admin/orders', icon: 'receipt' },
+  { label: 'انبارها', href: '/admin/warehouses', icon: 'box' },
   { label: 'کاربران', href: '/admin/users', icon: 'users' },
 ];
 
