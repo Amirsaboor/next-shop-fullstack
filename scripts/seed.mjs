@@ -170,7 +170,7 @@ async function seedProducts(categoryIds) {
         name: row.name, productCode: row.code, slug: row.slug,
         description: row.name + '؛ مناسب استفاده روزمره و حرفه‌ای. این رکورد نمونه برای آزمایش فروشگاه است.',
         summary: row.name + ' با مشخصات متنوع و ضمانت اصالت کالا',
-        category, brand: row.brand,
+        category, categories: [category], brand: row.brand,
         images: [{ url: imageUrl, alt: row.name, isPrimary: true }],
         specifications: row.specs.map(([name, value]) => ({ name, value })),
         price: row.price, compareAtPrice: row.old, stock: row.stock,
