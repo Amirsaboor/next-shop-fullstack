@@ -8,6 +8,23 @@ import InventoryReservation from '@/modules/inventory/models/inventory-reservati
 import Warehouse from '@/modules/inventory/models/warehouse.model';
 import type { CreateWarehouseInput, UpdateWarehouseInput } from '@/lib/validations/warehouse.schema';
 
+async function assertWarehouseCanBeDeactivated(warehouseId: string) {
+  const [balanceCount, activeReservationCount] = await Promise.all([
+    InventoryBalance.countDocuments({
+      warehouse: warehouseId,
+      $or: [{ quantity: { $gt: 0 } }, { reserved: { $gt: 0 } }],
+    }),
+    InventoryReservation.countDocuments({ warehouse: warehouseId, status: { $in: ['active', 'confirmed'] } }),
+  ]);
+
+  if (balanceCount > 0 || activeReservationCount > 0) {
+    throw new AppError(
+      'این انبار هنوز موجودی یا رزرو فعال دارد؛ ابتدا موجودی را منتقل و رزروها را تعیین تکلیف کنید',
+      409,
+    );
+  }
+}
+
 export async function listWarehouses() {
   return Warehouse.find().sort({ priority: 1, province: 1, city: 1, name: 1 }).lean();
 }
@@ -56,6 +73,10 @@ export async function updateWarehouse(warehouseId: string, input: UpdateWarehous
     }
   }
 
+  if (input.isActive === false && warehouse.isActive) {
+    await assertWarehouseCanBeDeactivated(warehouseId);
+  }
+
   Object.assign(warehouse, input);
   if (input.code) warehouse.code = input.code.toUpperCase();
   await warehouse.save();
@@ -70,20 +91,7 @@ export async function deactivateWarehouse(warehouseId: string) {
   const warehouse = await Warehouse.findById(warehouseId);
   if (!warehouse) throw new AppError('انبار موردنظر پیدا نشد', 404);
 
-  const [balanceCount, activeReservationCount] = await Promise.all([
-    InventoryBalance.countDocuments({
-      warehouse: warehouseId,
-      $or: [{ quantity: { $gt: 0 } }, { reserved: { $gt: 0 } }],
-    }),
-    InventoryReservation.countDocuments({ warehouse: warehouseId, status: 'active' }),
-  ]);
-
-  if (balanceCount > 0 || activeReservationCount > 0) {
-    throw new AppError(
-      'این انبار هنوز موجودی یا رزرو فعال دارد؛ ابتدا موجودی را منتقل و رزروها را تعیین تکلیف کنید',
-      409,
-    );
-  }
+  await assertWarehouseCanBeDeactivated(warehouseId);
 
   warehouse.isActive = false;
   await warehouse.save();
