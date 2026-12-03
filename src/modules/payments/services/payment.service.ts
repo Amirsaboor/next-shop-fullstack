@@ -120,6 +120,7 @@ export async function confirmOrderPayment(input: ConfirmOrderPaymentInput) {
         // Payment confirms the reservation; physical stock leaves the warehouse on dispatch.
         for (const reservation of activeReservations) {
           reservation.status = 'confirmed';
+          reservation.confirmedAt = new Date();
           await reservation.save({ session });
         }
       } else {
@@ -280,6 +281,7 @@ export async function initializeOrderPaymentWithMethod(userId: string, orderId: 
       if (method.type === 'cod') {
         for (const reservation of reservations) {
           reservation.status = 'confirmed';
+          reservation.confirmedAt = new Date();
           await reservation.save({ session });
         }
       }
@@ -395,6 +397,7 @@ export async function reviewPaymentAttempt(input: {
         }
         for (const reservation of reservations) {
           reservation.status = 'confirmed';
+          reservation.confirmedAt = new Date();
           await reservation.save({ session });
         }
         order.status = 'processing';
