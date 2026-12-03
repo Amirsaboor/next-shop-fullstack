@@ -95,6 +95,7 @@ const paymentStyles: Record<PaymentStatus, string> = {
   refunded: 'bg-violet-50 text-violet-700 dark:bg-violet-500/10 dark:text-violet-400',
 };
 const allowedNextStatuses: Partial<Record<OrderStatus, OrderStatus[]>> = {
+  pending_payment: ['cancelled'],
   paid: ['processing', 'cancelled'],
   processing: ['shipped', 'cancelled'],
   shipped: ['delivered'],
