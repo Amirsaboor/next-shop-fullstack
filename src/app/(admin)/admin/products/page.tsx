@@ -154,7 +154,7 @@ export default function ProductsPage() {
       discountPercent:form.discountPercent === '' ? null : discount,
       stock:form.hasVariants ? undefined : Number(form.stock),hasVariants:form.hasVariants,
       variants:form.hasVariants ? form.variants.map(({_id,...item}) => item) : [],
-      images:form.images,specifications:[],attributes:form.attributes.filter((item) => item.attributeId && item.value),
+      images:form.images,attributes:form.attributes.filter((item) => item.attributeId && item.value),
       summary:form.summary,description:form.description,tags:form.tags.split(',').map((item) => item.trim()).filter(Boolean),
       seoTitle:form.seoTitle.trim(),metaDescription:form.metaDescription.trim(),
       metaKeywords:form.metaKeywords.split(',').map((item) => item.trim()).filter(Boolean),
