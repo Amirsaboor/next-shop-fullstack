@@ -136,9 +136,13 @@ export default function SubgroupsPage() {
                 >
                   <td className="border-b border-[#f0f1f3] px-4 py-4 dark:border-white/[0.06]">
                     <div className="flex items-center gap-3">
-                      <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#f1f3f8] text-[#6e7888] dark:bg-white/[0.06] dark:text-white/55">
-                        ↳
-                      </span>
+                      {/* This page currently uses demo category rows; show the category fallback image. */}
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src="/images/products/default-category-image.png"
+                        alt={s.name}
+                        className="h-9 w-9 shrink-0 rounded-xl object-cover"
+                      />
                       <span className="font-bold text-[#343a43] dark:text-white/85">{s.name}</span>
                     </div>
                   </td>
