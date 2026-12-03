@@ -10,6 +10,7 @@ import Order from '@/modules/orders/models/order.model';
 import InventoryBalance from '@/modules/inventory/models/inventory-balance.model';
 import InventoryMovement from '@/modules/inventory/models/inventory-movement.model';
 import InventoryReservation from '@/modules/inventory/models/inventory-reservation.model';
+import Shipment from '@/modules/orders/models/shipment.model';
 import '@/modules/inventory/models/warehouse.model';
 import Product from '@/modules/products/models/product.model';
 import User from '@/modules/users/models/user.model';
@@ -299,6 +300,40 @@ export async function createOrder(userId: string, input: CreateOrderInput) {
             quantity: allocation.quantity,
           });
         }
+      }
+
+      const shipmentGroups = new Map<string, {
+        warehouse: mongoose.Types.ObjectId;
+        items: Array<{ orderItemIndex: number; product: mongoose.Types.ObjectId; variant: mongoose.Types.ObjectId | null; quantity: number }>;
+      }>();
+
+      for (let itemIndex = 0; itemIndex < orderItems.length; itemIndex += 1) {
+        const item = orderItems[itemIndex];
+        const variantId = item.variant.id;
+        const variant = variantId ? new mongoose.Types.ObjectId(variantId) : null;
+
+        for (const allocation of allocationPlans[itemIndex]) {
+          const key = allocation.warehouse.toString();
+          const group = shipmentGroups.get(key) ?? { warehouse: allocation.warehouse, items: [] };
+          group.items.push({
+            orderItemIndex: itemIndex,
+            product: item.product,
+            variant,
+            quantity: allocation.quantity,
+          });
+          shipmentGroups.set(key, group);
+        }
+      }
+
+      const shipmentDocuments = Array.from(shipmentGroups.values()).map((group) => ({
+        shipmentNumber: 'SHP-' + orderNumber.slice(4) + '-' + randomBytes(2).toString('hex').toUpperCase(),
+        order: createdOrder._id,
+        warehouse: group.warehouse,
+        items: group.items,
+        status: 'pending',
+      }));
+      if (shipmentDocuments.length > 0) {
+        await Shipment.create(shipmentDocuments, { session });
       }
 
       await createdOrder.save({ session });
