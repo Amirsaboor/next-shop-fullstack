@@ -25,6 +25,14 @@ const productVariantAttributeSchema = new Schema(
   { _id: false },
 );
 
+const productAttributeSchema = new Schema(
+  {
+    attribute: { type: Schema.Types.ObjectId, ref: "Attribute", required: true },
+    value: { type: String, required: true, trim: true },
+  },
+  { _id: false },
+);
+
 const productVariantSchema = new Schema(
   {
     name: { type: String, required: true, trim: true },
@@ -62,6 +70,8 @@ export const productSchema = new Schema(
       default: [],
     },
     brand: { type: String, default: "", trim: true },
+    brandId: { type: Schema.Types.ObjectId, ref: "Brand", default: null },
+    attributes: { type: [productAttributeSchema], default: [] },
     images: { type: [productImageSchema], default: [] },
     specifications: { type: [productSpecificationSchema], default: [] },
     price: { type: Number, required: true, min: 0 },
