@@ -8,7 +8,7 @@ const specificationSchema = z.object({
 
 const imageUrlSchema = z.string().max(2048).refine((value) => {
   if (value.startsWith('/uploads/products/')) {
-    return /^\\/uploads\\/products\\/[a-f0-9-]+\\.(jpg|png|webp)$/i.test(value);
+    return /^\/uploads\/products\/[a-f0-9-]+\.(jpg|jpeg|png|webp)$/i.test(value);
   }
   return z.string().url().safeParse(value).success;
 }, "آدرس تصویر معتبر نیست");
