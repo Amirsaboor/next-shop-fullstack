@@ -254,7 +254,6 @@ export async function getUserOrderById(userId: string, orderId: string) {
 }
 
 
-import User from '@/modules/users/models/user.model';
 
 
 const adminOrderStatuses = ['processing', 'shipped', 'delivered', 'cancelled'] as const;
@@ -275,6 +274,12 @@ export type AdminOrderFilters = {
   sortOrder?: 'asc' | 'desc';
 };
 
+function escapeRegex(value: string) {
+  const specialCharacters = String.fromCharCode(92) + '^$.*+?()[]{}|';
+  return value.split('').map((character) =>
+    specialCharacters.includes(character) ? String.fromCharCode(92) + character : character,
+  ).join('');
+}
 export async function getAdminOrders(options: AdminOrderFilters) {
   const page = Math.max(1, Math.floor(options.page ?? 1));
   const limit = Math.min(100, Math.max(1, Math.floor(options.limit ?? 12)));
@@ -288,7 +293,7 @@ export async function getAdminOrders(options: AdminOrderFilters) {
   const andConditions: Record<string, unknown>[] = [];
 
   if (options.search?.trim()) {
-    const escaped = options.search.trim().replace(/[.*+?^\${}()|[\]\\]/g, '\\$&');
+    const escaped = escapeRegex(options.search.trim());
     const expression = new RegExp(escaped, 'i');
     const matchingUsers = await User.find({
       $or: [
@@ -307,7 +312,7 @@ export async function getAdminOrders(options: AdminOrderFilters) {
   }
 
   if (options.city?.trim()) {
-    const escapedCity = options.city.trim().replace(/[.*+?^\${}()|[\]\\]/g, '\\$&');
+    const escapedCity = escapeRegex(options.city.trim());
     andConditions.push({
       $or: [
         { 'shippingAddress.city': { $regex: escapedCity, $options: 'i' } },
@@ -320,8 +325,8 @@ export async function getAdminOrders(options: AdminOrderFilters) {
 
   if (options.dateFrom || options.dateTo) {
     const createdAt: Record<string, Date> = {};
-    if (options.dateFrom) createdAt.$gte = new Date(options.dateFrom + 'T00:00:00.000Z');
-    if (options.dateTo) createdAt.$lte = new Date(options.dateTo + 'T23:59:59.999Z');
+    if (options.dateFrom) createdAt.$gte = new Date(options.dateFrom + 'T00:00:00+03:30');
+    if (options.dateTo) createdAt.$lte = new Date(options.dateTo + 'T23:59:59.999+03:30');
     filter.createdAt = createdAt;
   }
 
