@@ -146,9 +146,13 @@ export default function GroupsPage() {
                 >
                   <td className="border-b border-[#f0f1f3] px-4 py-3.5 dark:border-white/[0.06]">
                     <div className="flex items-center gap-3">
-                      <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#fff0e9] text-lg text-[#ff5a1f]">
-                        <AppIcon name={g.icon} size={20} />
-                      </span>
+                      {/* This page currently uses demo category rows; show the category fallback image. */}
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src="/images/products/default-category-image.png"
+                        alt={g.name}
+                        className="h-10 w-10 shrink-0 rounded-xl object-cover"
+                      />
                       <span className="font-bold text-[#343a43] dark:text-white/85">{g.name}</span>
                     </div>
                   </td>
