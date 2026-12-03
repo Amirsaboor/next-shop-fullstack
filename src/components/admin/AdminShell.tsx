@@ -14,6 +14,8 @@ type MenuItem = { label: string; icon: string } & (
 
 function getPageTitle(pathname: string) {
   if (pathname.startsWith('/admin/products')) return 'محصولات';
+  if (pathname.startsWith('/admin/brands')) return 'مدیریت برندها';
+  if (pathname.startsWith('/admin/attributes')) return 'ویژگی‌های محصولات';
   if (pathname.startsWith('/admin/groups')) return 'گروه‌ها';
   if (pathname.startsWith('/admin/subgroups')) return 'زیرگروه‌ها';
   if (pathname.startsWith('/admin/orders')) return 'سفارش‌ها';
@@ -30,6 +32,8 @@ const menuItems: MenuItem[] = [
       { label: 'گروه‌ها', href: '/admin/groups', icon: 'layers' },
       { label: 'زیرگروه‌ها', href: '/admin/subgroups', icon: 'layers' },
       { label: 'محصولات', href: '/admin/products', icon: 'box' },
+      { label: 'برندها', href: '/admin/brands', icon: 'tag' },
+      { label: 'ویژگی‌ها', href: '/admin/attributes', icon: 'settings' },
     ],
   },
   { label: 'سفارش‌ها', href: '/admin/orders', icon: 'receipt' },
@@ -62,7 +66,9 @@ export default function AdminShell({ children }: { children: ReactNode }) {
     if (
       pathname.startsWith('/admin/products') ||
       pathname.startsWith('/admin/groups') ||
-      pathname.startsWith('/admin/subgroups')
+      pathname.startsWith('/admin/subgroups') ||
+      pathname.startsWith('/admin/brands') ||
+      pathname.startsWith('/admin/attributes')
     ) {
       setProductsMenuOpen(true);
     }
