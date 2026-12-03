@@ -4,6 +4,9 @@ import { AppError } from '@/lib/errors/app-error';
 import Category from '@/modules/categories/models/category.model';
 import Brand from '@/modules/brands/models/brand.model';
 import Attribute from '@/modules/attributes/models/attribute.model';
+import InventoryBalance from '@/modules/inventory/models/inventory-balance.model';
+import InventoryReservation from '@/modules/inventory/models/inventory-reservation.model';
+import '@/modules/inventory/models/warehouse.model';
 
 import Product from '../models/product.model';
 
@@ -145,6 +148,65 @@ function validateVariants(hasVariants: boolean, variants: ProductVariantInput[])
   }
 }
 
+type InventoryAwareProduct = {
+  _id: mongoose.Types.ObjectId;
+  hasVariants: boolean;
+  stock?: number;
+  variants?: Array<{
+    _id: mongoose.Types.ObjectId;
+    isActive: boolean;
+    stock?: number;
+  }>;
+};
+
+type PopulatedInventoryBalance = {
+  product: mongoose.Types.ObjectId;
+  variant: mongoose.Types.ObjectId | null;
+  quantity: number;
+  reserved: number;
+  warehouse: { isActive: boolean } | null;
+};
+
+async function attachInventoryStock<T extends InventoryAwareProduct>(products: T[]): Promise<T[]> {
+  if (products.length === 0) return products;
+
+  const balances = (await InventoryBalance.find({
+    product: { $in: products.map((product) => product._id) },
+  })
+    .populate('warehouse', 'isActive')
+    .lean()) as unknown as PopulatedInventoryBalance[];
+
+  const availableByItem = new Map<string, number>();
+  for (const balance of balances) {
+    if (!balance.warehouse?.isActive) continue;
+    const key = balance.product.toString() + ':' + (balance.variant?.toString() ?? 'base');
+    availableByItem.set(
+      key,
+      (availableByItem.get(key) ?? 0) + Math.max(0, balance.quantity - balance.reserved),
+    );
+  }
+
+  return products.map((product) => {
+    const productId = product._id.toString();
+    if (product.hasVariants) {
+      const variants = (product.variants ?? []).map((variant) => ({
+        ...variant,
+        stock: availableByItem.get(productId + ':' + variant._id.toString()) ?? 0,
+      }));
+      return {
+        ...product,
+        variants,
+        stock: variants.reduce((total, variant) => total + (variant.isActive ? variant.stock ?? 0 : 0), 0),
+      } as T;
+    }
+
+    return {
+      ...product,
+      stock: availableByItem.get(productId + ':base') ?? 0,
+    } as T;
+  });
+}
+
 export async function getProducts(options: GetProductsOptions = {}) {
   const page = Math.max(1, Math.floor(options.page ?? 1));
   const limit = Math.min(100, Math.max(1, Math.floor(options.limit ?? 12)));
@@ -187,7 +249,7 @@ export async function getProducts(options: GetProductsOptions = {}) {
 
     if (matchingCodeTotal > 0) {
       return {
-        items: matchingCodeProducts,
+        items: await attachInventoryStock(matchingCodeProducts as unknown as InventoryAwareProduct[]),
         pagination: {
           page, limit, total: matchingCodeTotal, totalPages: Math.ceil(matchingCodeTotal / limit),
           hasNextPage: page * limit < matchingCodeTotal, hasPreviousPage: page > 1,
@@ -206,7 +268,7 @@ export async function getProducts(options: GetProductsOptions = {}) {
   ]);
 
   return {
-    items: products,
+    items: await attachInventoryStock(products as unknown as InventoryAwareProduct[]),
     pagination: {
       page, limit, total, totalPages: Math.ceil(total / limit),
       hasNextPage: page * limit < total, hasPreviousPage: page > 1,
@@ -219,7 +281,8 @@ export async function getProductById(id: string, includeInactive = false) {
   const product = await Product.findOne({ _id: id, ...(includeInactive ? {} : { isActive: true }) })
     .populate('category', 'name slug').populate('categories', 'name slug').populate('brandId', 'name').populate('attributes.attribute', 'name values').lean();
   if (!product) throw new AppError('محصول پیدا نشد', 404);
-  return product;
+  const [productWithInventory] = await attachInventoryStock([product as unknown as InventoryAwareProduct]);
+  return productWithInventory;
 }
 
 export async function createProduct(input: CreateProductInput) {
@@ -342,7 +405,7 @@ export async function updateProduct(id: string, input: UpdateProductInput) {
         ...variant,
         ...(existing ? { _id: existing._id } : {}),
         stock: existing?.stock ?? 0,
-      };
+      } as ProductVariantInput;
     });
   }
 

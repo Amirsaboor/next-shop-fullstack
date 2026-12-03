@@ -41,9 +41,13 @@ export async function getInventory(options: {
   if (options.warehouseId) filter.warehouse = options.warehouseId;
 
   if (options.search?.trim()) {
-    const matchingProducts = await Product.find({ $text: { $search: options.search.trim() } })
-      .select('_id')
-      .lean();
+    const searchTerm = options.search.trim();
+    const matchingProducts = await Product.find({
+      $or: [
+        { $text: { $search: searchTerm } },
+        { productCode: searchTerm.toUpperCase() },
+      ],
+    }).select('_id').lean();
     filter.product = { $in: matchingProducts.map((product) => product._id) };
   }
 
