@@ -1,5 +1,4 @@
 'use client';
-
 import AppIcon from '@/components/ui/AppIcon';
 import { useRequestClient } from '@/hooks/use-request-client';
 import Link from 'next/link';
@@ -7,287 +6,237 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 type Category = { _id: string; name: string; parent: string | null };
-type Spec = { name: string; value: string };
+type Brand = { _id: string; name: string; isActive: boolean };
+type Attribute = { _id: string; name: string; values: string[]; isActive: boolean };
 type ImageItem = { url: string; alt?: string; isPrimary?: boolean };
-type Variant = { _id?: string; name: string; sku: string; price: number; compareAtPrice?: number | null; stock: number; isActive: boolean; attributes?: Spec[] };
+type Variant = { _id?: string; name: string; sku: string; price: number; stock: number; isActive: boolean };
 type Product = {
   _id: string; name: string; productCode: string; slug: string; description?: string; summary?: string;
-  category: { _id: string; name: string; slug: string } | string; brand?: string; images: ImageItem[];
-  specifications: Spec[]; price: number; compareAtPrice?: number | null; stock: number;
-  hasVariants: boolean; variants: Variant[]; tags: string[]; isActive: boolean; isFeatured: boolean;
-  sortOrder: number; createdAt: string;
+  category: string | Category; categories?: (string | Category)[]; brand?: string;
+  brandId?: string | { _id: string; name: string } | null;
+  attributes?: { attribute: string | { _id: string; name: string; values: string[] }; value: string }[];
+  images: ImageItem[]; price: number; compareAtPrice?: number | null; discountPercent?: number | null;
+  stock: number; hasVariants: boolean; variants: Variant[]; tags: string[]; seoTitle?: string;
+  metaDescription?: string; metaKeywords?: string[]; isActive: boolean; isFeatured: boolean; sortOrder: number;
 };
-type Pagination = { page: number; limit: number; total: number; totalPages: number; hasNextPage: boolean; hasPreviousPage: boolean };
-type Filters = { search: string; category: string; status: 'all' | 'active' | 'inactive'; sort: 'newest' | 'oldest' | 'price-asc' | 'price-desc' | 'name'; limit: string };
-type FormValues = {
-  name: string; productCode: string; slug: string; description: string; summary: string; category: string; brand: string;
-  price: string; compareAtPrice: string; stock: string; hasVariants: boolean; isFeatured: boolean; isActive: boolean;
-  sortOrder: string; images: ImageItem[]; specifications: Spec[]; variants: Variant[]; tags: string;
+type Form = {
+  name: string; productCode: string; slug: string; categories: string[]; brandId: string;
+  price: string; compareAtPrice: string; discountPercent: string; stock: string;
+  hasVariants: boolean; variants: Variant[]; images: ImageItem[]; summary: string; description: string;
+  attributes: { attributeId: string; value: string }[]; tags: string;
+  seoTitle: string; metaDescription: string; metaKeywords: string;
+  isFeatured: boolean; isActive: boolean; sortOrder: string;
 };
-type Mode = 'view' | 'create' | 'edit' | null;
-
-const initialFilters: Filters = { search: '', category: '', status: 'all', sort: 'newest', limit: '12' };
-const emptyForm: FormValues = {
-  name: '', productCode: '', slug: '', description: '', summary: '', category: '', brand: '', price: '',
-  compareAtPrice: '', stock: '0', hasVariants: false, isFeatured: false, isActive: true, sortOrder: '0',
-  images: [], specifications: [], variants: [], tags: '',
-};
+type Filters = { search: string; category: string; status: string; sort: string; limit: string };
+const steps = ['اطلاعات پایه','قیمت و موجودی','تصاویر','توضیحات و ویژگی‌ها','سئو','بازبینی'];
+const empty: Form = { name:'', productCode:'', slug:'', categories:[], brandId:'', price:'', compareAtPrice:'', discountPercent:'', stock:'0', hasVariants:false, variants:[], images:[], summary:'', description:'', attributes:[], tags:'', seoTitle:'', metaDescription:'', metaKeywords:'', isFeatured:false, isActive:true, sortOrder:'0' };
+const initialFilters: Filters = { search:'', category:'', status:'all', sort:'newest', limit:'12' };
 const nf = new Intl.NumberFormat('fa-IR');
-const money = (value: number) => nf.format(value) + ' تومان';
-const input = 'h-11 w-full rounded-xl border border-[#e7e9ed] bg-white px-3 text-[11px] text-[#343a43] outline-none transition placeholder:text-[#a0a6af] focus:border-[#ff9b78] dark:border-white/10 dark:bg-[#1d222a] dark:text-white';
+const money = (value:number) => nf.format(value) + ' تومان';
+const input = 'h-11 w-full rounded-xl border border-[#e7e9ed] bg-white px-3 text-[11px] text-[#343a43] outline-none focus:border-[#ff9b78] disabled:opacity-60 dark:border-white/10 dark:bg-[#1d222a] dark:text-white';
 const field = 'block space-y-1.5 text-[10px] font-semibold text-[#68717d] dark:text-white/60';
-const action = 'inline-flex h-10 items-center justify-center gap-2 rounded-xl px-4 text-[11px] font-bold transition disabled:opacity-50';
-
-function stockOf(product: Product) {
-  return product.hasVariants ? (product.variants ?? []).reduce((sum, item) => sum + (item.isActive ? item.stock : 0), 0) : product.stock;
-}
-function categoryOf(product: Product) {
-  return typeof product.category === 'string' ? '—' : product.category?.name ?? '—';
-}
-function formFrom(product: Product): FormValues {
+const button = 'inline-flex h-10 items-center justify-center gap-2 rounded-xl px-4 text-[11px] font-bold transition disabled:opacity-40';
+function idOf(value: string | Category | undefined) { return typeof value === 'string' ? value : value?._id ?? ''; }
+function stockOf(product: Product) { return product.hasVariants ? (product.variants ?? []).reduce((sum,item) => sum + (item.isActive ? item.stock : 0),0) : product.stock; }
+function toForm(product: Product): Form {
   return {
-    name: product.name ?? '', productCode: product.productCode ?? '', slug: product.slug ?? '',
-    description: product.description ?? '', summary: product.summary ?? '',
-    category: typeof product.category === 'string' ? product.category : product.category?._id ?? '',
-    brand: product.brand ?? '', price: String(product.price ?? ''), compareAtPrice: product.compareAtPrice == null ? '' : String(product.compareAtPrice),
-    stock: String(product.stock ?? 0), hasVariants: product.hasVariants ?? false, isFeatured: product.isFeatured ?? false,
-    isActive: product.isActive ?? true, sortOrder: String(product.sortOrder ?? 0), images: product.images ?? [],
-    specifications: product.specifications ?? [], variants: product.variants ?? [], tags: (product.tags ?? []).join(', '),
-  };
-}
-function payloadOf(form: FormValues, includeStatus = true) {
-  return {
-    name: form.name.trim(), productCode: form.productCode.trim(), slug: form.slug.trim(),
-    description: form.description, summary: form.summary, category: form.category, brand: form.brand.trim(),
-    price: Number(form.price), compareAtPrice: form.compareAtPrice.trim() ? Number(form.compareAtPrice) : null,
-    stock: form.hasVariants ? undefined : Number(form.stock), hasVariants: form.hasVariants,
-    variants: form.hasVariants ? form.variants.map(({ _id, ...item }) => ({ ...item, price: Number(item.price), stock: Number(item.stock), compareAtPrice: item.compareAtPrice ?? null })) : [],
-    images: form.images.filter((item) => item.url.trim()),
-    specifications: form.specifications.filter((item) => item.name.trim() && item.value.trim()),
-    tags: form.tags.split(',').map((item) => item.trim()).filter(Boolean),
-    isFeatured: form.isFeatured, ...(includeStatus ? { isActive: form.isActive } : {}), sortOrder: Number(form.sortOrder),
+    ...empty, name:product.name ?? '', productCode:product.productCode ?? '', slug:product.slug ?? '',
+    categories:product.categories?.map(idOf).filter(Boolean) ?? [idOf(product.category)].filter(Boolean),
+    brandId:typeof product.brandId === 'string' ? product.brandId : product.brandId?._id ?? '',
+    price:String(product.price ?? ''), compareAtPrice:product.compareAtPrice == null ? '' : String(product.compareAtPrice),
+    discountPercent:product.discountPercent == null ? '' : String(product.discountPercent), stock:String(product.stock ?? 0),
+    hasVariants:product.hasVariants ?? false, variants:product.variants ?? [], images:product.images ?? [],
+    summary:product.summary ?? '', description:product.description ?? '',
+    attributes:product.attributes?.map((item) => ({ attributeId:typeof item.attribute === 'string' ? item.attribute : item.attribute._id, value:item.value })) ?? [],
+    tags:(product.tags ?? []).join(', '), seoTitle:product.seoTitle ?? '', metaDescription:product.metaDescription ?? '',
+    metaKeywords:(product.metaKeywords ?? []).join(', '), isFeatured:product.isFeatured ?? false,
+    isActive:product.isActive ?? true, sortOrder:String(product.sortOrder ?? 0),
   };
 }
 
 export default function ProductsPage() {
   const request = useRequestClient();
   const requestId = useRef(0);
-  const [products, setProducts] = useState<Product[]>([]);
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [pagination, setPagination] = useState<Pagination>({ page: 1, limit: 12, total: 0, totalPages: 0, hasNextPage: false, hasPreviousPage: false });
-  const [filters, setFilters] = useState<Filters>(initialFilters);
-  const [applied, setApplied] = useState<Filters>(initialFilters);
-  const [page, setPage] = useState(1);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [reload, setReload] = useState(0);
-  const [mode, setMode] = useState<Mode>(null);
-  const [selected, setSelected] = useState<Product | null>(null);
-  const [form, setForm] = useState<FormValues>(emptyForm);
-  const [formError, setFormError] = useState('');
-  const [formLoading, setFormLoading] = useState(false);
-  const [detailsLoading, setDetailsLoading] = useState(false);
-  const [confirmArchive, setConfirmArchive] = useState(false);
-  const [archiveLoading, setArchiveLoading] = useState(false);
-  const [archiveError, setArchiveError] = useState('');
-  const [mounted, setMounted] = useState(false);
+  const [products,setProducts] = useState<Product[]>([]);
+  const [categories,setCategories] = useState<Category[]>([]);
+  const [brands,setBrands] = useState<Brand[]>([]);
+  const [catalog,setCatalog] = useState<Attribute[]>([]);
+  const [filters,setFilters] = useState(initialFilters);
+  const [applied,setApplied] = useState(initialFilters);
+  const [page,setPage] = useState(1);
+  const [pagination,setPagination] = useState({page:1,limit:12,total:0,totalPages:0,hasNextPage:false,hasPreviousPage:false});
+  const [loading,setLoading] = useState(true);
+  const [error,setError] = useState('');
+  const [reload,setReload] = useState(0);
+  const [mode,setMode] = useState<'view'|'create'|'edit'|null>(null);
+  const [selected,setSelected] = useState<Product|null>(null);
+  const [form,setForm] = useState<Form>(empty);
+  const [step,setStep] = useState(0);
+  const [formError,setFormError] = useState('');
+  const [saving,setSaving] = useState(false);
+  const [uploading,setUploading] = useState(false);
+  const [detailsLoading,setDetailsLoading] = useState(false);
+  const [archiveConfirm,setArchiveConfirm] = useState(false);
+  const [mounted,setMounted] = useState(false);
 
-  useEffect(() => { setMounted(true); }, []);
+  useEffect(() => { setMounted(true); },[]);
   useEffect(() => {
     let active = true;
-    request<Category[]>({ url: '/api/admin/categories?status=all', errorTitle: 'دریافت دسته‌بندی‌ها' })
-      .then((result) => { if (active) setCategories(result?.data ?? []); })
-      .catch(() => { if (active) setCategories([]); });
+    Promise.all([
+      request<Category[]>({url:'/api/admin/categories?status=all'}),
+      request<Brand[]>({url:'/api/admin/brands'}),
+      request<Attribute[]>({url:'/api/admin/attributes'}),
+    ]).then(([c,b,a]) => {
+      if (!active) return;
+      setCategories(c?.data ?? []);
+      setBrands((b?.data ?? []).filter((item) => item.isActive));
+      setCatalog((a?.data ?? []).filter((item) => item.isActive));
+    }).catch((reason) => { if (active) setError(reason instanceof Error ? reason.message : 'دریافت اطلاعات پایه ناموفق بود'); });
     return () => { active = false; };
-  }, [request]);
+  },[request]);
 
-  const loadProducts = useCallback(async () => {
+  const load = useCallback(async () => {
     const id = ++requestId.current;
     setLoading(true); setError('');
-    const params = new URLSearchParams({ page: String(page), limit: applied.limit, status: applied.status, sort: applied.sort });
-    if (applied.search.trim()) params.set('search', applied.search.trim());
-    if (applied.category) params.set('category', applied.category);
+    const params = new URLSearchParams({page:String(page),limit:applied.limit,status:applied.status,sort:applied.sort});
+    if (applied.search.trim()) params.set('search',applied.search.trim());
+    if (applied.category) params.set('category',applied.category);
     try {
-      const result = await request<Product[]>({ url: '/api/admin/products?' + params.toString(), errorTitle: 'دریافت محصولات' });
+      const result = await request<Product[]>({url:'/api/admin/products?'+params.toString(),errorTitle:'دریافت محصولات'});
       if (id !== requestId.current) return;
-      if (!result?.data) { setProducts([]); setError('اطلاعات محصولات دریافت نشد.'); return; }
-      setProducts(result.data);
-      if (result.pagination) setPagination(result.pagination as Pagination);
+      setProducts(result?.data ?? []);
+      if (result?.pagination) setPagination(result.pagination);
     } catch (reason) {
       if (id !== requestId.current) return;
       setProducts([]);
-      setError(reason instanceof Error ? reason.message : 'در دریافت محصولات خطایی رخ داد.');
+      setError(reason instanceof Error ? reason.message : 'دریافت محصولات ناموفق بود');
     } finally { if (id === requestId.current) setLoading(false); }
-  }, [request, page, applied]);
-  useEffect(() => { void loadProducts(); }, [loadProducts, reload]);
+  },[request,page,applied]);
+  useEffect(() => { void load(); },[load,reload]);
 
-  function closeModal() {
-    setMode(null); setSelected(null); setForm(emptyForm); setFormError('');
-    setConfirmArchive(false); setArchiveError('');
+  function update<K extends keyof Form>(key:K,value:Form[K]) { setForm((current) => ({...current,[key]:value})); }
+  function close() { setMode(null); setSelected(null); setForm(empty); setStep(0); setFormError(''); setArchiveConfirm(false); }
+  function openCreate() { setSelected(null); setForm(empty); setStep(0); setFormError(''); setMode('create'); }
+  async function openProduct(product:Product,next:'view'|'edit') {
+    setSelected(product); setForm(toForm(product)); setStep(0); setFormError(''); setMode(next); setDetailsLoading(true);
+    try {
+      const result = await request<Product>({url:'/api/admin/products/'+product._id,errorTitle:'دریافت جزئیات محصول'});
+      if (result?.data) { setSelected(result.data); setForm(toForm(result.data)); }
+    } catch (reason) { setFormError(reason instanceof Error ? reason.message : 'دریافت جزئیات محصول ناموفق بود'); }
+    finally { setDetailsLoading(false); }
   }
   useEffect(() => {
     if (!mode) return;
-    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape' && !formLoading && !archiveLoading) closeModal(); };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [mode, formLoading, archiveLoading]);
+    const handler = (event:KeyboardEvent) => { if (event.key === 'Escape' && !saving && !uploading) close(); };
+    document.addEventListener('keydown',handler);
+    return () => document.removeEventListener('keydown',handler);
+  },[mode,saving,uploading]);
 
-  function update<K extends keyof FormValues>(key: K, value: FormValues[K]) {
-    setForm((current) => ({ ...current, [key]: value }));
-  }
-  async function openProduct(product: Product, nextMode: 'view' | 'edit') {
-    setSelected(product); setForm(formFrom(product)); setMode(nextMode); setDetailsLoading(true); setFormError('');
+  const discount = Number(form.discountPercent);
+  const salePrice = form.compareAtPrice !== '' && form.discountPercent !== ''
+    ? Math.floor((Number(form.compareAtPrice) * (1-discount/100))/1000)*1000 : null;
+
+  async function upload(file:File) {
+    setUploading(true); setFormError('');
     try {
-      const result = await request<Product>({ url: '/api/admin/products/' + product._id, errorTitle: 'دریافت جزئیات محصول' });
-      if (result?.data) { setSelected(result.data); setForm(formFrom(result.data)); }
-    } catch { setFormError('دریافت جزئیات کامل محصول انجام نشد؛ اطلاعات فهرست نمایش داده می‌شود.'); }
-    finally { setDetailsLoading(false); }
+      const data = new FormData(); data.append('file',file);
+      const result = await request<{url:string}>({method:'post',url:'/api/admin/products/upload',data,errorTitle:'بارگذاری تصویر'});
+      if (result?.data?.url) update('images',[...form.images,{url:result.data.url,alt:form.name,isPrimary:form.images.length===0}]);
+    } catch (reason) { setFormError(reason instanceof Error ? reason.message : 'بارگذاری تصویر ناموفق بود'); }
+    finally { setUploading(false); }
   }
-  async function submit(event: React.FormEvent<HTMLFormElement>) {
+
+  function payload(includeStatus:boolean) {
+    return {
+      name:form.name.trim(),productCode:form.productCode.trim(),slug:form.slug.trim(),
+      category:form.categories[0] ?? '',categories:form.categories,brandId:form.brandId || null,
+      price:salePrice ?? Number(form.price),compareAtPrice:form.compareAtPrice === '' ? null : Number(form.compareAtPrice),
+      discountPercent:form.discountPercent === '' ? null : discount,
+      stock:form.hasVariants ? undefined : Number(form.stock),hasVariants:form.hasVariants,
+      variants:form.hasVariants ? form.variants.map(({_id,...item}) => item) : [],
+      images:form.images,specifications:[],attributes:form.attributes.filter((item) => item.attributeId && item.value),
+      summary:form.summary,description:form.description,tags:form.tags.split(',').map((item) => item.trim()).filter(Boolean),
+      seoTitle:form.seoTitle.trim(),metaDescription:form.metaDescription.trim(),
+      metaKeywords:form.metaKeywords.split(',').map((item) => item.trim()).filter(Boolean),
+      isFeatured:form.isFeatured,sortOrder:Number(form.sortOrder),...(includeStatus ? {isActive:form.isActive} : {}),
+    };
+  }
+  async function submit(event:React.FormEvent<HTMLFormElement>) {
     event.preventDefault(); setFormError('');
-    if (!form.name.trim() || !form.productCode.trim() || !form.slug.trim() || !form.category || !form.price.trim()) {
-      setFormError('نام، کد محصول، شناسه URL، دسته‌بندی و قیمت الزامی هستند.'); return;
+    if (!form.name.trim() || !form.productCode.trim() || !form.slug.trim() || form.categories.length===0) {
+      setFormError('نام، کد، شناسه URL و حداقل یک دسته‌بندی الزامی است.'); setStep(0); return;
     }
-    if (form.hasVariants && form.variants.length === 0) { setFormError('برای محصول دارای تنوع، حداقل یک تنوع اضافه کنید.'); return; }
-    if (!form.hasVariants && (!Number.isInteger(Number(form.stock)) || Number(form.stock) < 0)) { setFormError('موجودی باید عدد صحیح و نامنفی باشد.'); return; }
-    setFormLoading(true);
+    if (form.discountPercent !== '' && (!Number.isFinite(discount) || discount<0 || discount>100 || !form.compareAtPrice)) {
+      setFormError('برای تخفیف درصدی، قیمت قبل از تخفیف و درصدی بین صفر تا صد وارد کنید.'); setStep(1); return;
+    }
+    if (salePrice===null && (!Number.isFinite(Number(form.price)) || Number(form.price)<0)) {
+      setFormError('قیمت فروش معتبر نیست.'); setStep(1); return;
+    }
+    if (form.hasVariants && form.variants.length===0) { setFormError('برای محصول دارای تنوع حداقل یک تنوع اضافه کنید.'); setStep(1); return; }
+    if (!form.hasVariants && (!Number.isInteger(Number(form.stock)) || Number(form.stock)<0)) { setFormError('موجودی باید عدد صحیح و نامنفی باشد.'); setStep(1); return; }
+    setSaving(true);
     try {
-      const creating = mode === 'create';
+      const creating = mode==='create';
       const result = await request<Product>({
-        method: creating ? 'post' : 'patch',
-        url: creating ? '/api/admin/products' : '/api/admin/products/' + selected?._id,
-        data: payloadOf(form, !creating), errorTitle: creating ? 'افزودن محصول' : 'ویرایش محصول',
+        method:creating?'post':'patch',
+        url:creating?'/api/admin/products':'/api/admin/products/'+selected?._id,
+        data:payload(!creating),errorTitle:creating?'افزودن محصول':'ویرایش محصول',
       });
-      if (result?.data) { closeModal(); setReload((value) => value + 1); }
-    } catch (reason) { setFormError(reason instanceof Error ? reason.message : 'ثبت اطلاعات محصول ناموفق بود.'); }
-    finally { setFormLoading(false); }
+      if (result?.data) { close(); setReload((value) => value+1); }
+    } catch (reason) { setFormError(reason instanceof Error ? reason.message : 'ذخیره محصول ناموفق بود'); }
+    finally { setSaving(false); }
   }
   async function archive() {
     if (!selected) return;
-    setArchiveLoading(true); setArchiveError('');
-    try {
-      await request({ method: 'delete', url: '/api/admin/products/' + selected._id, errorTitle: 'غیرفعال‌سازی محصول' });
-      closeModal(); setReload((value) => value + 1);
-    } catch (reason) { setArchiveError(reason instanceof Error ? reason.message : 'غیرفعال‌سازی انجام نشد.'); }
-    finally { setArchiveLoading(false); }
+    setSaving(true);
+    try { await request({method:'delete',url:'/api/admin/products/'+selected._id,errorTitle:'غیرفعال‌سازی محصول'}); close(); setReload((value)=>value+1); }
+    catch (reason) { setFormError(reason instanceof Error ? reason.message : 'غیرفعال‌سازی ناموفق بود'); }
+    finally { setSaving(false); }
   }
 
   const categoryOptions = categories.map((item) => {
-    const parent = categories.find((candidate) => candidate._id === item.parent);
-    return { ...item, label: parent ? parent.name + ' / ' + item.name : item.name };
+    const parent = categories.find((candidate) => candidate._id===item.parent);
+    return {...item,label:parent ? parent.name+' / '+item.name : item.name};
   });
-  const formMode = mode === 'create' || mode === 'edit';
 
-  return <div className="space-y-6" dir="rtl">
-    <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-      <div><div className="mb-2 flex items-center gap-2 text-[11px] text-[#9299a3]"><Link href="/admin" className="hover:text-[#ff5a1f]">داشبورد</Link><span>/</span><span className="text-[#ff5a1f]">محصولات</span></div>
-        <h1 className="text-2xl font-extrabold text-[#17191d] dark:text-white">مدیریت محصولات</h1><p className="mt-2 text-xs text-[#8d949e]">فهرست محصولات، قیمت‌ها و وضعیت موجودی فروشگاه</p></div>
-      <div className="flex gap-2 self-start"><button type="button" onClick={() => setReload((v) => v + 1)} className="inline-flex h-10 items-center gap-2 rounded-xl border border-[#e7e9ed] bg-white px-4 text-[11px] font-semibold text-[#626c79] hover:border-[#ffb69c] hover:text-[#ff5a1f] dark:border-white/10 dark:bg-white/[0.04] dark:text-white/65"><AppIcon name="activity" size={14} /> بروزرسانی</button>
-        <button type="button" onClick={() => { setSelected(null); setForm(emptyForm); setFormError(''); setMode('create'); }} className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#ff5a1f] px-4 text-[11px] font-bold text-white hover:bg-[#ed4c14]"><AppIcon name="plus" size={15} /> افزودن محصول</button></div>
-    </header>
-
-    <section className="overflow-hidden rounded-2xl border border-[#e9ebef] bg-white dark:border-white/10 dark:bg-[#20242c]">
-      <div className="flex flex-col gap-3 border-b border-[#edf0f3] px-4 py-4 dark:border-white/[0.07] sm:flex-row sm:items-center sm:justify-between sm:px-5">
-        <div><h2 className="text-sm font-bold text-[#252a31] dark:text-white">فهرست محصولات</h2><p className="mt-1 text-[10px] text-[#9299a3]">{loading ? 'در حال دریافت اطلاعات...' : nf.format(pagination.total) + ' محصول در مجموع'}</p></div>
-        <span className="flex items-center gap-2 text-[10px] text-[#9299a3]"><span className="h-1.5 w-1.5 rounded-full bg-[#ff5a1f]" />اطلاعات زنده از پایگاه داده</span>
-      </div>
-      <div className="grid gap-3 border-b border-[#edf0f3] p-4 dark:border-white/[0.07] sm:grid-cols-2 xl:grid-cols-[minmax(220px,1.7fr)_minmax(160px,1fr)_minmax(140px,.8fr)_minmax(150px,.9fr)_auto] sm:p-5">
-        <label className="relative block"><span className="sr-only">جست‌وجو</span><AppIcon name="search" size={15} className="absolute right-3 top-1/2 -translate-y-1/2 text-[#a0a6af]" /><input value={filters.search} onChange={(e) => setFilters((v) => ({ ...v, search: e.target.value }))} onKeyDown={(e) => { if (e.key === 'Enter') { setPage(1); setApplied({ ...filters }); } }} placeholder="نام یا کد محصول..." className={input + ' pr-9'} /></label>
-        <select aria-label="دسته‌بندی" value={filters.category} onChange={(e) => setFilters((v) => ({ ...v, category: e.target.value }))} className={input}><option value="">همه دسته‌بندی‌ها</option>{categoryOptions.map((item) => <option key={item._id} value={item._id}>{item.label}</option>)}</select>
-        <select aria-label="وضعیت" value={filters.status} onChange={(e) => setFilters((v) => ({ ...v, status: e.target.value as Filters['status'] }))} className={input}><option value="all">همه وضعیت‌ها</option><option value="active">فعال</option><option value="inactive">غیرفعال</option></select>
-        <select aria-label="مرتب‌سازی" value={filters.sort} onChange={(e) => setFilters((v) => ({ ...v, sort: e.target.value as Filters['sort'] }))} className={input}><option value="newest">جدیدترین</option><option value="oldest">قدیمی‌ترین</option><option value="price-asc">ارزان‌ترین</option><option value="price-desc">گران‌ترین</option><option value="name">نام محصول</option></select>
-        <div className="flex gap-2"><button type="button" onClick={() => { setPage(1); setApplied({ ...filters }); }} className="h-11 flex-1 rounded-xl bg-[#17191d] px-4 text-[10px] font-bold text-white dark:bg-[#ff5a1f]">اعمال فیلتر</button><button type="button" title="پاک‌کردن فیلترها" onClick={() => { setFilters(initialFilters); setApplied(initialFilters); setPage(1); }} className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#e7e9ed] text-[#7b8490] hover:text-[#ff5a1f] dark:border-white/10"><AppIcon name="close" size={15} /></button></div>
-      </div>
-      {error && <div className="m-4 flex items-center justify-between rounded-xl border border-rose-200 bg-rose-50 p-4 text-[11px] text-rose-700 dark:border-rose-500/20 dark:bg-rose-500/[0.08] dark:text-rose-300"><span>{error}</span><button type="button" onClick={() => setReload((v) => v + 1)} className="font-bold underline">تلاش مجدد</button></div>}
-      <div className="overflow-x-auto"><table className="w-full min-w-[900px] border-separate border-spacing-0 text-right">
-        <thead><tr className="bg-[#f7f8fa] text-[10px] text-[#9299a3] dark:bg-white/[0.035]">{['محصول', 'کد محصول', 'دسته‌بندی', 'قیمت', 'موجودی', 'وضعیت', 'عملیات'].map((name) => <th key={name} className="border-b border-[#edf0f3] px-4 py-3 font-semibold dark:border-white/[0.07]">{name}</th>)}</tr></thead>
-        <tbody>
-          {loading && Array.from({ length: 5 }).map((_, i) => <tr key={i}>{Array.from({ length: 7 }).map((__, j) => <td key={j} className="border-b border-[#f0f1f3] px-4 py-4 dark:border-white/[0.06]"><div className="h-8 animate-pulse rounded-lg bg-[#eef0f3] dark:bg-white/[0.07]" /></td>)}</tr>)}
-          {!loading && !error && products.map((product) => {
-            const image = product.images?.find((item) => item.isPrimary) ?? product.images?.[0];
-            const stock = stockOf(product);
-            return <tr key={product._id} className="text-[11px] hover:bg-[#fffaf7] dark:hover:bg-white/[0.025]">
-              <td className="border-b border-[#f0f1f3] px-4 py-3.5 dark:border-white/[0.06]"><div className="flex items-center gap-3"><div className="h-11 w-11 shrink-0 overflow-hidden rounded-xl border border-[#edf0f3] bg-[#f7f8fa] dark:border-white/10">{/* eslint-disable-next-line @next/next/no-img-element */}<img src={image?.url || '/images/products/dfault-product-image.png'} alt={image?.alt || product.name} className="h-full w-full object-cover" onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = '/images/products/dfault-product-image.png'; }} /></div><div className="min-w-0"><p className="max-w-56 truncate font-bold text-[#343a43] dark:text-white/85">{product.name}</p><p className="mt-1 text-[9px] text-[#a0a6af]">{product.isFeatured ? 'ویژه · ' : ''}{product.hasVariants ? 'دارای تنوع' : ''}</p></div></div></td>
-              <td className="border-b border-[#f0f1f3] px-4 py-3.5 font-mono text-[10px] text-[#7e8792] dark:border-white/[0.06]">{product.productCode}</td>
-              <td className="border-b border-[#f0f1f3] px-4 py-3.5 text-[#737c88] dark:border-white/[0.06]">{categoryOf(product)}</td>
-              <td className="border-b border-[#f0f1f3] px-4 py-3.5 font-semibold text-[#343a43] dark:border-white/[0.06] dark:text-white/75">{money(product.price)}{product.compareAtPrice != null && product.compareAtPrice > product.price && <p className="mt-1 text-[9px] font-normal text-[#a0a6af] line-through">{money(product.compareAtPrice)}</p>}</td>
-              <td className="border-b border-[#f0f1f3] px-4 py-3.5 dark:border-white/[0.06]"><span className={stock === 0 ? 'font-semibold text-rose-500' : stock < 5 ? 'font-semibold text-amber-500' : 'text-[#59616c] dark:text-white/65'}>{nf.format(stock)} عدد</span></td>
-              <td className="border-b border-[#f0f1f3] px-4 py-3.5 dark:border-white/[0.06]"><span className={product.isActive ? 'rounded-full bg-emerald-50 px-2.5 py-1 text-[9px] font-semibold text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400' : 'rounded-full bg-slate-100 px-2.5 py-1 text-[9px] font-semibold text-slate-500 dark:bg-white/[0.07] dark:text-white/45'}>{product.isActive ? 'فعال' : 'غیرفعال'}</span></td>
-              <td className="border-b border-[#f0f1f3] px-4 py-3.5 dark:border-white/[0.06]"><div className="flex gap-1">
-                <button type="button" title="جزئیات" onClick={() => void openProduct(product, 'view')} className="flex h-8 w-8 items-center justify-center rounded-lg text-[#7c8793] hover:bg-[#f1f3f5] hover:text-[#ff5a1f]"><AppIcon name="file" size={15} /></button>
-                <button type="button" title="ویرایش" onClick={() => void openProduct(product, 'edit')} className="flex h-8 w-8 items-center justify-center rounded-lg text-[#7c8793] hover:bg-[#fff0e9] hover:text-[#ff5a1f]"><AppIcon name="edit" size={15} /></button>
-                <button type="button" title="غیرفعال‌سازی" disabled={!product.isActive} onClick={() => { setSelected(product); setForm(formFrom(product)); setMode('view'); setConfirmArchive(true); }} className="flex h-8 w-8 items-center justify-center rounded-lg text-[#a0a6af] hover:bg-rose-50 hover:text-rose-600 disabled:opacity-30"><AppIcon name="minus-circle" size={15} /></button>
-              </div></td>
-            </tr>;
-          })}
-          {!loading && !error && products.length === 0 && <tr><td colSpan={7} className="px-4 py-16 text-center"><AppIcon name="package" size={22} /><p className="mt-3 text-xs font-bold text-[#4c5561] dark:text-white/75">محصولی پیدا نشد</p><p className="mt-1 text-[10px] text-[#9299a3]">فیلترها را تغییر دهید یا دوباره جست‌وجو کنید.</p></td></tr>}
-        </tbody>
-      </table></div>
-      <footer className="flex flex-col gap-3 border-t border-[#edf0f3] px-4 py-4 text-[10px] text-[#9299a3] dark:border-white/[0.06] sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap items-center gap-3"><span>{pagination.total === 0 ? '۰ محصول' : 'نمایش ' + nf.format((page - 1) * pagination.limit + 1) + ' تا ' + nf.format(Math.min(page * pagination.limit, pagination.total)) + ' از ' + nf.format(pagination.total) + ' محصول'}</span>
-          <label className="flex items-center gap-2">تعداد در صفحه<select value={filters.limit} onChange={(e) => { const limit = e.target.value; setFilters((v) => ({ ...v, limit })); setPage(1); setApplied((v) => ({ ...v, limit })); }} className="h-8 rounded-lg border border-[#e7e9ed] bg-white px-2 dark:border-white/10 dark:bg-[#1d222a]"><option value="12">۱۲</option><option value="24">۲۴</option><option value="50">۵۰</option></select></label></div>
-        <div className="flex items-center gap-1 self-end sm:self-auto"><button type="button" disabled={!pagination.hasPreviousPage || loading} onClick={() => setPage((v) => Math.max(1, v - 1))} className="flex h-8 items-center gap-1 rounded-lg border border-[#e7e9ed] px-3 disabled:opacity-40 dark:border-white/10"><AppIcon name="chevron" size={13} /> قبلی</button><span className="min-w-20 text-center">{nf.format(page)} از {nf.format(pagination.totalPages)}</span><button type="button" disabled={!pagination.hasNextPage || loading} onClick={() => setPage((v) => v + 1)} className="flex h-8 items-center gap-1 rounded-lg border border-[#e7e9ed] px-3 disabled:opacity-40 dark:border-white/10">بعدی <AppIcon name="chevron-left" size={13} /></button></div>
-      </footer>
+  const modal = mode ? <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/55 p-2 backdrop-blur-sm sm:p-5" onMouseDown={(e)=>{if(e.target===e.currentTarget&&!saving&&!uploading)close();}}>
+    <section dir="rtl" className="relative flex max-h-[94vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-[#e6e2da] bg-[#fbfaf7] text-[#202326] shadow-2xl dark:border-white/10 dark:bg-[#1b2025] dark:text-white">
+      <header className="flex shrink-0 items-center justify-between border-b border-[#e9e6df] px-4 py-4 dark:border-white/10 sm:px-6"><div><p className="text-[10px] text-[#9299a3]">{mode==='create'?'محصول جدید':mode==='edit'?'ویرایش محصول':'جزئیات محصول'}</p><h2 className="mt-1 text-base font-extrabold">{mode==='create'?'افزودن محصول':selected?.name ?? 'محصول'}</h2></div><button type="button" onClick={close} className="h-10 w-10 rounded-full text-2xl text-[#9299a3] hover:bg-[#f0ede7] hover:text-rose-500 dark:hover:bg-white/10">×</button></header>
+      {mode==='view' ? <div className="min-h-0 flex-1 overflow-y-auto p-5">
+        {detailsLoading ? <div className="h-40 animate-pulse rounded-xl bg-[#eceae5] dark:bg-white/[0.05]" /> : selected && <div className="grid gap-5 md:grid-cols-[200px_1fr]"><div>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={selected.images?.[0]?.url ?? '/images/products/dfault-product-image.png'} alt={selected.name} className="aspect-square w-full rounded-xl border border-[#e7e4dd] bg-white object-contain dark:border-white/10 dark:bg-white/[0.04]"/><p className="mt-3 text-xs font-bold">{selected.name}</p><p className="mt-1 text-[10px] text-[#9299a3]">{selected.productCode}</p></div><div className="grid content-start gap-3 sm:grid-cols-2">{[['قیمت فروش',money(selected.price)],['قیمت قبل تخفیف',selected.compareAtPrice==null?'—':money(selected.compareAtPrice)],['دسته‌بندی‌ها',selected.categories?.map((item)=>typeof item==='string'?item:item.name).join('، ') ?? '—'],['برند',selected.brand ?? '—'],['موجودی',nf.format(stockOf(selected))],['وضعیت',selected.isActive?'فعال':'غیرفعال'],['عنوان سئو',selected.seoTitle ?? '—'],['توضیحات متا',selected.metaDescription ?? '—']].map(([label,value])=><div key={label} className="rounded-xl border border-[#e9e6df] bg-white p-3 dark:border-white/10 dark:bg-white/[0.025]"><p className="text-[9px] text-[#9299a3]">{label}</p><p className="mt-2 break-words text-xs font-semibold">{value}</p></div>)}<div className="rounded-xl border border-[#e9e6df] bg-white p-3 text-xs leading-7 dark:border-white/10 dark:bg-white/[0.025] sm:col-span-2">{selected.description || selected.summary || 'توضیحی ثبت نشده است.'}</div></div></div>}
+      </div> : <>
+        <nav className="grid shrink-0 grid-cols-3 gap-1 border-b border-[#e9e6df] bg-white/70 px-3 py-3 dark:border-white/10 dark:bg-white/[0.025] sm:grid-cols-6 sm:px-5">{steps.map((label,index)=><button key={label} type="button" onClick={()=>setStep(index)} className={'rounded-lg px-1 py-2 text-[9px] font-bold sm:text-[10px] '+(step===index?'bg-[#202326] text-white dark:bg-[#ff5a1f]':index<step?'text-[#ff5a1f]':'text-[#9299a3] hover:bg-[#f2f0eb] dark:hover:bg-white/[0.05]')}>{nf.format(index+1)} · {label}</button>)}</nav>
+        <form id="product-wizard" onSubmit={submit} className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
+          {detailsLoading ? <div className="h-40 animate-pulse rounded-xl bg-[#eceae5] dark:bg-white/[0.05]"/> : <>
+            {step===0 && <section className="space-y-5"><div><h3 className="text-sm font-extrabold">اطلاعات پایه</h3><p className="mt-1 text-[10px] text-[#9299a3]">شناسه و دسته‌هایی که محصول در آن‌ها نمایش داده می‌شود.</p></div><div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"><label className={field}>نام محصول *<input required value={form.name} onChange={(e)=>update('name',e.target.value)} className={input}/></label><label className={field}>کد محصول *<input required value={form.productCode} onChange={(e)=>update('productCode',e.target.value)} className={input} dir="ltr"/></label><label className={field}>شناسه URL *<input required pattern="[a-zA-Z0-9-]+" value={form.slug} onChange={(e)=>update('slug',e.target.value)} className={input} dir="ltr"/></label><label className={field}>برند<select value={form.brandId} onChange={(e)=>update('brandId',e.target.value)} className={input}><option value="">بدون برند</option>{brands.map((item)=><option key={item._id} value={item._id}>{item.name}</option>)}</select></label><label className={field}>ترتیب نمایش<input type="number" min="0" value={form.sortOrder} onChange={(e)=>update('sortOrder',e.target.value)} className={input}/></label></div><div><div className="mb-2 flex justify-between"><p className="text-xs font-bold">دسته‌بندی‌ها *</p><span className="text-[10px] text-[#9299a3]">{nf.format(form.categories.length)} انتخاب</span></div><div className="grid gap-2 rounded-xl border border-[#e7e4dd] bg-white p-3 dark:border-white/10 dark:bg-white/[0.02] sm:grid-cols-2 lg:grid-cols-3">{categoryOptions.map((item)=><label key={item._id} className="flex items-center gap-2 rounded-lg px-2 py-2 text-[10px] text-[#59616c] hover:bg-[#f7f5f0] dark:text-white/70 dark:hover:bg-white/[0.04]"><input type="checkbox" checked={form.categories.includes(item._id)} onChange={(e)=>update('categories',e.target.checked?[...form.categories,item._id]:form.categories.filter((id)=>id!==item._id))} className="accent-[#ff5a1f]"/>{item.label}</label>)}</div><p className="mt-2 text-[9px] text-[#9299a3]">انتخاب هر دسته مستقل است و زیرشاخه‌ها خودکار انتخاب نمی‌شوند.</p></div></section>}
+            {step===1 && <section className="space-y-5"><div><h3 className="text-sm font-extrabold">قیمت و موجودی</h3><p className="mt-1 text-[10px] text-[#9299a3]">قیمت تخفیف‌خورده در Backend محاسبه و به پایین‌ترین هزار تومان تبدیل می‌شود.</p></div><div className="grid gap-4 sm:grid-cols-3"><label className={field}>قیمت قبل تخفیف<input type="number" min="0" value={form.compareAtPrice} onChange={(e)=>update('compareAtPrice',e.target.value)} className={input} dir="ltr"/></label><label className={field}>درصد تخفیف<input type="number" min="0" max="100" step="0.01" value={form.discountPercent} onChange={(e)=>update('discountPercent',e.target.value)} className={input} dir="ltr"/></label><label className={field}>قیمت فروش<input type="number" min="0" value={salePrice ?? form.price} disabled={salePrice!==null} onChange={(e)=>update('price',e.target.value)} className={input} dir="ltr"/></label></div>{salePrice!==null&&<div className="rounded-xl border border-[#f5c2ad] bg-[#fff4ee] p-4 dark:border-[#ff5a1f]/20 dark:bg-[#ff5a1f]/[0.07]"><p className="text-[10px] text-[#a75a3b]">قیمت نهایی پس از حذف رقم‌های کمتر از هزار</p><p className="mt-1 text-xl font-black text-[#d94a17]">{money(salePrice)}</p></div>}<div className="flex flex-wrap gap-5"><label className="flex items-center gap-2 text-[10px]"><input type="checkbox" checked={form.hasVariants} onChange={(e)=>update('hasVariants',e.target.checked)} className="accent-[#ff5a1f]"/>محصول دارای تنوع</label><label className="flex items-center gap-2 text-[10px]"><input type="checkbox" checked={form.isFeatured} onChange={(e)=>update('isFeatured',e.target.checked)} className="accent-[#ff5a1f]"/>محصول ویژه</label>{mode==='edit'&&<label className="flex items-center gap-2 text-[10px]"><input type="checkbox" checked={form.isActive} onChange={(e)=>update('isActive',e.target.checked)} className="accent-[#ff5a1f]"/>فعال</label>}</div>{!form.hasVariants?<label className={field}>موجودی<input type="number" min="0" step="1" value={form.stock} onChange={(e)=>update('stock',e.target.value)} className={input}/></label>:<div className="space-y-3"><div className="flex justify-between"><b className="text-xs">تنوع‌ها</b><button type="button" onClick={()=>update('variants',[...form.variants,{name:'',sku:'',price:salePrice??Number(form.price)||0,stock:0,isActive:true}])} className="text-[10px] font-bold text-[#ff5a1f]">+ افزودن تنوع</button></div>{form.variants.map((item,index)=><div key={item._id??index} className="grid gap-2 rounded-xl border border-[#e7e4dd] bg-white p-3 dark:border-white/10 dark:bg-white/[0.02] sm:grid-cols-4"><label className={field}>نام<input value={item.name} onChange={(e)=>update('variants',form.variants.map((v,i)=>i===index?{...v,name:e.target.value}:v))} className={input}/></label><label className={field}>SKU<input value={item.sku} onChange={(e)=>update('variants',form.variants.map((v,i)=>i===index?{...v,sku:e.target.value}:v))} className={input}/></label><label className={field}>قیمت<input type="number" min="0" value={item.price} onChange={(e)=>update('variants',form.variants.map((v,i)=>i===index?{...v,price:Number(e.target.value)}:v))} className={input}/></label><label className={field}>موجودی<input type="number" min="0" value={item.stock} onChange={(e)=>update('variants',form.variants.map((v,i)=>i===index?{...v,stock:Number(e.target.value)}:v))} className={input}/></label><button type="button" onClick={()=>update('variants',form.variants.filter((_,i)=>i!==index))} className="text-right text-[10px] text-rose-500 sm:col-span-4">حذف تنوع</button></div>)}</div>}</section>}
+            {step===2 && <section className="space-y-5"><div><h3 className="text-sm font-extrabold">تصاویر محصول</h3><p className="mt-1 text-[10px] text-[#9299a3]">تصاویر در مسیر محلی public/uploads/products ذخیره می‌شوند.</p></div><label className="flex min-h-36 cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-[#d6d1c7] bg-white p-5 text-center dark:border-white/15 dark:bg-white/[0.02]"><AppIcon name="plus" size={22}/><b className="mt-2 text-xs">{uploading?'در حال بارگذاری...':'انتخاب تصویر'}</b><span className="mt-1 text-[9px] text-[#9299a3]">فرمت‌های مجاز: JPG، JPEG، PNG، WebP · حداکثر ۵ مگابایت</span><input type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" disabled={uploading} className="sr-only" onChange={(e)=>{const file=e.target.files?.[0];if(file)void upload(file);e.currentTarget.value='';}}/></label><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{form.images.map((item,index)=><div key={item.url+index} className="overflow-hidden rounded-xl border border-[#e7e4dd] bg-white dark:border-white/10 dark:bg-white/[0.025]"><div className="relative aspect-[4/3] bg-[#f5f4f0] dark:bg-white/[0.04]">{/* eslint-disable-next-line @next/next/no-img-element */}<img src={item.url} alt={item.alt??form.name} className="h-full w-full object-contain"/>{item.isPrimary&&<span className="absolute right-2 top-2 rounded bg-[#ff5a1f] px-2 py-1 text-[9px] text-white">اصلی</span>}</div><div className="space-y-2 p-3"><input value={item.alt??''} onChange={(e)=>update('images',form.images.map((v,i)=>i===index?{...v,alt:e.target.value}:v))} className={input} placeholder="متن جایگزین"/><div className="flex justify-between"><button type="button" onClick={()=>update('images',form.images.map((v,i)=>({...v,isPrimary:i===index})))} className="text-[9px] text-[#ff5a1f]">تصویر اصلی</button><button type="button" onClick={()=>update('images',form.images.filter((_,i)=>i!==index))} className="text-[9px] text-rose-500">حذف</button></div></div></div>)}</div>{form.images.length===0&&<p className="text-center text-[10px] text-[#9299a3]">هنوز تصویری انتخاب نشده است.</p>}</section>}
+            {step===3 && <section className="space-y-5"><div><h3 className="text-sm font-extrabold">توضیحات و ویژگی‌ها</h3><p className="mt-1 text-[10px] text-[#9299a3]">مقادیر ویژگی‌ها از فهرست مرکزی انتخاب می‌شوند.</p></div><div className="grid gap-4 sm:grid-cols-2"><label className={field}>خلاصه محصول<textarea rows={3} maxLength={500} value={form.summary} onChange={(e)=>update('summary',e.target.value)} className={input+' h-auto py-3'}/></label><label className={field}>توضیحات کامل<textarea rows={3} maxLength={10000} value={form.description} onChange={(e)=>update('description',e.target.value)} className={input+' h-auto py-3'}/></label></div><label className={field}>برچسب‌ها<input value={form.tags} onChange={(e)=>update('tags',e.target.value)} className={input} placeholder="گیمینگ، بی‌سیم، بلوتوث"/></label><div className="space-y-3"><div className="flex justify-between"><b className="text-xs">ویژگی‌های محصول</b><button type="button" onClick={()=>update('attributes',[...form.attributes,{attributeId:'',value:''}])} className="text-[10px] font-bold text-[#ff5a1f]">+ افزودن ویژگی</button></div>{form.attributes.map((item,index)=>{const attr=catalog.find((value)=>value._id===item.attributeId);return <div key={index} className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]"><select value={item.attributeId} onChange={(e)=>update('attributes',form.attributes.map((v,i)=>i===index?{attributeId:e.target.value,value:''}:v))} className={input}><option value="">انتخاب ویژگی</option>{catalog.map((value)=><option key={value._id} value={value._id}>{value.name}</option>)}</select><select value={item.value} disabled={!attr} onChange={(e)=>update('attributes',form.attributes.map((v,i)=>i===index?{...v,value:e.target.value}:v))} className={input}><option value="">انتخاب مقدار</option>{attr?.values.map((value)=><option key={value} value={value}>{value}</option>)}</select><button type="button" onClick={()=>update('attributes',form.attributes.filter((_,i)=>i!==index))} className="px-3 text-[10px] text-rose-500">حذف</button></div>;})}{catalog.length===0&&<p className="rounded-lg bg-amber-50 p-3 text-[10px] text-amber-700 dark:bg-amber-500/10 dark:text-amber-300">ابتدا در منوی ویژگی‌ها، ویژگی‌های موردنیاز را تعریف کنید.</p>}</div></section>}
+            {step===4 && <section className="space-y-5"><div><h3 className="text-sm font-extrabold">تنظیمات سئو</h3><p className="mt-1 text-[10px] text-[#9299a3]">اطلاعاتی برای عنوان و توضیحات نتیجه جست‌وجو.</p></div><label className={field}>عنوان سئو<input maxLength={180} value={form.seoTitle} onChange={(e)=>update('seoTitle',e.target.value)} className={input} placeholder={form.name}/><span className="text-[9px] font-normal text-[#9299a3]">{nf.format(form.seoTitle.length)} / ۱۸۰</span></label><label className={field}>توضیحات متا<textarea rows={4} maxLength={320} value={form.metaDescription} onChange={(e)=>update('metaDescription',e.target.value)} className={input+' h-auto py-3'} placeholder="توضیح کوتاه و دقیق محصول برای موتورهای جست‌وجو"/><span className="text-[9px] font-normal text-[#9299a3]">{nf.format(form.metaDescription.length)} / ۳۲۰</span></label><label className={field}>کلمات کلیدی<input value={form.metaKeywords} onChange={(e)=>update('metaKeywords',e.target.value)} className={input} placeholder="لپ‌تاپ ایسوس، TUF، گیمینگ"/></label><div className="rounded-xl border border-[#e7e4dd] bg-white p-4 dark:border-white/10 dark:bg-white/[0.025]"><p className="text-[9px] text-[#9299a3]">پیش‌نمایش نتیجه جست‌وجو</p><p className="mt-2 text-sm font-semibold text-[#1a5dab]">{form.seoTitle||form.name||'عنوان محصول'}</p><p className="mt-1 text-[10px] text-emerald-700" dir="ltr">your-store.com/products/{form.slug||'product-slug'}</p><p className="mt-1 text-[10px] leading-5 text-[#59616c]">{form.metaDescription||form.summary||'توضیحات محصول'}</p></div></section>}
+            {step===5 && <section className="space-y-4"><h3 className="text-sm font-extrabold">بازبینی و انتشار</h3><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{[['نام',form.name],['کد',form.productCode],['دسته‌ها',form.categories.map((id)=>categories.find((c)=>c._id===id)?.name??id).join('، ')],['برند',brands.find((b)=>b._id===form.brandId)?.name??'بدون برند'],['قیمت نهایی',salePrice===null?form.price:money(salePrice)],['درصد تخفیف',form.discountPercent?form.discountPercent+'٪':'ندارد'],['تصاویر',nf.format(form.images.length)],['ویژگی‌ها',nf.format(form.attributes.filter((a)=>a.attributeId&&a.value).length)],['وضعیت',form.isActive?'فعال':'غیرفعال']].map(([label,value])=><div key={label} className="rounded-xl border border-[#e7e4dd] bg-white p-3 dark:border-white/10 dark:bg-white/[0.025]"><p className="text-[9px] text-[#9299a3]">{label}</p><p className="mt-2 break-words text-xs font-bold">{value||'—'}</p></div>)}</div><label className="flex items-center gap-2 text-[10px]"><input type="checkbox" checked={form.isFeatured} onChange={(e)=>update('isFeatured',e.target.checked)} className="accent-[#ff5a1f]"/>محصول ویژه</label>{mode==='edit'&&<label className="flex items-center gap-2 text-[10px]"><input type="checkbox" checked={form.isActive} onChange={(e)=>update('isActive',e.target.checked)} className="accent-[#ff5a1f]"/>محصول فعال</label>}</section>}
+          </>}
+          {formError&&<p className="mt-5 rounded-lg border border-rose-200 bg-rose-50 p-3 text-[10px] text-rose-600 dark:border-rose-500/20 dark:bg-rose-500/10">{formError}</p>}
+        </form>
+        <footer className="flex shrink-0 items-center justify-between gap-2 border-t border-[#e9e6df] bg-white/80 px-4 py-3 dark:border-white/10 dark:bg-[#1b2025] sm:px-6"><button type="button" disabled={step===0||saving||uploading} onClick={()=>setStep((v)=>Math.max(0,v-1))} className={button+' border border-[#e3e5e8] text-[#66707c] dark:border-white/10'}>مرحله قبل</button><div className="flex gap-2"><button type="button" onClick={close} disabled={saving||uploading} className={button+' text-[#9299a3]'}>انصراف</button>{step<5?<button type="button" onClick={()=>{setFormError('');setStep((v)=>Math.min(5,v+1));}} disabled={detailsLoading||uploading} className={button+' bg-[#202326] text-white dark:bg-[#ff5a1f]'}>مرحله بعد <AppIcon name="chevron" size={13}/></button>:<button type="submit" form="product-wizard" disabled={saving||detailsLoading||uploading} className={button+' bg-[#ff5a1f] text-white'}>{saving?'در حال ذخیره...':mode==='create'?'ثبت محصول':'ذخیره تغییرات'}</button>}</div></footer>
+      </>}
+      {mode==='view'&&<footer className="flex shrink-0 items-center justify-between border-t border-[#e9e6df] px-4 py-3 dark:border-white/10"><div>{selected?.isActive&&<button type="button" onClick={()=>setArchiveConfirm(true)} className={button+' text-rose-600'}>غیرفعال‌سازی</button>}</div><div className="flex gap-2"><button type="button" onClick={close} className={button+' border border-[#e3e5e8] dark:border-white/10'}>بستن</button><button type="button" onClick={()=>{setMode('edit');setStep(0);}} className={button+' bg-[#ff5a1f] text-white'}><AppIcon name="edit" size={14}/>ویرایش</button></div></footer>}
+      {archiveConfirm&&<div className="absolute inset-0 z-20 flex items-center justify-center bg-black/45 p-4"><div className="w-full max-w-sm rounded-2xl bg-white p-5 text-[#202326] shadow-2xl dark:bg-[#242a30] dark:text-white"><h3 className="text-sm font-bold">غیرفعال‌سازی محصول</h3><p className="mt-2 text-xs leading-6 text-[#747d87]">محصول حذف دائمی نمی‌شود و فقط از فهرست فعال خارج خواهد شد.</p><div className="mt-5 flex justify-end gap-2"><button type="button" onClick={()=>setArchiveConfirm(false)} className={button+' border border-[#e3e5e8] dark:border-white/10'}>انصراف</button><button type="button" onClick={()=>void archive()} disabled={saving} className={button+' bg-rose-600 text-white'}>{saving?'در حال انجام...':'تأیید'}</button></div></div></div>}
     </section>
+  </div> : null;
 
-    {mounted && mode && createPortal(<div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/55 p-0 backdrop-blur-[2px] sm:items-center sm:p-5" onMouseDown={(e) => { if (e.target === e.currentTarget && !formLoading && !archiveLoading) closeModal(); }}>
-      <section role="dialog" aria-modal="true" aria-labelledby="product-dialog-title" className="flex max-h-[94dvh] w-full max-w-5xl flex-col overflow-hidden rounded-t-2xl border border-[#e7e9ed] bg-[#fbfaf8] shadow-2xl dark:border-white/10 dark:bg-[#1b2025] sm:rounded-2xl">
-        <header className="flex shrink-0 items-center justify-between border-b border-[#e9e7e2] px-4 py-4 dark:border-white/10 sm:px-6"><div><p className="text-[9px] font-bold tracking-[.16em] text-[#ff5a1f]">{mode === 'create' ? 'NEW CATALOG ITEM' : mode === 'edit' ? 'EDIT CATALOG ITEM' : 'PRODUCT DETAILS'}</p><h2 id="product-dialog-title" className="mt-1 text-base font-extrabold text-[#252a31] dark:text-white">{mode === 'create' ? 'افزودن محصول جدید' : mode === 'edit' ? 'ویرایش محصول' : 'جزئیات محصول'}</h2></div><button type="button" aria-label="بستن" onClick={closeModal} disabled={formLoading || archiveLoading} className="flex h-10 w-10 items-center justify-center rounded-full text-[#7d858f] hover:bg-[#eeeae4] hover:text-[#ff5a1f]"><AppIcon name="close" size={20} /></button></header>
-        <div className="order-modal-scroll min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6">
-          {formError && <p className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-[11px] text-rose-700 dark:border-rose-500/20 dark:bg-rose-500/10 dark:text-rose-300">{formError}</p>}
-          {confirmArchive ? <div className="mx-auto max-w-lg py-10 text-center"><div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-50 text-rose-600 dark:bg-rose-500/10"><AppIcon name="minus-circle" size={25} /></div><h3 className="mt-4 text-sm font-bold text-[#303740] dark:text-white">غیرفعال‌سازی محصول</h3><p className="mt-2 text-[11px] leading-7 text-[#7e8792] dark:text-white/55">محصول «{selected?.name}» از فهرست محصولات فعال خارج می‌شود. اطلاعات آن حذف نخواهد شد.</p>{archiveError && <p className="mt-3 text-[11px] text-rose-600">{archiveError}</p>}<div className="mt-6 flex justify-center gap-2"><button type="button" onClick={() => setConfirmArchive(false)} className={action + ' border border-[#e3e5e8] text-[#66707c] dark:border-white/10'}>انصراف</button><button type="button" onClick={() => void archive()} disabled={archiveLoading} className={action + ' bg-rose-600 text-white'}>{archiveLoading ? 'در حال انجام...' : 'تأیید غیرفعال‌سازی'}</button></div></div>
-          : mode === 'view' ? <div className="space-y-6">
-            {detailsLoading && <div className="h-1 animate-pulse bg-[#ff5a1f]/50" />}
-            <div className="grid gap-5 md:grid-cols-[220px_1fr]"><div className="overflow-hidden rounded-2xl border border-[#e8e5df] bg-white p-2 dark:border-white/10 dark:bg-white/[0.03]">{/* eslint-disable-next-line @next/next/no-img-element */}<img src={(selected?.images?.find((item) => item.isPrimary) ?? selected?.images?.[0])?.url || '/images/products/dfault-product-image.png'} alt={selected?.name ?? ''} className="aspect-square w-full rounded-xl object-cover" /></div>
-              <div className="flex flex-col justify-center"><div className="flex gap-2"><span className="rounded-full bg-[#fff0e9] px-3 py-1 text-[9px] font-bold text-[#e65322] dark:bg-[#ff5a1f]/10">{selected?.isActive ? 'فعال' : 'غیرفعال'}</span>{selected?.isFeatured && <span className="rounded-full bg-amber-50 px-3 py-1 text-[9px] font-bold text-amber-700">محصول ویژه</span>}</div><h3 className="mt-3 text-xl font-extrabold text-[#252a31] dark:text-white">{selected?.name}</h3><p className="mt-2 text-[11px] text-[#9299a3]">{selected?.brand || 'بدون برند'} · {selected ? categoryOf(selected) : '—'}</p><p className="mt-4 text-lg font-extrabold text-[#ff5a1f]">{money(selected?.price ?? 0)}</p>{selected?.summary && <p className="mt-3 text-[11px] leading-7 text-[#727b86] dark:text-white/55">{selected.summary}</p>}</div></div>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{[['کد محصول', selected?.productCode], ['شناسه URL', selected?.slug], ['موجودی', nf.format(selected ? stockOf(selected) : 0) + ' عدد'], ['تعداد تصاویر', nf.format(selected?.images?.length ?? 0)]].map(([label, value]) => <div key={label} className="rounded-xl border border-[#e9e6df] bg-white px-4 py-3 dark:border-white/10 dark:bg-white/[0.025]"><p className="text-[9px] text-[#9aa0a8]">{label}</p><p className="mt-1 break-all text-[11px] font-bold text-[#454d57] dark:text-white/75">{value || '—'}</p></div>)}</div>
-            {selected?.description && <section><h4 className="mb-2 text-xs font-bold text-[#3d4650] dark:text-white/80">توضیحات</h4><p className="whitespace-pre-wrap rounded-xl bg-white p-4 text-[11px] leading-8 text-[#68717d] dark:bg-white/[0.03] dark:text-white/60">{selected.description}</p></section>}
-            {selected?.specifications?.length > 0 && <section><h4 className="mb-2 text-xs font-bold text-[#3d4650] dark:text-white/80">مشخصات فنی</h4><div className="overflow-hidden rounded-xl border border-[#e9e6df] dark:border-white/10">{selected.specifications.map((spec, i) => <div key={i} className="grid grid-cols-2 border-b border-[#eeeae4] px-4 py-3 text-[10px] last:border-0 dark:border-white/[0.06]"><span className="text-[#9299a3]">{spec.name}</span><span className="font-semibold text-[#4e5660] dark:text-white/70">{spec.value}</span></div>)}</div></section>}
-            {selected?.hasVariants && <section><h4 className="mb-2 text-xs font-bold text-[#3d4650] dark:text-white/80">تنوع‌های محصول</h4><div className="space-y-2">{selected.variants.map((item, i) => <div key={item._id ?? i} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#e9e6df] bg-white px-4 py-3 text-[10px] dark:border-white/10 dark:bg-white/[0.025]"><div><p className="font-bold text-[#454d57] dark:text-white/80">{item.name}</p><p className="mt-1 text-[#9299a3]">{item.sku} · موجودی {nf.format(item.stock)}</p></div><p className="font-bold text-[#ff5a1f]">{money(item.price)}</p></div>)}</div></section>}
-          </div>
-          : <form id="product-form" onSubmit={submit} className="space-y-7">
-            <section><div className="mb-3 flex items-center justify-between"><h3 className="text-xs font-extrabold text-[#303740] dark:text-white">اطلاعات پایه</h3><span className="text-[9px] text-[#a0a6af]">فیلدهای ستاره‌دار الزامی هستند</span></div>
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                <label className={field}>نام محصول *<input required minLength={2} maxLength={180} value={form.name} onChange={(e) => update('name', e.target.value)} className={input} /></label>
-                <label className={field}>کد محصول *<input required value={form.productCode} onChange={(e) => update('productCode', e.target.value)} className={input} dir="ltr" /></label>
-                <label className={field}>شناسه URL *<input required minLength={2} pattern="[a-zA-Z0-9-]+" value={form.slug} onChange={(e) => update('slug', e.target.value)} className={input} dir="ltr" /></label>
-                <label className={field}>دسته‌بندی *<select required value={form.category} onChange={(e) => update('category', e.target.value)} className={input}><option value="">انتخاب دسته‌بندی</option>{categoryOptions.map((item) => <option key={item._id} value={item._id}>{item.label}</option>)}</select></label>
-                <label className={field}>برند<input maxLength={100} value={form.brand} onChange={(e) => update('brand', e.target.value)} className={input} /></label>
-                <label className={field}>ترتیب نمایش<input type="number" min="0" step="1" value={form.sortOrder} onChange={(e) => update('sortOrder', e.target.value)} className={input} /></label>
-                <label className={field}>قیمت فروش (تومان) *<input required type="number" min="0" step="1" value={form.price} onChange={(e) => update('price', e.target.value)} className={input} dir="ltr" /></label>
-                <label className={field}>قیمت قبل از تخفیف<input type="number" min="0" step="1" value={form.compareAtPrice} onChange={(e) => update('compareAtPrice', e.target.value)} className={input} dir="ltr" /></label>
-                {!form.hasVariants && <label className={field}>موجودی<input type="number" min="0" step="1" value={form.stock} onChange={(e) => update('stock', e.target.value)} className={input} dir="ltr" /></label>}
-              </div>
-              <div className="mt-4 grid gap-4 sm:grid-cols-2"><label className={field}>خلاصه محصول<textarea maxLength={500} rows={2} value={form.summary} onChange={(e) => update('summary', e.target.value)} className={input + ' h-auto py-3'} /></label><label className={field}>توضیحات<textarea maxLength={10000} rows={2} value={form.description} onChange={(e) => update('description', e.target.value)} className={input + ' h-auto py-3'} /></label></div>
-              <label className="mt-4 block text-[10px] font-semibold text-[#68717d] dark:text-white/60">برچسب‌ها<input value={form.tags} onChange={(e) => update('tags', e.target.value)} className={input + ' mt-1.5'} placeholder="گیمینگ، بی‌سیم، بلوتوث (با کاما جدا کنید)" /></label>
-              <div className="mt-4 flex flex-wrap gap-5">{([['hasVariants', 'این محصول تنوع دارد'], ['isFeatured', 'محصول ویژه'], ['isActive', 'محصول فعال']] as const).map(([key, label]) => <label key={key} className="flex items-center gap-2 text-[10px] font-semibold text-[#66707c] dark:text-white/65"><input type="checkbox" checked={form[key]} onChange={(e) => update(key, e.target.checked)} className="h-4 w-4 accent-[#ff5a1f]" />{label}</label>)}</div>
-            </section>
-            <section className="border-t border-[#e9e6df] pt-5 dark:border-white/10"><div className="mb-3 flex items-center justify-between"><h3 className="text-xs font-extrabold text-[#303740] dark:text-white">تصاویر محصول</h3><button type="button" onClick={() => update('images', [...form.images, { url: '', alt: '', isPrimary: form.images.length === 0 }])} className="text-[10px] font-bold text-[#ff5a1f]">+ افزودن آدرس تصویر</button></div><p className="mb-3 text-[9px] text-[#999fa7]">آپلود فایل در API فعلی وجود ندارد؛ آدرس مستقیم تصویر ثبت می‌شود.</p>
-              {form.images.map((item, i) => <div key={i} className="mb-2 grid gap-2 rounded-xl border border-[#e9e6df] bg-white p-3 dark:border-white/10 dark:bg-white/[0.025] sm:grid-cols-[1fr_1fr_auto_auto]"><input value={item.url} onChange={(e) => update('images', form.images.map((v, j) => ({ ...v, ...(i === j ? { url: e.target.value } : {}) })))} className={input} placeholder="https://example.com/image.jpg" dir="ltr" /><input value={item.alt ?? ''} onChange={(e) => update('images', form.images.map((v, j) => ({ ...v, ...(i === j ? { alt: e.target.value } : {}) })))} className={input} placeholder="متن جایگزین" /><label className="flex items-center gap-1 text-[9px] text-[#737c88]"><input type="radio" checked={item.isPrimary === true} onChange={() => update('images', form.images.map((v, j) => ({ ...v, isPrimary: i === j })))} className="accent-[#ff5a1f]" /> اصلی</label><button type="button" onClick={() => update('images', form.images.filter((_, j) => i !== j))} className="text-[10px] text-rose-500">حذف</button></div>)}
-              {form.images.length === 0 && <p className="rounded-xl border border-dashed border-[#dedbd4] py-5 text-center text-[10px] text-[#a0a6af]">هنوز تصویری ثبت نشده است.</p>}
-            </section>
-            <section className="border-t border-[#e9e6df] pt-5 dark:border-white/10"><div className="mb-3 flex items-center justify-between"><h3 className="text-xs font-extrabold text-[#303740] dark:text-white">مشخصات فنی</h3><button type="button" onClick={() => update('specifications', [...form.specifications, { name: '', value: '' }])} className="text-[10px] font-bold text-[#ff5a1f]">+ افزودن مشخصه</button></div>
-              {form.specifications.map((item, i) => <div key={i} className="mb-2 grid grid-cols-[1fr_1fr_auto] gap-2"><input value={item.name} onChange={(e) => update('specifications', form.specifications.map((v, j) => i === j ? { ...v, name: e.target.value } : v))} className={input} placeholder="عنوان؛ مثلاً وزن" /><input value={item.value} onChange={(e) => update('specifications', form.specifications.map((v, j) => i === j ? { ...v, value: e.target.value } : v))} className={input} placeholder="مقدار؛ مثلاً ۲۵۰ گرم" /><button type="button" onClick={() => update('specifications', form.specifications.filter((_, j) => i !== j))} className="px-2 text-rose-500">×</button></div>)}
-              {form.specifications.length === 0 && <p className="text-[10px] text-[#a0a6af]">مشخصه‌ای اضافه نشده است.</p>}
-            </section>
-            {form.hasVariants && <section className="border-t border-[#e9e6df] pt-5 dark:border-white/10"><div className="mb-3 flex items-center justify-between"><h3 className="text-xs font-extrabold text-[#303740] dark:text-white">تنوع‌های محصول</h3><button type="button" onClick={() => update('variants', [...form.variants, { name: '', sku: '', price: Number(form.price) || 0, compareAtPrice: null, stock: 0, isActive: true }])} className="text-[10px] font-bold text-[#ff5a1f]">+ افزودن تنوع</button></div>
-              {form.variants.map((variant, i) => <div key={variant._id ?? i} className="mb-3 grid gap-3 rounded-xl border border-[#e9e6df] bg-white p-3 dark:border-white/10 dark:bg-white/[0.025] sm:grid-cols-2 lg:grid-cols-4">
-                <label className={field}>نام تنوع<input value={variant.name} onChange={(e) => update('variants', form.variants.map((v, j) => i === j ? { ...v, name: e.target.value } : v))} className={input} placeholder="مثلاً مشکی" /></label>
-                <label className={field}>SKU<input value={variant.sku} onChange={(e) => update('variants', form.variants.map((v, j) => i === j ? { ...v, sku: e.target.value } : v))} className={input} dir="ltr" /></label>
-                <label className={field}>قیمت<input type="number" min="0" value={variant.price} onChange={(e) => update('variants', form.variants.map((v, j) => i === j ? { ...v, price: Number(e.target.value) } : v))} className={input} /></label>
-                <label className={field}>موجودی<input type="number" min="0" step="1" value={variant.stock} onChange={(e) => update('variants', form.variants.map((v, j) => i === j ? { ...v, stock: Number(e.target.value) } : v))} className={input} /></label>
-                <label className="flex items-center gap-2 text-[10px] text-[#737c88]"><input type="checkbox" checked={variant.isActive} onChange={(e) => update('variants', form.variants.map((v, j) => i === j ? { ...v, isActive: e.target.checked } : v))} className="accent-[#ff5a1f]" /> فعال</label>
-                <button type="button" onClick={() => update('variants', form.variants.filter((_, j) => i !== j))} className="text-right text-[10px] text-rose-500">حذف این تنوع</button>
-              </div>)}
-              {form.variants.length === 0 && <p className="text-[10px] text-rose-500">برای ذخیره محصول دارای تنوع، حداقل یک تنوع اضافه کنید.</p>}
-            </section>}
-          </form>}
-        </div>
-        <footer className="flex shrink-0 flex-col-reverse gap-2 border-t border-[#e9e7e2] bg-white/80 px-4 py-3 dark:border-white/10 dark:bg-[#1b2025] sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <div className="flex gap-2">{mode === 'view' && !confirmArchive && selected?.isActive && <button type="button" onClick={() => setConfirmArchive(true)} className={action + ' text-rose-600 hover:bg-rose-50'}><AppIcon name="minus-circle" size={14} /> غیرفعال‌سازی</button>}{mode === 'view' && !confirmArchive && <button type="button" onClick={() => { setMode('edit'); setFormError(''); }} className={action + ' bg-[#ff5a1f] text-white'}><AppIcon name="edit" size={14} /> ویرایش محصول</button>}</div>
-          <div className="flex justify-end gap-2"><button type="button" onClick={closeModal} disabled={formLoading || archiveLoading} className={action + ' border border-[#e3e5e8] text-[#66707c] dark:border-white/10 dark:text-white/65'}>بستن</button>{formMode && <button type="submit" form="product-form" disabled={formLoading || detailsLoading} className={action + ' bg-[#ff5a1f] text-white'}>{formLoading ? 'در حال ذخیره...' : mode === 'create' ? 'ثبت محصول' : 'ذخیره تغییرات'}</button>}</div>
-        </footer>
-      </section>
-    </div>, document.body)}
+  return <div dir="rtl" className="space-y-6">
+    <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"><div><div className="mb-2 flex items-center gap-2 text-[11px] text-[#9299a3]"><Link href="/admin" className="hover:text-[#ff5a1f]">داشبورد</Link><span>/</span><span className="text-[#ff5a1f]">محصولات</span></div><h1 className="text-2xl font-extrabold text-[#17191d] dark:text-white">مدیریت محصولات</h1><p className="mt-2 text-xs text-[#8d949e]">مدیریت اطلاعات، قیمت‌گذاری، تصاویر و سئوی محصولات</p></div><div className="flex gap-2 self-start"><button type="button" onClick={()=>setReload((v)=>v+1)} className={button+' border border-[#e7e9ed] bg-white text-[#626c79] dark:border-white/10 dark:bg-white/[0.04] dark:text-white/65'}><AppIcon name="activity" size={14}/>بروزرسانی</button><button type="button" onClick={openCreate} className={button+' bg-[#ff5a1f] text-white'}><AppIcon name="plus" size={14}/>افزودن محصول</button></div></header>
+    <section className="overflow-hidden rounded-2xl border border-[#e9ebef] bg-white dark:border-white/10 dark:bg-[#20242c]">
+      <div className="flex items-center justify-between border-b border-[#edf0f3] px-5 py-4 dark:border-white/10"><div><h2 className="text-sm font-bold text-[#252a31] dark:text-white">فهرست محصولات</h2><p className="mt-1 text-[10px] text-[#9299a3]">{loading?'در حال دریافت...':nf.format(pagination.total)+' محصول'}</p></div><span className="text-[10px] text-[#9299a3]">اطلاعات پایگاه داده</span></div>
+      <div className="grid gap-3 border-b border-[#edf0f3] p-4 dark:border-white/10 sm:grid-cols-2 xl:grid-cols-[1.7fr_1fr_.8fr_.9fr_auto]"><input value={filters.search} onChange={(e)=>setFilters((v)=>({...v,search:e.target.value}))} onKeyDown={(e)=>{if(e.key==='Enter'){setPage(1);setApplied({...filters});}}} placeholder="نام یا کد محصول..." className={input}/><select value={filters.category} onChange={(e)=>setFilters((v)=>({...v,category:e.target.value}))} className={input}><option value="">همه دسته‌بندی‌ها</option>{categoryOptions.map((item)=><option key={item._id} value={item._id}>{item.label}</option>)}</select><select value={filters.status} onChange={(e)=>setFilters((v)=>({...v,status:e.target.value}))} className={input}><option value="all">همه وضعیت‌ها</option><option value="active">فعال</option><option value="inactive">غیرفعال</option></select><select value={filters.sort} onChange={(e)=>setFilters((v)=>({...v,sort:e.target.value}))} className={input}><option value="newest">جدیدترین</option><option value="oldest">قدیمی‌ترین</option><option value="price-asc">ارزان‌ترین</option><option value="price-desc">گران‌ترین</option><option value="name">نام</option></select><div className="flex gap-2"><button type="button" onClick={()=>{setPage(1);setApplied({...filters});}} className="h-11 flex-1 rounded-xl bg-[#17191d] px-4 text-[10px] font-bold text-white dark:bg-[#ff5a1f]">اعمال</button><button type="button" onClick={()=>{setFilters(initialFilters);setApplied(initialFilters);setPage(1);}} className="h-11 w-11 rounded-xl border border-[#e7e9ed] dark:border-white/10"><AppIcon name="close" size={14}/></button></div></div>
+      {error&&<p className="m-4 rounded-lg bg-rose-50 p-3 text-xs text-rose-600 dark:bg-rose-500/10">{error}</p>}
+      <div className="overflow-x-auto"><table className="w-full min-w-[950px] border-separate border-spacing-0 text-right"><thead><tr className="bg-[#f7f8fa] text-[10px] text-[#9299a3] dark:bg-white/[0.035]">{['محصول','کد','دسته‌بندی‌ها','قیمت','موجودی','وضعیت','عملیات'].map((label)=><th key={label} className="border-b border-[#edf0f3] px-4 py-3 dark:border-white/10">{label}</th>)}</tr></thead><tbody>
+        {loading&&Array.from({length:5}).map((_,i)=><tr key={i}>{Array.from({length:7}).map((__,j)=><td key={j} className="border-b border-[#f0f1f3] px-4 py-4 dark:border-white/[0.06]"><div className="h-8 animate-pulse rounded-lg bg-[#eef0f3] dark:bg-white/[0.07]"/></td>)}</tr>)}
+        {!loading&&!error&&products.map((product)=>{const cats=product.categories?.map((item)=>typeof item==='string'?categories.find((c)=>c._id===item)?.name??'—':item.name)??[];if(!cats.length)cats.push(typeof product.category==='string'?categories.find((c)=>c._id===product.category)?.name??'—':product.category.name);const image=product.images?.find((item)=>item.isPrimary)??product.images?.[0];return <tr key={product._id} className="text-[11px] hover:bg-[#fffaf7] dark:hover:bg-white/[0.025]"><td className="border-b border-[#f0f1f3] px-4 py-3 dark:border-white/[0.06]"><div className="flex items-center gap-3"><div className="h-11 w-11 overflow-hidden rounded-xl bg-[#f7f8fa]">{/* eslint-disable-next-line @next/next/no-img-element */}<img src={image?.url??'/images/products/dfault-product-image.png'} alt={product.name} className="h-full w-full object-cover"/></div><span className="max-w-56 truncate font-bold">{product.name}</span></div></td><td className="border-b border-[#f0f1f3] px-4 py-3 font-mono text-[10px] dark:border-white/[0.06]">{product.productCode}</td><td className="max-w-56 border-b border-[#f0f1f3] px-4 py-3 text-[10px] dark:border-white/[0.06]">{cats.join('، ')}</td><td className="border-b border-[#f0f1f3] px-4 py-3 font-semibold dark:border-white/[0.06]">{money(product.price)}{product.compareAtPrice!=null&&product.compareAtPrice>product.price&&<p className="mt-1 text-[9px] font-normal text-[#9299a3] line-through">{money(product.compareAtPrice)}</p>}</td><td className="border-b border-[#f0f1f3] px-4 py-3 dark:border-white/[0.06]">{nf.format(stockOf(product))}</td><td className="border-b border-[#f0f1f3] px-4 py-3 dark:border-white/[0.06]">{product.isActive?'فعال':'غیرفعال'}</td><td className="border-b border-[#f0f1f3] px-4 py-3 dark:border-white/[0.06]"><div className="flex gap-1"><button type="button" onClick={()=>void openProduct(product,'view')} className="rounded-lg border border-[#e7e9ed] px-2.5 py-2 text-[9px] dark:border-white/10">جزئیات</button><button type="button" onClick={()=>void openProduct(product,'edit')} className="rounded-lg bg-[#fff0e9] px-2.5 py-2 text-[9px] font-semibold text-[#e94b12] dark:bg-[#ff5a1f]/10 dark:text-[#ff8c63]">ویرایش</button></div></td></tr>;})}
+        {!loading&&!error&&products.length===0&&<tr><td colSpan={7} className="px-4 py-16 text-center text-xs text-[#9299a3]">محصولی پیدا نشد.</td></tr>}
+      </tbody></table></div>
+      <footer className="flex flex-col gap-3 border-t border-[#edf0f3] px-4 py-4 text-[10px] text-[#9299a3] dark:border-white/10 sm:flex-row sm:items-center sm:justify-between"><label className="flex items-center gap-2">تعداد در صفحه<select value={filters.limit} onChange={(e)=>{const limit=e.target.value;setFilters((v)=>({...v,limit}));setApplied((v)=>({...v,limit}));setPage(1);}} className="h-8 rounded-lg border border-[#e7e9ed] bg-white px-2 dark:border-white/10 dark:bg-[#1d222a]"><option value="12">۱۲</option><option value="24">۲۴</option><option value="50">۵۰</option></select><span>{nf.format(pagination.total)} محصول</span></label><div className="flex items-center gap-2"><button type="button" disabled={!pagination.hasPreviousPage||loading} onClick={()=>setPage((v)=>Math.max(1,v-1))} className="rounded-lg border border-[#e7e9ed] px-3 py-2 disabled:opacity-40 dark:border-white/10">قبلی</button><span>{nf.format(page)} از {nf.format(pagination.totalPages)}</span><button type="button" disabled={!pagination.hasNextPage||loading} onClick={()=>setPage((v)=>v+1)} className="rounded-lg border border-[#e7e9ed] px-3 py-2 disabled:opacity-40 dark:border-white/10">بعدی</button></div></footer>
+    </section>
+    {mounted&&modal&&createPortal(modal,document.body)}
   </div>;
 }
