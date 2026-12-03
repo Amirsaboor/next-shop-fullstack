@@ -301,6 +301,7 @@ export async function getAdminOrders(options: AdminOrderFilters) {
         { lastName: expression },
         { mobile: expression },
         { email: expression },
+        { $expr: { $regexMatch: { input: { $concat: [{ $ifNull: ['$firstName', ''] }, ' ', { $ifNull: ['$lastName', ''] }] }, regex: escaped, options: 'i' } } },
       ],
     }).select('_id').lean();
 
@@ -357,7 +358,7 @@ export async function getAdminOrders(options: AdminOrderFilters) {
           _id: null,
           totalOrders: { $sum: 1 },
           pendingReview: {
-            $sum: { $cond: [{ $in: ['$status', ['pending_payment', 'paid']] }, 1, 0] },
+            $sum: { $cond: [{ $eq: ['$status', 'paid'] }, 1, 0] },
           },
           inProgress: {
             $sum: { $cond: [{ $in: ['$status', ['processing', 'shipped']] }, 1, 0] },
