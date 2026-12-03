@@ -1,7 +1,7 @@
 'use client';
 
 import AppIcon from '@/components/ui/AppIcon';
-import ProductsPage from '../page';
+import ProductsManager from '@/modules/products/components/products-manager';
 import ProductDetailsContent, { type ProductDetailsData } from '@/modules/products/components/product-details-content';
 import { useRequestClient } from '@/hooks/use-request-client';
 import Link from 'next/link';
@@ -29,7 +29,7 @@ export default function ProductDetailsPage() {
   }, [params.id, request, refreshKey]);
 
   if (editing) {
-    return <ProductsPage
+    return <ProductsManager
       editorOnly
       editorProductId={params.id}
       onEditorCancel={() => setEditing(false)}
