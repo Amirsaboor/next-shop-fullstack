@@ -351,12 +351,17 @@ export default function ProductsPage() {
                     <td className="border-b border-[#f0f1f3] px-4 py-3.5 dark:border-white/[0.06]">
                       <div className="flex min-w-0 items-center gap-3">
                         <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#edf0f3] bg-[#f7f8fa] dark:border-white/10 dark:bg-white/[0.04]">
-                          {primaryImage?.url ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img src={primaryImage.url} alt={primaryImage.alt || product.name} className="h-full w-full object-cover" />
-                          ) : (
-                            <AppIcon name="package" size={18} className="text-[#a0a6af]" />
-                          )}
+                          {/* Use the local fallback when the product has no image or its image URL fails. */}
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={primaryImage?.url || '/images/products/dfault-product-image.png'}
+                            alt={primaryImage?.alt || product.name}
+                            className="h-full w-full object-cover"
+                            onError={(event) => {
+                              event.currentTarget.onerror = null;
+                              event.currentTarget.src = '/images/products/dfault-product-image.png';
+                            }}
+                          />
                         </div>
                         <div className="min-w-0">
                           <p className="truncate font-bold text-[#343a43] dark:text-white/85">{product.name}</p>
