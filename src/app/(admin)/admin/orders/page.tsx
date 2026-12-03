@@ -3,7 +3,7 @@
 import AppIcon from '@/components/ui/AppIcon';
 import { useRequestClient } from '@/hooks/use-request-client';
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -109,6 +109,7 @@ const inputClass = 'h-10 w-full rounded-xl border border-[#e5e8ed] bg-white px-3
 export default function OrdersPage() {
   const requestClient = useRequestClient();
   const [orders, setOrders] = useState<Order[]>([]);
+  const listRequestId = useRef(0);
   const [pagination, setPagination] = useState<Pagination>({
     page: 1, limit: 12, total: 0, totalPages: 0, hasNextPage: false, hasPreviousPage: false,
   });
@@ -132,6 +133,7 @@ export default function OrdersPage() {
   useEffect(() => setIsMounted(true), []);
 
   const loadOrders = useCallback(async () => {
+    const requestId = ++listRequestId.current;
     setIsLoading(true);
     setError('');
     const params = new URLSearchParams({
@@ -159,6 +161,7 @@ export default function OrdersPage() {
         url: '/api/admin/orders?' + params.toString(),
         errorTitle: 'دریافت سفارش‌ها',
       });
+      if (requestId !== listRequestId.current) return;
       if (!response) {
         setOrders([]);
         setError('دریافت سفارش‌ها با مشکل مواجه شد.');
@@ -168,10 +171,11 @@ export default function OrdersPage() {
       setPagination(response.pagination as Pagination);
       setStats(response.stats as OrderStats);
     } catch (requestError) {
+      if (requestId !== listRequestId.current) return;
       setOrders([]);
       setError(requestError instanceof Error ? requestError.message : 'ارتباط با سرور برقرار نشد. دوباره تلاش کنید.');
     } finally {
-      setIsLoading(false);
+      if (requestId === listRequestId.current) setIsLoading(false);
     }
   }, [requestClient, page, appliedFilters]);
 
@@ -289,7 +293,7 @@ export default function OrdersPage() {
 
   const statsCards = [
     { label: 'کل سفارش‌ها', value: formatNumber(stats.totalOrders), note: 'تمام سفارش‌های ثبت‌شده', icon: 'file', tone: 'bg-[#fff0e9] text-[#ff5a1f]' },
-    { label: 'نیازمند بررسی', value: formatNumber(stats.pendingReview), note: 'در انتظار پرداخت یا شروع پردازش', icon: 'clock', tone: 'bg-amber-50 text-amber-600' },
+    { label: 'نیازمند بررسی', value: formatNumber(stats.pendingReview), note: 'پرداخت‌شده و آماده پردازش', icon: 'clock', tone: 'bg-amber-50 text-amber-600' },
     { label: 'در جریان ارسال', value: formatNumber(stats.inProgress), note: 'در حال پردازش یا ارسال', icon: 'truck', tone: 'bg-blue-50 text-blue-600' },
     { label: 'فروش ماه جاری', value: formatMoney(stats.monthlySales), note: 'سفارش‌های دارای پرداخت موفق', icon: 'trending-up', tone: 'bg-emerald-50 text-emerald-600' },
   ];
