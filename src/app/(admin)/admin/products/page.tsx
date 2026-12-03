@@ -9,7 +9,7 @@ type Category = { _id: string; name: string; parent: string | null; isActive?: b
 type Brand = { _id: string; name: string; isActive: boolean };
 type Attribute = { _id: string; name: string; values: string[]; isActive: boolean };
 type ImageItem = { url: string; alt?: string; isPrimary?: boolean };
-type Variant = { _id?: string; name: string; sku: string; price: number; stock: number; isActive: boolean };
+type Variant = { _id?: string; name: string; sku: string; price: number; compareAtPrice?: number | null; stock: number; isActive: boolean; attributes?: { name: string; value: string }[] };
 type Product = {
   _id: string; name: string; productCode: string; slug: string; description?: string; summary?: string;
   category: string | Category; categories?: (string | Category)[]; brand?: string;
