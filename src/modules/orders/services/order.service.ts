@@ -305,7 +305,12 @@ export async function getAdminOrders(options: AdminOrderFilters) {
       ],
     }).select('_id').lean();
 
-    const searchConditions: Record<string, unknown>[] = [{ orderNumber: expression }];
+    const searchConditions: Record<string, unknown>[] = [
+      { orderNumber: expression },
+      { 'shippingAddress.mobile': expression },
+      { 'items.productCode': expression },
+      { 'items.name': expression },
+    ];
     if (matchingUsers.length) {
       searchConditions.push({ user: { $in: matchingUsers.map((user) => user._id) } });
     }
