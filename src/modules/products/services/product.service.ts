@@ -29,7 +29,7 @@ export type CreateProductInput = {
   categories?: string[];
   brand?: string;
   brandId?: string | null;
-  attributes?: { attributeId: string; value: string }[];
+  attributes?: { attributeId: string; values: string[] }[];
   images?: ProductImageInput[];
   specifications?: ProductSpecificationInput[];
   price: number;
@@ -76,7 +76,7 @@ async function validateCategories(categoryIds: string[]) {
   return uniqueIds;
 }
 
-async function validateBrandAndAttributes(brandId?: string | null, attributes: { attributeId: string; value: string }[] = []) {
+async function validateBrandAndAttributes(brandId?: string | null, attributes: { attributeId: string; values: string[] }[] = []) {
   if (brandId) {
     if (!mongoose.isObjectIdOrHexString(brandId) || !(await Brand.exists({ _id: brandId, isActive: true }))) {
       throw new AppError('برند انتخاب‌شده معتبر یا فعال نیست', 400);
@@ -86,8 +86,8 @@ async function validateBrandAndAttributes(brandId?: string | null, attributes: {
   for (const item of attributes) {
     if (!mongoose.isObjectIdOrHexString(item.attributeId)) throw new AppError('شناسه ویژگی معتبر نیست', 400);
     const attribute = await Attribute.findOne({ _id: item.attributeId, isActive: true }).select('values').lean();
-    if (!attribute || !attribute.values.includes(item.value)) {
-      throw new AppError('مقدار انتخاب‌شده برای یکی از ویژگی‌ها معتبر نیست', 400);
+    if (!attribute || item.values.length === 0 || item.values.some((value) => !attribute.values.includes(value))) {
+      throw new AppError('مقادیر انتخاب‌شده برای یکی از ویژگی‌ها معتبر نیستند', 400);
     }
   }
 }
@@ -246,7 +246,7 @@ export async function createProduct(input: CreateProductInput) {
     slug: input.slug.toLowerCase(),
     brand: selectedBrand?.name ?? input.brand?.trim() ?? '',
     brandId: input.brandId ?? null,
-    attributes: input.attributes?.map((item) => ({ attribute: item.attributeId, value: item.value })) ?? [],
+    attributes: input.attributes?.map((item) => ({ attribute: item.attributeId, values: item.values })) ?? [],
     tags: input.tags?.map((tag) => tag.trim()).filter(Boolean) ?? [],
     metaKeywords: input.metaKeywords?.map((keyword) => keyword.trim()).filter(Boolean) ?? [],
   });
@@ -292,7 +292,7 @@ export async function updateProduct(id: string, input: UpdateProductInput) {
     ...(categoryIds ? { categories: categoryIds, category: categoryIds[0] } : {}),
     ...normalizedPrice,
     ...(input.brandId !== undefined ? { brandId: input.brandId || null, brand: selectedBrand?.name ?? '' } : {}),
-    ...(input.attributes !== undefined ? { attributes: input.attributes.map((item) => ({ attribute: item.attributeId, value: item.value })) } : {}),
+    ...(input.attributes !== undefined ? { attributes: input.attributes.map((item) => ({ attribute: item.attributeId, values: item.values })) } : {}),
     ...(input.productCode ? { productCode: input.productCode.trim().toUpperCase() } : {}),
     ...(input.slug ? { slug: input.slug.toLowerCase() } : {}),
     ...(input.tags ? { tags: input.tags.map((tag) => tag.trim()).filter(Boolean) } : {}),
