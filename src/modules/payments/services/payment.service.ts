@@ -325,23 +325,63 @@ export async function initializeOrderPaymentWithMethod(userId: string, orderId: 
 }
 
 export async function submitCryptoPayment(userId: string, attemptId: string, input: { txid: string; network: string }) {
-  if (!mongoose.isObjectIdOrHexString(attemptId)) throw new AppError('شناسه پرداخت معتبر نیست', 400);
+  if (!mongoose.isObjectIdOrHexString(attemptId)) {
+    throw new AppError('شناسه پرداخت معتبر نیست', 400);
+  }
+
+  const txid = input.txid.trim().toUpperCase();
+  const network = input.network.trim().toUpperCase();
+  if (!txid || !network) throw new AppError('شناسه تراکنش و شبکه الزامی هستند', 400);
+
   const attempt = await PaymentAttempt.findById(attemptId);
   if (!attempt) throw new AppError('درخواست پرداخت پیدا نشد', 404);
-  if (attempt.methodSnapshot.type !== 'crypto') throw new AppError('این درخواست پرداخت مربوط به انتقال رمزارز نیست', 400);
-  const order = await Order.findOne({ _id: attempt.order, user: userId }).select('_id');
-  if (!order) throw new AppError('سفارش متعلق به این حساب نیست', 404);
+  if (attempt.methodSnapshot.type !== 'crypto') {
+    throw new AppError('این درخواست پرداخت مربوط به انتقال رمزارز نیست', 400);
+  }
+
+  const order = await Order.findOne({
+    _id: attempt.order,
+    user: userId,
+    status: 'pending_payment',
+    'payment.status': 'pending',
+  }).select('_id');
+  if (!order) throw new AppError('سفارش متعلق به این حساب نیست یا در وضعیت قابل پرداخت قرار ندارد', 409);
   if (attempt.status !== 'pending') throw new AppError('این درخواست پرداخت دیگر قابل ویرایش نیست', 409);
+
   const config = attempt.methodSnapshot.config as { network?: string };
-  if (!config.network || config.network.toUpperCase() !== input.network.toUpperCase()) {
+  if (!config.network || config.network.toUpperCase() !== network) {
     throw new AppError('شبکه تراکنش با شبکه کیف پول فروشگاه یکسان نیست', 400);
   }
-  attempt.txid = input.txid.trim();
-  attempt.network = input.network.trim().toUpperCase();
-  attempt.status = 'processing';
-  attempt.submittedAt = new Date();
-  await attempt.save();
-  return attempt;
+
+  try {
+    const updatedAttempt = await PaymentAttempt.findOneAndUpdate(
+      {
+        _id: attempt._id,
+        status: 'pending',
+        'methodSnapshot.type': 'crypto',
+      },
+      {
+        $set: {
+          txid,
+          network,
+          status: 'processing',
+          submittedAt: new Date(),
+        },
+      },
+      { new: true, runValidators: true },
+    );
+
+    if (!updatedAttempt) {
+      throw new AppError('این درخواست پرداخت هم‌زمان تغییر کرده است؛ صفحه را تازه‌سازی کنید', 409);
+    }
+
+    return updatedAttempt;
+  } catch (error) {
+    if (typeof error === 'object' && error !== null && 'code' in error && error.code === 11000) {
+      throw new AppError('این شناسه تراکنش قبلاً برای پرداخت دیگری ثبت شده است', 409);
+    }
+    throw error;
+  }
 }
 
 export async function reviewPaymentAttempt(input: {
