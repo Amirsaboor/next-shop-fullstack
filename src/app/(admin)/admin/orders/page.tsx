@@ -310,7 +310,7 @@ export default function OrdersPage() {
           onClick={() => setReloadKey((current) => current + 1)}
           className="inline-flex h-10 items-center justify-center gap-2 self-start rounded-xl border border-[#e8eaee] bg-white/70 px-4 text-[11px] font-semibold text-[#657080] transition hover:border-[#ffb69c] dark:border-white/10 dark:bg-white/[0.04] dark:text-white/65"
         >
-          <AppIcon name="refresh-cw" size={14} /> بروزرسانی
+          <AppIcon name="activity" size={14} /> بروزرسانی
         </button>
       </div>
 
@@ -346,9 +346,9 @@ export default function OrdersPage() {
               onClick={() => setShowAdvancedFilters((current) => !current)}
               className="inline-flex h-10 items-center gap-2 rounded-xl border border-[#e8eaee] px-3 text-[10px] font-semibold text-[#657080] transition hover:border-[#ffb69c] dark:border-white/10 dark:text-white/65"
             >
-              <AppIcon name="sliders-horizontal" size={14} />
+              <AppIcon name="settings" size={14} />
               فیلترهای پیشرفته
-              <AppIcon name={showAdvancedFilters ? 'chevron-up' : 'chevron-down'} size={13} />
+              <AppIcon name="chevron" size={13} />
             </button>
           </div>
         </div>
@@ -422,7 +422,7 @@ export default function OrdersPage() {
         <div className="mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-[#edf0f3] pt-4 dark:border-white/10">
           <button type="button" onClick={clearFilters} className="h-10 rounded-xl px-4 text-[10px] font-semibold text-[#737c88] transition hover:bg-black/[0.04] dark:text-white/60 dark:hover:bg-white/[0.06]">پاک‌سازی فیلترها</button>
           <button type="button" onClick={applyFilters} className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#ff5a1f] px-5 text-[10px] font-bold text-white transition hover:bg-[#ed4d16]">
-            <AppIcon name="filter" size={14} /> اعمال فیلترها
+            <AppIcon name="settings" size={14} /> اعمال فیلترها
           </button>
         </div>
 
@@ -482,7 +482,7 @@ export default function OrdersPage() {
 
           {!isLoading && !error && orders.length === 0 && (
             <div className="py-14 text-center">
-              <AppIcon name="package-search" size={30} className="text-[#c4c9d1]" />
+              <AppIcon name="package" size={30} className="text-[#c4c9d1]" />
               <p className="mt-3 text-xs font-semibold text-[#68717d] dark:text-white/60">سفارشی با این مشخصات پیدا نشد.</p>
               <p className="mt-1 text-[10px] text-[#a0a6af]">فیلترها را تغییر دهید یا آن‌ها را پاک کنید.</p>
             </div>
