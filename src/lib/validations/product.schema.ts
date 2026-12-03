@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-const objectIdSchema = z.string().regex(/^[a-f\\d]{24}$/i, "شناسه معتبر نیست");
+const objectIdSchema = z.string().regex(/^[a-f\d]{24}$/i, "شناسه معتبر نیست");
 const specificationSchema = z.object({
   name: z.string().trim().min(1).max(100),
   value: z.string().trim().min(1).max(500),
