@@ -6,7 +6,7 @@ import ProductDetailsContent, { type ProductDetailsData } from '@/modules/produc
 import { useRequestClient } from '@/hooks/use-request-client';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 
 type Product = ProductDetailsData;
 const panel = 'rounded-2xl border border-[#e9ebef] bg-white p-5 dark:border-white/10 dark:bg-[#20242c]';
