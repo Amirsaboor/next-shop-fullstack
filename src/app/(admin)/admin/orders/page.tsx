@@ -19,11 +19,22 @@ type OrderItem = {
   lineTotal: number;
   variant: { name: string | null; sku: string | null; attributes: { name: string; value: string }[] };
 };
+type Shipment = {
+  _id: string;
+  shipmentNumber: string;
+  warehouse: { name: string; code: string; city: string; province: string };
+  items: Array<{ orderItemIndex: number; product: { name: string; productCode: string }; variant: string | null; quantity: number }>;
+  status: 'pending' | 'shipped' | 'delivered' | 'cancelled';
+  trackingCode: string;
+  shippedAt: string | null;
+  deliveredAt: string | null;
+};
 type Order = {
   _id: string;
   orderNumber: string;
   user: OrderUser;
   items: OrderItem[];
+  shipments?: Shipment[];
   shippingAddress: {
     label: string; recipientName: string; mobile: string; province: string; city: string;
     postalCode: string; address: string; plaque: string; unit: string;
@@ -128,6 +139,7 @@ export default function OrdersPage() {
   const [statusSaving, setStatusSaving] = useState(false);
   const [statusError, setStatusError] = useState('');
   const [statusSuccess, setStatusSuccess] = useState('');
+  const [shipmentTrackingCodes, setShipmentTrackingCodes] = useState<Record<string, string>>({});
   const [isMounted, setIsMounted] = useState(false);
 
   useEffect(() => setIsMounted(true), []);
@@ -283,6 +295,35 @@ export default function OrdersPage() {
       setReloadKey((current) => current + 1);
     } catch (requestError) {
       setStatusError(requestError instanceof Error ? requestError.message : 'تغییر وضعیت سفارش با خطا مواجه شد.');
+    } finally {
+      setStatusSaving(false);
+    }
+  };
+
+  const updateShipment = async (shipment: Shipment, status: 'shipped' | 'delivered') => {
+    if (!selectedOrder) return;
+    setStatusSaving(true);
+    setStatusError('');
+    setStatusSuccess('');
+    try {
+      const response = await requestClient<Order>({
+        method: 'patch',
+        url: '/api/admin/orders/' + selectedOrder._id + '/shipments/' + shipment._id,
+        data: {
+          status,
+          trackingCode: shipmentTrackingCodes[shipment._id] ?? shipment.trackingCode ?? '',
+        },
+        errorTitle: status === 'shipped' ? 'ثبت ارسال محموله' : 'ثبت تحویل محموله',
+      });
+      if (!response?.data) {
+        setStatusError('بروزرسانی محموله انجام نشد.');
+        return;
+      }
+      setSelectedOrder(response.data);
+      setStatusSuccess(status === 'shipped' ? 'ارسال محموله ثبت شد.' : 'تحویل محموله ثبت شد.');
+      setReloadKey((current) => current + 1);
+    } catch (requestError) {
+      setStatusError(requestError instanceof Error ? requestError.message : 'بروزرسانی محموله با خطا مواجه شد.');
     } finally {
       setStatusSaving(false);
     }
@@ -560,18 +601,68 @@ export default function OrdersPage() {
                       </div>
                       <select
                         value=""
-                        disabled={statusSaving || !(allowedNextStatuses[selectedOrder.status]?.length)}
+                        disabled={statusSaving || !(
+                          selectedOrder.shipments?.length
+                            ? selectedOrder.status === 'processing' && !selectedOrder.shipments.some((shipment) => ['shipped', 'delivered'].includes(shipment.status))
+                            : (allowedNextStatuses[selectedOrder.status]?.length ?? 0) > 0
+                        )}
                         onChange={(event) => { if (event.target.value) void updateOrderStatus(event.target.value as OrderStatus); }}
                         className="h-10 min-w-44 rounded-xl border border-[#e5e8ed] bg-white px-3 text-[10px] outline-none focus:border-[#ff9b78] disabled:opacity-50 dark:border-white/10 dark:bg-[#1c2028] dark:text-white"
                       >
-                        <option value="">{allowedNextStatuses[selectedOrder.status]?.length ? 'انتخاب وضعیت جدید' : 'تغییر وضعیت مجاز نیست'}</option>
-                        {(allowedNextStatuses[selectedOrder.status] ?? []).map((status) => <option key={status} value={status}>{statusLabels[status]}</option>)}
+                        <option value="">{selectedOrder.shipments?.length ? 'مدیریت ارسال از محموله‌ها' : (allowedNextStatuses[selectedOrder.status]?.length ? 'انتخاب وضعیت جدید' : 'تغییر وضعیت مجاز نیست')}</option>
+                        {(selectedOrder.shipments?.length
+                          ? (selectedOrder.status === 'processing' && !selectedOrder.shipments.some((shipment) => ['shipped', 'delivered'].includes(shipment.status)) ? ['cancelled'] as OrderStatus[] : [])
+                          : (allowedNextStatuses[selectedOrder.status] ?? [])
+                        ).map((status) => <option key={status} value={status}>{statusLabels[status]}</option>)}
                       </select>
                     </div>
                     {statusSaving && <p className="mt-3 text-[10px] text-[#9299a3]">در حال ذخیره وضعیت...</p>}
                     {statusError && <p className="mt-3 text-[10px] text-rose-500">{statusError}</p>}
                     {statusSuccess && <p className="mt-3 text-[10px] text-emerald-600 dark:text-emerald-400">{statusSuccess}</p>}
                   </div>
+
+                  {selectedOrder.shipments && selectedOrder.shipments.length > 0 && (
+                    <div className="rounded-2xl bg-white p-4 dark:bg-white/[0.045]">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div><h3 className="text-xs font-bold">محموله‌های انبارها</h3><p className="mt-1 text-[9px] text-[#9299a3]">هر انبار می‌تواند بخش مربوط به خودش از سفارش را جداگانه ارسال کند.</p></div>
+                        <span className="rounded-full bg-[#f3f0e9] px-3 py-1 text-[9px] font-semibold text-[#6c706c] dark:bg-white/[0.06] dark:text-white/55">{formatNumber(selectedOrder.shipments.length)} محموله</span>
+                      </div>
+                      <div className="mt-4 space-y-3">
+                        {selectedOrder.shipments.map((shipment) => (
+                          <article key={shipment._id} className="rounded-xl border border-[#e9e5dd] p-3 dark:border-white/10 sm:p-4">
+                            <div className="flex flex-wrap items-start justify-between gap-3">
+                              <div><p className="text-[11px] font-bold">{shipment.warehouse?.name ?? 'انبار'}</p><p className="mt-1 text-[9px] text-[#9299a3]">{shipment.warehouse?.city}، {shipment.warehouse?.province} · {shipment.warehouse?.code}</p><p className="mt-1 font-mono text-[9px] text-[#9299a3]">{shipment.shipmentNumber}</p></div>
+                              <span className={'rounded-full px-3 py-1.5 text-[9px] font-semibold ' + (shipment.status === 'delivered' ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300' : shipment.status === 'shipped' ? 'bg-violet-50 text-violet-700 dark:bg-violet-500/10 dark:text-violet-300' : shipment.status === 'cancelled' ? 'bg-rose-50 text-rose-600 dark:bg-rose-500/10 dark:text-rose-300' : 'bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300')}>
+                                {shipment.status === 'delivered' ? 'تحویل‌شده' : shipment.status === 'shipped' ? 'ارسال‌شده' : shipment.status === 'cancelled' ? 'لغوشده' : 'آماده ارسال'}
+                              </span>
+                            </div>
+                            <div className="mt-3 flex flex-wrap gap-2">
+                              {shipment.items.map((item, index) => <span key={index} className="rounded-lg bg-[#f5f3ed] px-2.5 py-1.5 text-[9px] text-[#676d69] dark:bg-white/[0.05] dark:text-white/60">{item.product?.name ?? 'کالا'} × {formatNumber(item.quantity)}</span>)}
+                            </div>
+                            {shipment.status !== 'delivered' && shipment.status !== 'cancelled' && (
+                              <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+                                <input
+                                  value={shipmentTrackingCodes[shipment._id] ?? shipment.trackingCode ?? ''}
+                                  onChange={(event) => setShipmentTrackingCodes((current) => ({ ...current, [shipment._id]: event.target.value }))}
+                                  placeholder="کد رهگیری (اختیاری)"
+                                  className="h-10 min-w-0 flex-1 rounded-lg border border-[#e5e8ed] bg-white px-3 text-[10px] outline-none focus:border-[#ff9b78] dark:border-white/10 dark:bg-[#1c2028] dark:text-white"
+                                />
+                                <button
+                                  type="button"
+                                  disabled={statusSaving}
+                                  onClick={() => void updateShipment(shipment, shipment.status === 'pending' ? 'shipped' : 'delivered')}
+                                  className="h-10 shrink-0 rounded-lg bg-[#ff5a1f] px-4 text-[10px] font-bold text-white disabled:opacity-50"
+                                >
+                                  {statusSaving ? 'در حال ثبت...' : shipment.status === 'pending' ? 'ثبت ارسال محموله' : 'ثبت تحویل محموله'}
+                                </button>
+                              </div>
+                            )}
+                            {shipment.trackingCode && <p className="mt-2 text-[9px] text-[#9299a3]">کد رهگیری: <b className="font-mono">{shipment.trackingCode}</b></p>}
+                          </article>
+                        ))}
+                      </div>
+                    </div>
+                  )}
 
                   <div className="rounded-2xl bg-white p-4 dark:bg-white/[0.045]">
                     <h3 className="text-xs font-bold">اقلام سفارش</h3>
