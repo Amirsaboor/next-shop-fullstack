@@ -173,6 +173,10 @@ export async function adjustInventory(input: InventoryAdjustmentInput, performed
 }
 
 export async function transferInventory(input: InventoryTransferInput, performedBy?: string) {
+  if (input.fromWarehouseId === input.toWarehouseId) {
+    throw new AppError('انبار مبدأ و مقصد باید متفاوت باشند', 400);
+  }
+
   const session = await mongoose.startSession();
   let transferId: mongoose.Types.ObjectId | null = null;
 
@@ -197,6 +201,37 @@ export async function transferInventory(input: InventoryTransferInput, performed
       const items = Array.from(normalizedItems.values());
 
       // Validate every product/variant before writing any stock changes.
+      for (const item of items) {
+        const product = await Product.findById(item.productId).select('_id hasVariants variants').session(session);
+        if (!product) throw new AppError('یکی از محصولات انتقال پیدا نشد', 404);
+        if (product.hasVariants && !item.variantId) {
+          throw new AppError('برای محصول دارای تنوع باید تنوع مشخص شود', 400);
+        }
+        if (!product.hasVariants && item.variantId) {
+          throw new AppError('تنوع انتخاب‌شده معتبر نیست', 400);
+        }
+        if (item.variantId && !product.variants.some((variant) => variant._id.toString() === item.variantId)) {
+          throw new AppError('تنوع انتخاب‌شده معتبر نیست', 400);
+        }
+      }
+
+      const [transfer] = await InventoryTransfer.create(
+        [{
+          transferNumber: createTransferNumber(),
+          fromWarehouse: source._id,
+          toWarehouse: destination._id,
+          items: items.map((item) => ({
+            product: new mongoose.Types.ObjectId(item.productId),
+            variant: item.variantId ? new mongoose.Types.ObjectId(item.variantId) : null,
+            quantity: item.quantity,
+          })),
+          note: input.note ?? '',
+          performedBy: performedBy && mongoose.isObjectIdOrHexString(performedBy) ? performedBy : null,
+        }],
+        { session },
+      );
+      transferId = transfer._id;
+
       for (const item of items) {
         const sourceFilter = itemFilter(input.fromWarehouseId, item.productId, item.variantId);
         const destinationFilter = itemFilter(input.toWarehouseId, item.productId, item.variantId);
