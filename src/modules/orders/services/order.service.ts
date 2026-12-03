@@ -518,25 +518,125 @@ export async function getAdminOrderById(orderId: string) {
 export async function updateAdminOrderStatus(orderId: string, status: AdminOrderStatus) {
   if (!mongoose.isObjectIdOrHexString(orderId)) throw new AppError('شناسه سفارش معتبر نیست', 400);
 
-  const order = await Order.findById(orderId).select('status payment.status').lean();
-  if (!order) throw new AppError('سفارش موردنظر پیدا نشد', 404);
+  const session = await mongoose.startSession();
+  try {
+    await session.withTransaction(async () => {
+      const order = await Order.findById(orderId).session(session);
+      if (!order) throw new AppError('سفارش موردنظر پیدا نشد', 404);
 
-  const allowedNextStatuses: Record<string, string[]> = {
-    paid: ['processing', 'cancelled'],
-    processing: ['shipped', 'cancelled'],
-    shipped: ['delivered'],
-  };
+      const allowedNextStatuses: Record<string, string[]> = {
+        pending_payment: ['cancelled'],
+        paid: ['processing', 'cancelled'],
+        processing: ['shipped', 'cancelled'],
+        shipped: ['delivered'],
+      };
+      if (!allowedNextStatuses[order.status]?.includes(status)) {
+        throw new AppError('تغییر وضعیت سفارش در این مرحله مجاز نیست', 409);
+      }
 
-  if (!allowedNextStatuses[order.status]?.includes(status)) {
-    throw new AppError('تغییر وضعیت سفارش در این مرحله مجاز نیست', 409);
+      if (status === 'shipped') {
+        const reservations = await InventoryReservation.find({
+          order: order._id,
+          status: 'confirmed',
+        }).session(session);
+
+        for (const reservation of reservations) {
+          const balance = await InventoryBalance.findOneAndUpdate(
+            {
+              warehouse: reservation.warehouse,
+              product: reservation.product,
+              variant: reservation.variant,
+              quantity: { $gte: reservation.quantity },
+              reserved: { $gte: reservation.quantity },
+            },
+            { $inc: { quantity: -reservation.quantity, reserved: -reservation.quantity } },
+            { new: true, session },
+          );
+          if (!balance) throw new AppError('موجودی رزروشده سفارش با وضعیت انبار سازگار نیست', 409);
+
+          await InventoryMovement.create([{
+            warehouse: reservation.warehouse,
+            product: reservation.product,
+            variant: reservation.variant,
+            type: 'sale',
+            quantity: reservation.quantity,
+            balanceBefore: balance.quantity + reservation.quantity,
+            balanceAfter: balance.quantity,
+            referenceType: 'order',
+            referenceId: order._id,
+            note: 'خروج کالا بابت ارسال سفارش ' + order.orderNumber,
+          }], { session });
+
+          reservation.status = 'consumed';
+          reservation.consumedAt = new Date();
+          await reservation.save({ session });
+        }
+      }
+
+      if (status === 'cancelled') {
+        const reservations = await InventoryReservation.find({
+          order: order._id,
+          status: { $in: ['active', 'confirmed'] },
+        }).session(session);
+
+        for (const reservation of reservations) {
+          const balance = await InventoryBalance.findOneAndUpdate(
+            {
+              warehouse: reservation.warehouse,
+              product: reservation.product,
+              variant: reservation.variant,
+              reserved: { $gte: reservation.quantity },
+            },
+            { $inc: { reserved: -reservation.quantity } },
+            { new: true, session },
+          );
+          if (!balance) throw new AppError('آزادسازی رزرو موجودی با خطا مواجه شد؛ سفارش تغییر نکرد', 409);
+
+          await InventoryMovement.create([{
+            warehouse: reservation.warehouse,
+            product: reservation.product,
+            variant: reservation.variant,
+            type: 'reservation_release',
+            quantity: reservation.quantity,
+            balanceBefore: balance.quantity,
+            balanceAfter: balance.quantity,
+            referenceType: 'order',
+            referenceId: order._id,
+            note: 'آزادسازی رزرو سفارش ' + order.orderNumber,
+          }], { session });
+
+          reservation.status = 'released';
+          reservation.releasedAt = new Date();
+          await reservation.save({ session });
+        }
+
+        // Legacy orders without reservation records had stock deducted at payment confirmation.
+        if (reservations.length === 0 && order.payment.status === 'paid' && order.status !== 'pending_payment') {
+          for (const item of order.items) {
+            const variantId = item.variant?.id;
+            if (variantId && mongoose.isObjectIdOrHexString(variantId)) {
+              await Product.updateOne(
+                { _id: item.product, hasVariants: true },
+                { $inc: { 'variants.$[variant].stock': item.quantity } },
+                { session, arrayFilters: [{ 'variant._id': new mongoose.Types.ObjectId(variantId) }] },
+              );
+            } else if (!variantId) {
+              await Product.updateOne(
+                { _id: item.product, hasVariants: false },
+                { $inc: { stock: item.quantity } },
+                { session },
+              );
+            }
+          }
+        }
+      }
+
+      order.status = status;
+      await order.save({ session });
+    });
+  } finally {
+    await session.endSession();
   }
 
-  const updated = await Order.findByIdAndUpdate(
-    orderId,
-    { $set: { status } },
-    { new: true, runValidators: true },
-  ).populate('user', 'firstName lastName mobile email').lean();
-
-  if (!updated) throw new AppError('سفارش موردنظر پیدا نشد', 404);
-  return updated;
+  return getAdminOrderById(orderId);
 }
