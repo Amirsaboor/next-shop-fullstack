@@ -6,8 +6,6 @@ import { connection, NextResponse } from 'next/server';
 import { handleApiError } from '@/lib/api/handle-api-error';
 import { requireAdmin } from '@/lib/auth/require-admin';
 
-export const runtime = 'nodejs';
-
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
 
 function detectImageType(buffer: Buffer) {
