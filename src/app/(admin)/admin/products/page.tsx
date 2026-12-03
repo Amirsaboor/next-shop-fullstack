@@ -40,9 +40,10 @@ const button = 'inline-flex h-10 items-center justify-center gap-2 rounded-xl px
 function idOf(value: string | Category | undefined) { return typeof value === 'string' ? value : value?._id ?? ''; }
 function stockOf(product: Product) { return product.hasVariants ? (product.variants ?? []).reduce((sum,item) => sum + (item.isActive ? item.stock : 0),0) : product.stock; }
 function toForm(product: Product): Form {
+  const categoryIds = product.categories?.map(idOf).filter(Boolean) ?? [];
   return {
     ...empty, name:product.name ?? '', productCode:product.productCode ?? '', slug:product.slug ?? '',
-    categories:product.categories?.map(idOf).filter(Boolean) ?? [idOf(product.category)].filter(Boolean),
+    categories:categoryIds.length ? categoryIds : [idOf(product.category)].filter(Boolean),
     brandId:typeof product.brandId === 'string' ? product.brandId : product.brandId?._id ?? '',
     price:String(product.price ?? ''), compareAtPrice:product.compareAtPrice == null ? '' : String(product.compareAtPrice),
     discountPercent:product.discountPercent == null ? '' : String(product.discountPercent), stock:String(product.stock ?? 0),
