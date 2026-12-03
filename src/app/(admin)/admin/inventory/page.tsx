@@ -21,7 +21,31 @@ type InventoryRow = {
   quantity: number;
   reserved: number;
 };
+type MovementRow = {
+  _id: string;
+  type: 'opening' | 'purchase' | 'sale' | 'reservation' | 'reservation_release' | 'transfer_in' | 'transfer_out' | 'adjustment' | 'return';
+  quantity: number;
+  balanceBefore: number;
+  balanceAfter: number;
+  note: string;
+  createdAt: string;
+  warehouse: { name: string; code: string } | null;
+  product: { name: string; productCode: string } | null;
+  relatedWarehouse: { name: string; code: string } | null;
+};
 type Dialog = 'adjust' | 'transfer' | null;
+
+const movementLabels: Record<MovementRow['type'], string> = {
+  opening: 'موجودی اولیه',
+  purchase: 'ورود از خرید',
+  sale: 'خروج بابت فروش',
+  reservation: 'رزرو سفارش',
+  reservation_release: 'آزادسازی رزرو',
+  transfer_in: 'ورود انتقالی',
+  transfer_out: 'خروج انتقالی',
+  adjustment: 'اصلاح دستی',
+  return: 'مرجوعی',
+};
 
 const fieldClass = 'h-11 w-full rounded-xl border border-[#e4e1da] bg-white px-3 text-xs text-[#252a2d] outline-none transition focus:border-[#ff8c62] focus:ring-3 focus:ring-[#ff5a1f]/10 dark:border-white/10 dark:bg-[#202526] dark:text-white';
 
@@ -32,6 +56,7 @@ function number(value: number) {
 export default function InventoryPage() {
   const request = useRequestClient();
   const [rows, setRows] = useState<InventoryRow[]>([]);
+  const [movements, setMovements] = useState<MovementRow[]>([]);
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
@@ -54,14 +79,16 @@ export default function InventoryPage() {
       const query = new URLSearchParams({ page: '1', limit: '100', stockStatus });
       if (warehouseFilter) query.set('warehouseId', warehouseFilter);
       if (search) query.set('search', search);
-      const [inventoryResult, warehouseResult, productResult] = await Promise.all([
+      const [inventoryResult, warehouseResult, productResult, movementResult] = await Promise.all([
         request<InventoryRow[]>({ url: '/api/admin/inventory?' + query.toString(), errorTitle: 'دریافت موجودی انبار' }),
         request<Warehouse[]>({ url: '/api/admin/warehouses', errorTitle: 'دریافت انبارها' }),
         request<Product[]>({ url: '/api/admin/products?page=1&limit=100&status=all', errorTitle: 'دریافت محصولات' }),
+        request<MovementRow[]>({ url: '/api/admin/inventory/movements?page=1&limit=8' + (warehouseFilter ? '&warehouseId=' + warehouseFilter : ''), errorTitle: 'دریافت گردش موجودی' }),
       ]);
       setRows(inventoryResult?.data ?? []);
       setWarehouses((warehouseResult?.data ?? []).filter((item) => item.isActive));
       setProducts(productResult?.data ?? []);
+      setMovements(movementResult?.data ?? []);
       setError('');
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'دریافت اطلاعات موجودی ناموفق بود');
@@ -201,6 +228,48 @@ export default function InventoryPage() {
                     <td className="px-4 py-4 text-xs font-semibold tabular-nums text-amber-600 dark:text-amber-300">{number(row.reserved)}</td>
                     <td className="px-4 py-4"><span className={available > 5 ? 'rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300' : available > 0 ? 'rounded-full bg-amber-50 px-2.5 py-1 text-[10px] font-bold text-amber-700 dark:bg-amber-500/10 dark:text-amber-300' : 'rounded-full bg-rose-50 px-2.5 py-1 text-[10px] font-bold text-rose-700 dark:bg-rose-500/10 dark:text-rose-300'}>{number(available)}</span></td>
                   </tr>;
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      <section className="overflow-hidden rounded-[22px] border border-[#e9e5dd] bg-white dark:border-white/10 dark:bg-[#1b2021]">
+        <div className="flex flex-col gap-2 border-b border-[#efede8] px-5 py-4 dark:border-white/[0.07] sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="text-sm font-extrabold text-[#252a2d] dark:text-white">دفتر گردش موجودی</h2>
+            <p className="mt-1 text-[10px] text-[#96938b] dark:text-white/40">تاریخچه ثبت‌شده ورود، خروج، رزرو و انتقال کالا</p>
+          </div>
+          <span className="text-[10px] text-[#96938b] dark:text-white/40">۸ رویداد اخیر</span>
+        </div>
+        {loading ? (
+          <div className="space-y-3 p-5">{[1, 2, 3].map((item) => <div key={item} className="h-14 animate-pulse rounded-lg bg-[#f2f1ed] dark:bg-white/[0.04]" />)}</div>
+        ) : movements.length === 0 ? (
+          <div className="px-6 py-10 text-center text-[11px] text-[#96938b] dark:text-white/40">هنوز گردش موجودی ثبت نشده است.</div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[760px] text-right">
+              <thead className="bg-[#f6f4ef] text-[10px] text-[#8d8a82] dark:bg-white/[0.03] dark:text-white/40">
+                <tr><th className="px-5 py-3">رویداد</th><th className="px-4 py-3">محصول</th><th className="px-4 py-3">انبار</th><th className="px-4 py-3">تغییر</th><th className="px-4 py-3">موجودی قبل / بعد</th><th className="px-4 py-3">تاریخ</th></tr>
+              </thead>
+              <tbody className="divide-y divide-[#efede8] dark:divide-white/[0.06]">
+                {movements.map((movement) => {
+                  const isInbound = ['opening', 'purchase', 'transfer_in', 'return', 'reservation_release'].includes(movement.type);
+                  const isReservation = ['reservation', 'reservation_release'].includes(movement.type);
+                  return (
+                    <tr key={movement._id}>
+                      <td className="px-5 py-3">
+                        <span className="text-[10px] font-bold text-[#303638] dark:text-white">{movementLabels[movement.type]}</span>
+                        {movement.note && <p className="mt-1 max-w-48 truncate text-[9px] text-[#96938b]">{movement.note}</p>}
+                      </td>
+                      <td className="px-4 py-3"><p className="text-[10px] font-semibold text-[#555b58] dark:text-white/70">{movement.product?.name ?? 'محصول حذف‌شده'}</p><p className="mt-1 font-mono text-[9px] text-[#96938b]">{movement.product?.productCode ?? '—'}</p></td>
+                      <td className="px-4 py-3 text-[10px] text-[#555b58] dark:text-white/65">{movement.warehouse?.name ?? '—'}{movement.relatedWarehouse && <p className="mt-1 text-[9px] text-[#96938b]">از/به {movement.relatedWarehouse.name}</p>}</td>
+                      <td className={isReservation ? 'px-4 py-3 text-[10px] font-bold text-amber-600 dark:text-amber-300' : isInbound ? 'px-4 py-3 text-[10px] font-bold text-emerald-700 dark:text-emerald-300' : 'px-4 py-3 text-[10px] font-bold text-rose-600 dark:text-rose-300'}>{isReservation ? '±' : isInbound ? '+' : '−'}{number(movement.quantity)}</td>
+                      <td className="px-4 py-3 text-[10px] tabular-nums text-[#77766f] dark:text-white/55">{number(movement.balanceBefore)} ← {number(movement.balanceAfter)}</td>
+                      <td className="px-4 py-3 text-[9px] text-[#85837c] dark:text-white/45">{new Date(movement.createdAt).toLocaleString('fa-IR')}</td>
+                    </tr>
+                  );
                 })}
               </tbody>
             </table>
