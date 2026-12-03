@@ -1,0 +1,276 @@
+import 'server-only';
+
+import { randomBytes } from 'node:crypto';
+import mongoose from 'mongoose';
+
+import { AppError } from '@/lib/errors/app-error';
+import InventoryBalance from '@/modules/inventory/models/inventory-balance.model';
+import InventoryMovement from '@/modules/inventory/models/inventory-movement.model';
+import InventoryTransfer from '@/modules/inventory/models/inventory-transfer.model';
+import Warehouse from '@/modules/inventory/models/warehouse.model';
+import Product from '@/modules/products/models/product.model';
+import type { InventoryAdjustmentInput, InventoryTransferInput } from '@/lib/validations/inventory.schema';
+
+function createTransferNumber() {
+  const date = new Date();
+  const day = [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, '0'),
+    String(date.getDate()).padStart(2, '0'),
+  ].join('');
+  return `TRF-${day}-${randomBytes(3).toString('hex').toUpperCase()}`;
+}
+
+function itemFilter(warehouseId: string, productId: string, variantId?: string | null) {
+  return {
+    warehouse: new mongoose.Types.ObjectId(warehouseId),
+    product: new mongoose.Types.ObjectId(productId),
+    variant: variantId ? new mongoose.Types.ObjectId(variantId) : null,
+  };
+}
+
+export async function getInventory(options: {
+  page: number;
+  limit: number;
+  warehouseId?: string;
+  search?: string;
+  stockStatus: 'all' | 'in_stock' | 'low_stock' | 'out_of_stock';
+}) {
+  const filter: Record<string, unknown> = {};
+  if (options.warehouseId) filter.warehouse = options.warehouseId;
+
+  if (options.search?.trim()) {
+    const matchingProducts = await Product.find({ $text: { $search: options.search.trim() } })
+      .select('_id')
+      .lean();
+    filter.product = { $in: matchingProducts.map((product) => product._id) };
+  }
+
+  if (options.stockStatus === 'in_stock') {
+    filter.$expr = { $gt: [{ $subtract: ['$quantity', '$reserved'] }, 0] };
+  }
+  if (options.stockStatus === 'out_of_stock') {
+    filter.$expr = { $lte: [{ $subtract: ['$quantity', '$reserved'] }, 0] };
+  }
+  if (options.stockStatus === 'low_stock') {
+    filter.$expr = {
+      $and: [
+        { $gt: [{ $subtract: ['$quantity', '$reserved'] }, 0] },
+        { $lte: [{ $subtract: ['$quantity', '$reserved'] }, 5] },
+      ],
+    };
+  }
+
+  const [items, total] = await Promise.all([
+    InventoryBalance.find(filter)
+      .sort({ updatedAt: -1 })
+      .skip((options.page - 1) * options.limit)
+      .limit(options.limit)
+      .populate('warehouse', 'name code city province')
+      .populate('product', 'name productCode slug images hasVariants variants')
+      .lean(),
+    InventoryBalance.countDocuments(filter),
+  ]);
+
+  return {
+    items,
+    pagination: {
+      page: options.page,
+      limit: options.limit,
+      total,
+      totalPages: Math.ceil(total / options.limit),
+    },
+  };
+}
+
+export async function adjustInventory(input: InventoryAdjustmentInput, performedBy?: string) {
+  const session = await mongoose.startSession();
+  let updatedBalance: unknown;
+
+  try {
+    await session.withTransaction(async () => {
+      const warehouse = await Warehouse.findOne({ _id: input.warehouseId, isActive: true }).session(session);
+      if (!warehouse) throw new AppError('انبار فعال موردنظر پیدا نشد', 404);
+
+      const product = await Product.findById(input.productId).select('_id hasVariants variants').session(session);
+      if (!product) throw new AppError('محصول موردنظر پیدا نشد', 404);
+
+      if (product.hasVariants && !input.variantId) {
+        throw new AppError('برای این محصول باید تنوع مشخصی انتخاب شود', 400);
+      }
+      if (!product.hasVariants && input.variantId) {
+        throw new AppError('این محصول تنوع ندارد', 400);
+      }
+      if (input.variantId && !product.variants.some((variant) => variant._id.toString() === input.variantId)) {
+        throw new AppError('تنوع انتخاب‌شده برای این محصول معتبر نیست', 400);
+      }
+
+      const filter = itemFilter(input.warehouseId, input.productId, input.variantId);
+      const balance = await InventoryBalance.findOne(filter).session(session);
+      const before = balance?.quantity ?? 0;
+      const after = before + input.change;
+
+      if (after < (balance?.reserved ?? 0) || after < 0) {
+        throw new AppError('موجودی جدید نمی‌تواند کمتر از مقدار رزروشده باشد', 409);
+      }
+
+      if (balance) {
+        balance.quantity = after;
+        await balance.save({ session });
+        updatedBalance = balance;
+      } else {
+        if (input.change < 0) {
+          throw new AppError('برای این کالا در این انبار موجودی ثبت نشده است', 409);
+        }
+        const [created] = await InventoryBalance.create(
+          [{ ...filter, quantity: input.change, reserved: 0 }],
+          { session },
+        );
+        updatedBalance = created;
+      }
+
+      await InventoryMovement.create(
+        [{
+          ...filter,
+          type: 'adjustment',
+          quantity: Math.abs(input.change),
+          balanceBefore: before,
+          balanceAfter: after,
+          referenceType: 'manual',
+          note: input.note,
+          performedBy: performedBy && mongoose.isObjectIdOrHexString(performedBy) ? performedBy : null,
+        }],
+        { session },
+      );
+    });
+  } finally {
+    await session.endSession();
+  }
+
+  return updatedBalance;
+}
+
+export async function transferInventory(input: InventoryTransferInput, performedBy?: string) {
+  const session = await mongoose.startSession();
+  let transferId: mongoose.Types.ObjectId | null = null;
+
+  try {
+    await session.withTransaction(async () => {
+      const [source, destination] = await Promise.all([
+        Warehouse.findOne({ _id: input.fromWarehouseId, isActive: true }).session(session),
+        Warehouse.findOne({ _id: input.toWarehouseId, isActive: true }).session(session),
+      ]);
+      if (!source || !destination) throw new AppError('هر دو انبار باید فعال باشند', 404);
+
+      const normalizedItems = new Map<string, { productId: string; variantId: string | null; quantity: number }>();
+      for (const item of input.items) {
+        const key = `${item.productId}:${item.variantId ?? 'base'}`;
+        const current = normalizedItems.get(key);
+        normalizedItems.set(key, {
+          productId: item.productId,
+          variantId: item.variantId ?? null,
+          quantity: (current?.quantity ?? 0) + item.quantity,
+        });
+      }
+      const items = Array.from(normalizedItems.values());
+
+      // Validate every product/variant before writing any stock changes.
+      for (const item of items) {
+        const product = await Product.findById(item.productId).select('_id hasVariants variants').session(session);
+        if (!product) throw new AppError('یکی از محصولات انتقال پیدا نشد', 404);
+        if (product.hasVariants && !item.variantId) {
+          throw new AppError('برای محصول دارای تنوع باید تنوع مشخص شود', 400);
+        }
+        if (!product.hasVariants && item.variantId) {
+          throw new AppError('تنوع انتخاب‌شده معتبر نیست', 400);
+        }
+        if (item.variantId && !product.variants.some((variant) => variant._id.toString() === item.variantId)) {
+          throw new AppError('تنوع انتخاب‌شده معتبر نیست', 400);
+        }
+      }
+
+      const [transfer] = await InventoryTransfer.create(
+        [{
+          transferNumber: createTransferNumber(),
+          fromWarehouse: source._id,
+          toWarehouse: destination._id,
+          items: items.map((item) => ({
+            product: new mongoose.Types.ObjectId(item.productId),
+            variant: item.variantId ? new mongoose.Types.ObjectId(item.variantId) : null,
+            quantity: item.quantity,
+          })),
+          note: input.note ?? '',
+          performedBy: performedBy && mongoose.isObjectIdOrHexString(performedBy) ? performedBy : null,
+        }],
+        { session },
+      );
+      transferId = transfer._id;
+
+      for (const item of items) {
+        const sourceFilter = itemFilter(input.fromWarehouseId, item.productId, item.variantId);
+        const destinationFilter = itemFilter(input.toWarehouseId, item.productId, item.variantId);
+        const sourceBalance = await InventoryBalance.findOne(sourceFilter).session(session);
+        const sourceBefore = sourceBalance?.quantity ?? 0;
+        const sourceReserved = sourceBalance?.reserved ?? 0;
+
+        if (!sourceBalance || sourceBefore - sourceReserved < item.quantity) {
+          throw new AppError('موجودی آزاد یکی از کالاها در انبار مبدأ کافی نیست', 409);
+        }
+
+        sourceBalance.quantity -= item.quantity;
+        await sourceBalance.save({ session });
+
+        const destinationBalance = await InventoryBalance.findOne(destinationFilter).session(session);
+        const destinationBefore = destinationBalance?.quantity ?? 0;
+        if (destinationBalance) {
+          destinationBalance.quantity += item.quantity;
+          await destinationBalance.save({ session });
+        } else {
+          await InventoryBalance.create(
+            [{ ...destinationFilter, quantity: item.quantity, reserved: 0 }],
+            { session },
+          );
+        }
+
+        await InventoryMovement.create(
+          [
+            {
+              ...sourceFilter,
+              type: 'transfer_out',
+              quantity: item.quantity,
+              balanceBefore: sourceBefore,
+              balanceAfter: sourceBefore - item.quantity,
+              referenceType: 'transfer',
+              referenceId: transfer._id,
+              relatedWarehouse: destination._id,
+              note: input.note ?? '',
+              performedBy: performedBy && mongoose.isObjectIdOrHexString(performedBy) ? performedBy : null,
+            },
+            {
+              ...destinationFilter,
+              type: 'transfer_in',
+              quantity: item.quantity,
+              balanceBefore: destinationBefore,
+              balanceAfter: destinationBefore + item.quantity,
+              referenceType: 'transfer',
+              referenceId: transfer._id,
+              relatedWarehouse: source._id,
+              note: input.note ?? '',
+              performedBy: performedBy && mongoose.isObjectIdOrHexString(performedBy) ? performedBy : null,
+            },
+          ],
+          { session },
+        );
+      }
+    });
+  } finally {
+    await session.endSession();
+  }
+
+  if (!transferId) throw new AppError('انتقال موجودی ثبت نشد', 500);
+  return InventoryTransfer.findById(transferId)
+    .populate('fromWarehouse', 'name code')
+    .populate('toWarehouse', 'name code')
+    .populate('items.product', 'name productCode')
+    .lean();
+}
