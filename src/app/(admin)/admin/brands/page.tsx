@@ -61,7 +61,7 @@ export default function BrandsPage() {
   const modal = editing ? <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/55 p-4" onMouseDown={(e) => { if (e.target === e.currentTarget && !saving) openCreate(); }}>
     <form onSubmit={submit} dir="rtl" className="w-full max-w-lg rounded-2xl bg-white p-5 text-[#202326] shadow-2xl dark:bg-[#20242c] dark:text-white sm:p-6">
       <div className="mb-5 flex items-center justify-between"><div><p className="text-[10px] text-[#9299a3]">مدیریت برندها</p><h2 className="mt-1 text-base font-extrabold">ویرایش برند</h2></div><button type="button" onClick={openCreate} className="text-2xl text-[#9299a3]">×</button></div>
-      <label className="mb-4 block space-y-2 text-[10px] font-semibold text-[#68717d] dark:text-white/60">نام برند<input required minLength={2} maxLength={100} value={form.name} onChange={(e) => setForm((v) => ({ ...v, name: e.target.value }))} className={input} /></label>
+      <label className="mb-4 block space-y-2 text-[10px] font-semibold text-[#68717d] dark:text-white/60">نام برند <span className="text-rose-500">*</span><input required minLength={2} maxLength={100} value={form.name} onChange={(e) => setForm((v) => ({ ...v, name: e.target.value }))} className={input} /></label>
       <label className="block space-y-2 text-[10px] font-semibold text-[#68717d] dark:text-white/60">شناسه برند (Slug)<input required minLength={2} pattern="[a-zA-Z0-9-]+" value={form.slug} onChange={(e) => setForm((v) => ({ ...v, slug: e.target.value }))} className={input} dir="ltr" /></label>
       <p className="mt-2 text-[9px] text-[#9299a3]">شناسه باید انگلیسی و بدون فاصله باشد.</p>
       {error && <p className="mt-4 rounded-lg bg-rose-50 p-3 text-xs text-rose-600">{error}</p>}
@@ -74,8 +74,8 @@ export default function BrandsPage() {
     <section className="rounded-2xl border border-[#e9ebef] bg-white p-5 dark:border-white/10 dark:bg-[#20242c]">
       <h2 className="mb-4 text-sm font-bold text-[#303740] dark:text-white">افزودن برند</h2>
       <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_auto]">
-        <label className="space-y-1.5 text-[10px] font-semibold text-[#68717d] dark:text-white/60">نام برند<input required minLength={2} maxLength={100} value={form.name} onChange={(e) => setForm((v) => ({ ...v, name: e.target.value }))} className={input} placeholder="مثلاً ASUS" /></label>
-        <label className="space-y-1.5 text-[10px] font-semibold text-[#68717d] dark:text-white/60">شناسه انگلیسی<input required minLength={2} pattern="[a-zA-Z0-9-]+" value={form.slug} onChange={(e) => setForm((v) => ({ ...v, slug: e.target.value }))} className={input} dir="ltr" placeholder="asus" /></label>
+        <label className="space-y-1.5 text-[10px] font-semibold text-[#68717d] dark:text-white/60">نام برند <span className="text-rose-500">*</span><input required minLength={2} maxLength={100} value={form.name} onChange={(e) => setForm((v) => ({ ...v, name: e.target.value }))} className={input} placeholder="مثلاً ASUS" /></label>
+        <label className="space-y-1.5 text-[10px] font-semibold text-[#68717d] dark:text-white/60">شناسه انگلیسی <span className="text-rose-500">*</span><input required minLength={2} pattern="[a-zA-Z0-9-]+" value={form.slug} onChange={(e) => setForm((v) => ({ ...v, slug: e.target.value }))} className={input} dir="ltr" placeholder="asus" /></label>
         <button disabled={saving} className="mt-auto inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#ff5a1f] px-5 text-xs font-bold text-white disabled:opacity-50"><AppIcon name="plus" size={14} />{saving ? 'در حال ثبت...' : 'ثبت برند'}</button>
       </form>
       {error && <p className="mt-4 rounded-lg bg-rose-50 p-3 text-xs text-rose-600 dark:bg-rose-500/10 dark:text-rose-300">{error}</p>}
