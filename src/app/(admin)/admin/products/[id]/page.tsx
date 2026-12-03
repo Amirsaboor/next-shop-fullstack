@@ -35,6 +35,8 @@ export default function ProductDetailsPage() {
       onEditorCancel={() => setEditing(false)}
       onProductSaved={() => {
         setEditing(false);
+        setLoading(true);
+        setError('');
         setRefreshKey((current) => current + 1);
       }}
     />;
