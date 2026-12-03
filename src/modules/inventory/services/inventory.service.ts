@@ -111,28 +111,45 @@ export async function adjustInventory(input: InventoryAdjustmentInput, performed
       }
 
       const filter = itemFilter(input.warehouseId, input.productId, input.variantId);
-      const balance = await InventoryBalance.findOne(filter).session(session);
-      const before = balance?.quantity ?? 0;
-      const after = before + input.change;
+      const beforeFilter = input.change < 0
+        ? {
+            ...filter,
+            $expr: {
+              $gte: [
+                { $subtract: ['$quantity', '$reserved'] },
+                Math.abs(input.change),
+              ],
+            },
+          }
+        : filter;
 
-      if (after < (balance?.reserved ?? 0) || after < 0) {
-        throw new AppError('موجودی جدید نمی‌تواند کمتر از مقدار رزروشده باشد', 409);
-      }
+      const balance = await InventoryBalance.findOneAndUpdate(
+        beforeFilter,
+        {
+          $inc: { quantity: input.change },
+          ...(input.change > 0 ? { $setOnInsert: { reserved: 0 } } : {}),
+        },
+        {
+          new: true,
+          upsert: input.change > 0,
+          session,
+          runValidators: true,
+          setDefaultsOnInsert: true,
+        },
+      );
 
-      if (balance) {
-        balance.quantity = after;
-        await balance.save({ session });
-        updatedBalance = balance;
-      } else {
-        if (input.change < 0) {
-          throw new AppError('برای این کالا در این انبار موجودی ثبت نشده است', 409);
-        }
-        const [created] = await InventoryBalance.create(
-          [{ ...filter, quantity: input.change, reserved: 0 }],
-          { session },
+      if (!balance) {
+        throw new AppError(
+          input.change < 0
+            ? 'موجودی آزاد برای کاهش به این میزان کافی نیست'
+            : 'اصلاح موجودی انجام نشد',
+          409,
         );
-        updatedBalance = created;
       }
+
+      const after = balance.quantity;
+      const before = after - input.change;
+      updatedBalance = balance;
 
       await InventoryMovement.create(
         [{
@@ -181,61 +198,50 @@ export async function transferInventory(input: InventoryTransferInput, performed
 
       // Validate every product/variant before writing any stock changes.
       for (const item of items) {
-        const product = await Product.findById(item.productId).select('_id hasVariants variants').session(session);
-        if (!product) throw new AppError('یکی از محصولات انتقال پیدا نشد', 404);
-        if (product.hasVariants && !item.variantId) {
-          throw new AppError('برای محصول دارای تنوع باید تنوع مشخص شود', 400);
-        }
-        if (!product.hasVariants && item.variantId) {
-          throw new AppError('تنوع انتخاب‌شده معتبر نیست', 400);
-        }
-        if (item.variantId && !product.variants.some((variant) => variant._id.toString() === item.variantId)) {
-          throw new AppError('تنوع انتخاب‌شده معتبر نیست', 400);
-        }
-      }
-
-      const [transfer] = await InventoryTransfer.create(
-        [{
-          transferNumber: createTransferNumber(),
-          fromWarehouse: source._id,
-          toWarehouse: destination._id,
-          items: items.map((item) => ({
-            product: new mongoose.Types.ObjectId(item.productId),
-            variant: item.variantId ? new mongoose.Types.ObjectId(item.variantId) : null,
-            quantity: item.quantity,
-          })),
-          note: input.note ?? '',
-          performedBy: performedBy && mongoose.isObjectIdOrHexString(performedBy) ? performedBy : null,
-        }],
-        { session },
-      );
-      transferId = transfer._id;
-
-      for (const item of items) {
         const sourceFilter = itemFilter(input.fromWarehouseId, item.productId, item.variantId);
         const destinationFilter = itemFilter(input.toWarehouseId, item.productId, item.variantId);
-        const sourceBalance = await InventoryBalance.findOne(sourceFilter).session(session);
-        const sourceBefore = sourceBalance?.quantity ?? 0;
-        const sourceReserved = sourceBalance?.reserved ?? 0;
 
-        if (!sourceBalance || sourceBefore - sourceReserved < item.quantity) {
+        // Reserve-free stock is deducted atomically to prevent concurrent transfers overselling it.
+        const sourceBalance = await InventoryBalance.findOneAndUpdate(
+          {
+            ...sourceFilter,
+            $expr: {
+              $gte: [
+                { $subtract: ['$quantity', '$reserved'] },
+                item.quantity,
+              ],
+            },
+          },
+          { $inc: { quantity: -item.quantity } },
+          { new: true, session },
+        );
+
+        if (!sourceBalance) {
           throw new AppError('موجودی آزاد یکی از کالاها در انبار مبدأ کافی نیست', 409);
         }
 
-        sourceBalance.quantity -= item.quantity;
-        await sourceBalance.save({ session });
+        // Increment/upsert the destination balance atomically; concurrent receipts cannot overwrite each other.
+        const destinationBalance = await InventoryBalance.findOneAndUpdate(
+          destinationFilter,
+          {
+            $inc: { quantity: item.quantity },
+            $setOnInsert: { reserved: 0 },
+          },
+          {
+            new: true,
+            upsert: true,
+            session,
+            runValidators: true,
+            setDefaultsOnInsert: true,
+          },
+        );
 
-        const destinationBalance = await InventoryBalance.findOne(destinationFilter).session(session);
-        const destinationBefore = destinationBalance?.quantity ?? 0;
-        if (destinationBalance) {
-          destinationBalance.quantity += item.quantity;
-          await destinationBalance.save({ session });
-        } else {
-          await InventoryBalance.create(
-            [{ ...destinationFilter, quantity: item.quantity, reserved: 0 }],
-            { session },
-          );
+        if (!destinationBalance) {
+          throw new AppError('ثبت موجودی در انبار مقصد انجام نشد', 500);
         }
+
+        const sourceBefore = sourceBalance.quantity + item.quantity;
+        const destinationBefore = destinationBalance.quantity - item.quantity;
 
         await InventoryMovement.create(
           [
@@ -244,7 +250,7 @@ export async function transferInventory(input: InventoryTransferInput, performed
               type: 'transfer_out',
               quantity: item.quantity,
               balanceBefore: sourceBefore,
-              balanceAfter: sourceBefore - item.quantity,
+              balanceAfter: sourceBalance.quantity,
               referenceType: 'transfer',
               referenceId: transfer._id,
               relatedWarehouse: destination._id,
@@ -256,7 +262,7 @@ export async function transferInventory(input: InventoryTransferInput, performed
               type: 'transfer_in',
               quantity: item.quantity,
               balanceBefore: destinationBefore,
-              balanceAfter: destinationBefore + item.quantity,
+              balanceAfter: destinationBalance.quantity,
               referenceType: 'transfer',
               referenceId: transfer._id,
               relatedWarehouse: source._id,
