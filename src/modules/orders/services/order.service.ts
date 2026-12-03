@@ -8,6 +8,7 @@ import Address from '@/modules/addresses/models/address.model';
 import Cart from '@/modules/cart/models/cart.model';
 import Order from '@/modules/orders/models/order.model';
 import Product from '@/modules/products/models/product.model';
+import User from '@/modules/users/models/user.model';
 import type { CreateOrderInput } from '@/lib/validations/order.schema';
 
 type OrderProductImage = { url: string; isPrimary: boolean };
@@ -284,9 +285,10 @@ export async function getAdminOrders(options: AdminOrderFilters) {
     filter['payment.status'] = options.paymentStatus;
   }
 
+  const andConditions: Record<string, unknown>[] = [];
+
   if (options.search?.trim()) {
-    const search = options.search.trim();
-    const escaped = search.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&');
+    const escaped = options.search.trim().replace(/[.*+?^\${}()|[\]\\]/g, '\\$&');
     const expression = new RegExp(escaped, 'i');
     const matchingUsers = await User.find({
       $or: [
@@ -297,28 +299,29 @@ export async function getAdminOrders(options: AdminOrderFilters) {
       ],
     }).select('_id').lean();
 
-    const searchConditions: Record<string, unknown>[] = [
-      { orderNumber: expression },
-    ];
+    const searchConditions: Record<string, unknown>[] = [{ orderNumber: expression }];
     if (matchingUsers.length) {
       searchConditions.push({ user: { $in: matchingUsers.map((user) => user._id) } });
     }
-    filter.$or = searchConditions;
+    andConditions.push({ $or: searchConditions });
   }
 
   if (options.city?.trim()) {
-    const escapedCity = options.city.trim().replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&');
-    filter.$or = [
-      ...(Array.isArray(filter.$or) ? filter.$or as Record<string, unknown>[] : []),
-      { 'shippingAddress.city': { $regex: escapedCity, $options: 'i' } },
-      { 'shippingAddress.province': { $regex: escapedCity, $options: 'i' } },
-    ];
+    const escapedCity = options.city.trim().replace(/[.*+?^\${}()|[\]\\]/g, '\\$&');
+    andConditions.push({
+      $or: [
+        { 'shippingAddress.city': { $regex: escapedCity, $options: 'i' } },
+        { 'shippingAddress.province': { $regex: escapedCity, $options: 'i' } },
+      ],
+    });
   }
+
+  if (andConditions.length) filter.$and = andConditions;
 
   if (options.dateFrom || options.dateTo) {
     const createdAt: Record<string, Date> = {};
-    if (options.dateFrom) createdAt.$gte = new Date(`${options.dateFrom}T00:00:00.000Z`);
-    if (options.dateTo) createdAt.$lte = new Date(`${options.dateTo}T23:59:59.999Z`);
+    if (options.dateFrom) createdAt.$gte = new Date(options.dateFrom + 'T00:00:00.000Z');
+    if (options.dateTo) createdAt.$lte = new Date(options.dateTo + 'T23:59:59.999Z');
     filter.createdAt = createdAt;
   }
 
