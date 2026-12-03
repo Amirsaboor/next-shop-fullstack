@@ -5,17 +5,8 @@ import Category from '@/modules/categories/models/category.model';
 
 import Product from '../models/product.model';
 
-export type ProductImageInput = {
-  url: string;
-  alt?: string;
-  isPrimary?: boolean;
-};
-
-export type ProductSpecificationInput = {
-  name: string;
-  value: string;
-};
-
+export type ProductImageInput = { url: string; alt?: string; isPrimary?: boolean };
+export type ProductSpecificationInput = { name: string; value: string };
 export type ProductVariantInput = {
   name: string;
   sku: string;
@@ -33,22 +24,25 @@ export type CreateProductInput = {
   description?: string;
   summary?: string;
   category: string;
+  categories?: string[];
   brand?: string;
   images?: ProductImageInput[];
   specifications?: ProductSpecificationInput[];
   price: number;
   compareAtPrice?: number | null;
+  discountPercent?: number | null;
   stock?: number;
   hasVariants?: boolean;
   variants?: ProductVariantInput[];
   tags?: string[];
+  seoTitle?: string;
+  metaDescription?: string;
+  metaKeywords?: string[];
   isFeatured?: boolean;
   sortOrder?: number;
 };
 
-export type UpdateProductInput = Partial<CreateProductInput> & {
-  isActive?: boolean;
-};
+export type UpdateProductInput = Partial<CreateProductInput> & { isActive?: boolean };
 
 export type GetProductsOptions = {
   page?: number;
@@ -64,80 +58,85 @@ export type GetProductsOptions = {
 };
 
 function validateProductId(id: string) {
-  if (!mongoose.isObjectIdOrHexString(id)) {
-    throw new AppError('شناسه محصول معتبر نیست', 400);
-  }
+  if (!mongoose.isObjectIdOrHexString(id)) throw new AppError('شناسه محصول معتبر نیست', 400);
 }
 
-async function validateCategory(categoryId: string) {
-  if (!mongoose.isObjectIdOrHexString(categoryId)) {
-    throw new AppError('شناسه دسته‌بندی معتبر نیست', 400);
+async function validateCategories(categoryIds: string[]) {
+  const uniqueIds = [...new Set(categoryIds)];
+  if (uniqueIds.length === 0 || uniqueIds.some((id) => !mongoose.isObjectIdOrHexString(id))) {
+    throw new AppError('حداقل یک دسته‌بندی معتبر انتخاب کنید', 400);
   }
 
-  const categoryExists = await Category.exists({
-    _id: categoryId,
-    isActive: true,
-  });
-
-  if (!categoryExists) {
-    throw new AppError('دسته‌بندی محصول پیدا نشد یا غیرفعال است', 404);
-  }
+  const count = await Category.countDocuments({ _id: { $in: uniqueIds }, isActive: true });
+  if (count !== uniqueIds.length) throw new AppError('یکی از دسته‌بندی‌ها پیدا نشد یا غیرفعال است', 404);
+  return uniqueIds;
 }
 
-function validateProductPrices(price: number, compareAtPrice?: number | null) {
-  if (!Number.isFinite(price) || price < 0) {
+function calculateDiscountedPrice(originalPrice: number, discountPercent: number) {
+  const calculated = originalPrice * (1 - discountPercent / 100);
+  return Math.floor(calculated / 1000) * 1000;
+}
+
+function normalizePrice(input: {
+  price: number;
+  compareAtPrice?: number | null;
+  discountPercent?: number | null;
+}) {
+  if (input.discountPercent != null) {
+    if (input.compareAtPrice == null) {
+      throw new AppError('برای محاسبه تخفیف، قیمت قبل از تخفیف الزامی است', 400);
+    }
+    if (input.discountPercent < 0 || input.discountPercent > 100) {
+      throw new AppError('درصد تخفیف باید بین صفر تا صد باشد', 400);
+    }
+    return {
+      price: calculateDiscountedPrice(input.compareAtPrice, input.discountPercent),
+      compareAtPrice: input.compareAtPrice,
+      discountPercent: input.discountPercent,
+    };
+  }
+
+  if (!Number.isFinite(input.price) || input.price < 0) {
     throw new AppError('قیمت محصول معتبر نیست', 400);
   }
-
-  if (
-    compareAtPrice !== undefined &&
-    compareAtPrice !== null &&
-    (!Number.isFinite(compareAtPrice) || compareAtPrice < price)
-  ) {
+  if (input.compareAtPrice != null && input.compareAtPrice < input.price) {
     throw new AppError('قیمت قبل از تخفیف نمی‌تواند کمتر از قیمت فروش باشد', 400);
   }
+  return {
+    price: input.price,
+    compareAtPrice: input.compareAtPrice ?? null,
+    discountPercent: null,
+  };
 }
 
 function validateVariants(hasVariants: boolean, variants: ProductVariantInput[]) {
-  if (hasVariants && variants.length === 0) {
-    throw new AppError('برای محصول دارای تنوع، حداقل یک تنوع ثبت کنید', 400);
-  }
-
-  if (!hasVariants && variants.length > 0) {
-    throw new AppError('برای ثبت تنوع‌ها، hasVariants باید فعال باشد', 400);
-  }
+  if (hasVariants && variants.length === 0) throw new AppError('برای محصول دارای تنوع، حداقل یک تنوع ثبت کنید', 400);
+  if (!hasVariants && variants.length > 0) throw new AppError('برای ثبت تنوع‌ها، hasVariants باید فعال باشد', 400);
 
   const skus = variants.map((variant) => variant.sku.trim().toUpperCase());
-  if (new Set(skus).size !== skus.length) {
-    throw new AppError('کد SKU تنوع‌های یک محصول باید یکتا باشد', 400);
-  }
+  if (new Set(skus).size !== skus.length) throw new AppError('کد SKU تنوع‌های یک محصول باید یکتا باشد', 400);
 
   for (const variant of variants) {
-    validateProductPrices(variant.price, variant.compareAtPrice);
-    if (!Number.isInteger(variant.stock) || variant.stock < 0) {
-      throw new AppError('موجودی هر تنوع باید عدد صحیح نامنفی باشد', 400);
+    if (!Number.isFinite(variant.price) || variant.price < 0) throw new AppError('قیمت هر تنوع معتبر نیست', 400);
+    if (variant.compareAtPrice != null && variant.compareAtPrice < variant.price) {
+      throw new AppError('قیمت قبل از تخفیف تنوع نمی‌تواند کمتر از قیمت فروش باشد', 400);
     }
+    if (!Number.isInteger(variant.stock) || variant.stock < 0) throw new AppError('موجودی هر تنوع باید عدد صحیح نامنفی باشد', 400);
   }
 }
 
 export async function getProducts(options: GetProductsOptions = {}) {
   const page = Math.max(1, Math.floor(options.page ?? 1));
   const limit = Math.min(100, Math.max(1, Math.floor(options.limit ?? 12)));
-  const filter: Record<string, unknown> = options.includeInactive
-    ? {}
-    : { isActive: options.isActive ?? true };
+  const filter: Record<string, unknown> = options.includeInactive ? {} : { isActive: options.isActive ?? true };
 
   if (options.category) {
-    if (!mongoose.isObjectIdOrHexString(options.category)) {
-      throw new AppError('شناسه دسته‌بندی معتبر نیست', 400);
-    }
-    filter.category = options.category;
+    if (!mongoose.isObjectIdOrHexString(options.category)) throw new AppError('شناسه دسته‌بندی معتبر نیست', 400);
+    filter.$or = [{ categories: options.category }, { category: options.category }];
   }
 
   const searchTerm = options.search?.trim();
-
   if (options.featured !== undefined) filter.isFeatured = options.featured;
-
   if (options.minPrice !== undefined || options.maxPrice !== undefined) {
     filter.price = {
       ...(options.minPrice !== undefined ? { $gte: options.minPrice } : {}),
@@ -146,34 +145,23 @@ export async function getProducts(options: GetProductsOptions = {}) {
   }
 
   const sortOptions = {
-    newest: { createdAt: -1 },
-    oldest: { createdAt: 1 },
-    'price-asc': { price: 1 },
-    'price-desc': { price: -1 },
-    name: { name: 1 },
+    newest: { createdAt: -1 }, oldest: { createdAt: 1 }, 'price-asc': { price: 1 },
+    'price-desc': { price: -1 }, name: { name: 1 },
   } as const;
 
-  // Search product codes by prefix first (for example, KB-10 matches KB-1025).
-  // Keep this separate from MongoDB text search to avoid query planner conflicts.
   if (searchTerm) {
-    const normalizedSearch = searchTerm.toUpperCase();
-    const escapedSearch = normalizedSearch
-      .split('')
-      .map((character) => ('.*+?^${}()|[]\\'.includes(character) ? '\\' + character : character))
-      .join('');
-
+    const escapedSearch = searchTerm.toUpperCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const productCodeFilter = {
-      ...filter,
-      productCode: { $regex: '^' + escapedSearch },
+      $and: [
+        { ...filter },
+        { productCode: { $regex: '^' + escapedSearch } },
+      ],
     };
 
     const [matchingCodeProducts, matchingCodeTotal] = await Promise.all([
-      Product.find(productCodeFilter)
-        .sort(sortOptions[options.sort ?? 'newest'])
-        .skip((page - 1) * limit)
-        .limit(limit)
-        .populate('category', 'name slug')
-        .lean(),
+      Product.find(productCodeFilter).sort(sortOptions[options.sort ?? 'newest'])
+        .skip((page - 1) * limit).limit(limit)
+        .populate('category', 'name slug').populate('categories', 'name slug').lean(),
       Product.countDocuments(productCodeFilter),
     ]);
 
@@ -181,12 +169,8 @@ export async function getProducts(options: GetProductsOptions = {}) {
       return {
         items: matchingCodeProducts,
         pagination: {
-          page,
-          limit,
-          total: matchingCodeTotal,
-          totalPages: Math.ceil(matchingCodeTotal / limit),
-          hasNextPage: page * limit < matchingCodeTotal,
-          hasPreviousPage: page > 1,
+          page, limit, total: matchingCodeTotal, totalPages: Math.ceil(matchingCodeTotal / limit),
+          hasNextPage: page * limit < matchingCodeTotal, hasPreviousPage: page > 1,
         },
       };
     }
@@ -195,43 +179,32 @@ export async function getProducts(options: GetProductsOptions = {}) {
   }
 
   const [products, total] = await Promise.all([
-    Product.find(filter)
-      .sort(sortOptions[options.sort ?? 'newest'])
-      .skip((page - 1) * limit)
-      .limit(limit)
-      .populate('category', 'name slug')
-      .lean(),
+    Product.find(filter).sort(sortOptions[options.sort ?? 'newest'])
+      .skip((page - 1) * limit).limit(limit)
+      .populate('category', 'name slug').populate('categories', 'name slug').lean(),
     Product.countDocuments(filter),
   ]);
 
   return {
     items: products,
     pagination: {
-      page,
-      limit,
-      total,
-      totalPages: Math.ceil(total / limit),
-      hasNextPage: page * limit < total,
-      hasPreviousPage: page > 1,
+      page, limit, total, totalPages: Math.ceil(total / limit),
+      hasNextPage: page * limit < total, hasPreviousPage: page > 1,
     },
   };
 }
 
 export async function getProductById(id: string, includeInactive = false) {
   validateProductId(id);
-
   const product = await Product.findOne({ _id: id, ...(includeInactive ? {} : { isActive: true }) })
-    .populate('category', 'name slug')
-    .lean();
-
+    .populate('category', 'name slug').populate('categories', 'name slug').lean();
   if (!product) throw new AppError('محصول پیدا نشد', 404);
   return product;
 }
 
 export async function createProduct(input: CreateProductInput) {
-  await validateCategory(input.category);
-  validateProductPrices(input.price, input.compareAtPrice);
-
+  const categoryIds = await validateCategories(input.categories?.length ? input.categories : [input.category]);
+  const normalizedPrice = normalizePrice(input);
   const hasVariants = input.hasVariants ?? false;
   const variants = input.variants ?? [];
   validateVariants(hasVariants, variants);
@@ -242,12 +215,16 @@ export async function createProduct(input: CreateProductInput) {
 
   const product = await Product.create({
     ...input,
+    category: categoryIds[0],
+    categories: categoryIds,
+    ...normalizedPrice,
     productCode: input.productCode.trim().toUpperCase(),
     hasVariants,
     variants,
     slug: input.slug.toLowerCase(),
     brand: input.brand?.trim() ?? '',
     tags: input.tags?.map((tag) => tag.trim()).filter(Boolean) ?? [],
+    metaKeywords: input.metaKeywords?.map((keyword) => keyword.trim()).filter(Boolean) ?? [],
   });
 
   return product.toObject();
@@ -255,19 +232,23 @@ export async function createProduct(input: CreateProductInput) {
 
 export async function updateProduct(id: string, input: UpdateProductInput) {
   validateProductId(id);
-
-  const existingProduct = await Product.findById(id)
-    .select('price compareAtPrice hasVariants variants')
-    .lean();
-
+  const existingProduct = await Product.findById(id).lean();
   if (!existingProduct) throw new AppError('محصول پیدا نشد', 404);
 
-  if (input.category) await validateCategory(input.category);
+  const categoryIds = input.categories !== undefined
+    ? await validateCategories(input.categories)
+    : input.category
+      ? await validateCategories([input.category])
+      : undefined;
 
-  const nextPrice = input.price ?? existingProduct.price;
-  const nextCompareAtPrice =
-    input.compareAtPrice !== undefined ? input.compareAtPrice : existingProduct.compareAtPrice;
-  validateProductPrices(nextPrice, nextCompareAtPrice);
+  const nextCompareAtPrice = input.compareAtPrice !== undefined ? input.compareAtPrice : existingProduct.compareAtPrice;
+  const nextDiscountPercent = input.discountPercent !== undefined ? input.discountPercent : existingProduct.discountPercent;
+  const nextPriceInput = input.price !== undefined ? input.price : existingProduct.price;
+  const normalizedPrice = input.discountPercent !== undefined
+    ? normalizePrice({ price: nextPriceInput, compareAtPrice: nextCompareAtPrice, discountPercent: nextDiscountPercent })
+    : input.price !== undefined || input.compareAtPrice !== undefined
+      ? normalizePrice({ price: nextPriceInput, compareAtPrice: nextCompareAtPrice, discountPercent: null })
+      : {};
 
   const nextHasVariants = input.hasVariants ?? existingProduct.hasVariants;
   const nextVariants = input.variants ?? existingProduct.variants;
@@ -279,28 +260,24 @@ export async function updateProduct(id: string, input: UpdateProductInput) {
 
   const updateData = {
     ...input,
+    ...(categoryIds ? { categories: categoryIds, category: categoryIds[0] } : {}),
+    ...normalizedPrice,
     ...(input.productCode ? { productCode: input.productCode.trim().toUpperCase() } : {}),
     ...(input.slug ? { slug: input.slug.toLowerCase() } : {}),
     ...(input.tags ? { tags: input.tags.map((tag) => tag.trim()).filter(Boolean) } : {}),
+    ...(input.metaKeywords ? { metaKeywords: input.metaKeywords.map((keyword) => keyword.trim()).filter(Boolean) } : {}),
   };
 
-  const product = await Product.findByIdAndUpdate(
-    id,
-    { $set: updateData },
-    { new: true, runValidators: true },
-  ).lean();
-
+  const product = await Product.findByIdAndUpdate(id, { $set: updateData }, { new: true, runValidators: true })
+    .populate('category', 'name slug').populate('categories', 'name slug').lean();
   if (!product) throw new AppError('محصول پیدا نشد', 404);
   return product;
 }
 
 export async function archiveProduct(id: string) {
   validateProductId(id);
-
   const product = await Product.findByIdAndUpdate(id, { $set: { isActive: false } }, { new: true })
-    .select('_id isActive')
-    .lean();
-
+    .select('_id isActive').lean();
   if (!product) throw new AppError('محصول پیدا نشد', 404);
   return product;
 }
