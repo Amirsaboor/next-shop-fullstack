@@ -141,3 +141,46 @@ button {
     transition-duration: .01ms !important;
   }
 }
+
+
+/* Order details modal: slim scrollbar tuned for both admin themes. */
+.order-modal-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #c8cbd0 transparent;
+  overscroll-behavior: contain;
+}
+
+.order-modal-scroll::-webkit-scrollbar {
+  width: 7px;
+}
+
+.order-modal-scroll::-webkit-scrollbar-track {
+  background: transparent;
+  margin-block: 14px;
+}
+
+.order-modal-scroll::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: #c8cbd0;
+  background-clip: padding-box;
+}
+
+.order-modal-scroll::-webkit-scrollbar-thumb:hover {
+  background: #ed5728;
+  background-clip: padding-box;
+}
+
+.dark .order-modal-scroll {
+  scrollbar-color: #50575b transparent;
+}
+
+.dark .order-modal-scroll::-webkit-scrollbar-thumb {
+  background: #50575b;
+  background-clip: padding-box;
+}
+
+.dark .order-modal-scroll::-webkit-scrollbar-thumb:hover {
+  background: #ff7043;
+  background-clip: padding-box;
+}
