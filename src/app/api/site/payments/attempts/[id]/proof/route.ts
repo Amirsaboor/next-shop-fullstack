@@ -7,7 +7,6 @@ import { handleApiError } from '@/lib/api/handle-api-error';
 import { requireUser } from '@/lib/auth/require-user';
 import Order from '@/modules/orders/models/order.model';
 import PaymentAttempt from '@/modules/payments/models/payment-attempt.model';
-export const runtime = 'nodejs';
 type RouteContext = { params: Promise<{ id: string }> };
 const allowedTypes = new Map([['image/jpeg','jpg'],['image/png','png'],['image/webp','webp'],['application/pdf','pdf']]);
 export async function POST(request: Request, context: RouteContext) {
