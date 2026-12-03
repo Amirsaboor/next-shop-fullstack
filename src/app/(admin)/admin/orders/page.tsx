@@ -509,7 +509,7 @@ export default function OrdersPage() {
 
       {isMounted && selectedId && createPortal(
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/55 p-3 backdrop-blur-sm sm:p-6" onMouseDown={(event) => { if (event.target === event.currentTarget) closeModal(); }}>
-          <section role="dialog" aria-modal="true" aria-labelledby="order-modal-title" className="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-3xl border border-white/70 bg-[#f8f9fb] text-[#17191d] shadow-2xl dark:border-white/10 dark:bg-[#1c2028] dark:text-white">
+          <section role="dialog" aria-modal="true" aria-labelledby="order-modal-title" className="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl border border-white/70 bg-[#f8f9fb] text-[#17191d] shadow-2xl dark:border-white/10 dark:bg-[#1c2028] dark:text-white">
             <header className="flex shrink-0 items-start justify-between gap-3 border-b border-[#e9ebef] px-5 py-4 dark:border-white/10 sm:px-7">
               <div className="min-w-0">
                 <p className="text-[10px] text-[#9299a3]">جزئیات و مدیریت سفارش</p>
@@ -519,7 +519,7 @@ export default function OrdersPage() {
               <button type="button" onClick={closeModal} disabled={statusSaving} aria-label="بستن پنجره" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-2xl leading-none text-[#7d8591] transition hover:bg-black/[0.05] hover:text-[#ff5a1f] disabled:opacity-40 dark:hover:bg-white/[0.07]">×</button>
             </header>
 
-            <div className="min-h-0 flex-1 overflow-y-auto p-5 sm:p-7">
+            <div className="order-modal-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain p-5 sm:p-7">
               {detailsLoading && (
                 <div className="space-y-4">
                   <div className="h-24 animate-pulse rounded-2xl bg-[#e9edf1] dark:bg-white/10" />
