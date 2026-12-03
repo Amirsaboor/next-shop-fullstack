@@ -44,7 +44,7 @@ const productFields = {
   brandId: objectIdSchema.nullable().optional(),
   attributes: z.array(z.object({
     attributeId: objectIdSchema,
-    value: z.string().trim().min(1).max(100),
+    values: z.array(z.string().trim().min(1).max(100)).min(1).max(100),
   }).strict()).max(100).optional(),
   images: z.array(imageSchema).max(30).optional(),
   specifications: z.array(specificationSchema).max(100).optional(),
