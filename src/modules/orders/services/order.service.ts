@@ -545,9 +545,16 @@ export async function getAdminOrders(options: AdminOrderFilters) {
 
 export async function getAdminOrderById(orderId: string) {
   if (!mongoose.isObjectIdOrHexString(orderId)) throw new AppError('شناسه سفارش معتبر نیست', 400);
-  const order = await Order.findById(orderId).populate('user', 'firstName lastName mobile email').lean();
+  const [order, shipments] = await Promise.all([
+    Order.findById(orderId).populate('user', 'firstName lastName mobile email').lean(),
+    Shipment.find({ order: orderId })
+      .sort({ createdAt: 1 })
+      .populate('warehouse', 'name code city province')
+      .populate('items.product', 'name productCode')
+      .lean(),
+  ]);
   if (!order) throw new AppError('سفارش موردنظر پیدا نشد', 404);
-  return order;
+  return { ...order, shipments };
 }
 
 export async function updateAdminOrderStatus(orderId: string, status: AdminOrderStatus) {
@@ -570,12 +577,18 @@ export async function updateAdminOrderStatus(orderId: string, status: AdminOrder
       }
 
       if (status === 'shipped') {
-        const reservations = await InventoryReservation.find({
-          order: order._id,
-          status: 'confirmed',
-        }).session(session);
+        const shipments = await Shipment.find({ order: order._id }).session(session);
+        if (shipments.length > 0) {
+          if (shipments.some((shipment) => !['shipped', 'delivered'].includes(shipment.status))) {
+            throw new AppError('ابتدا باید تمام محموله‌های انبارها ارسال شوند', 409);
+          }
+        } else {
+          const reservations = await InventoryReservation.find({
+            order: order._id,
+            status: 'confirmed',
+          }).session(session);
 
-        for (const reservation of reservations) {
+          for (const reservation of reservations) {
           const balance = await InventoryBalance.findOneAndUpdate(
             {
               warehouse: reservation.warehouse,
@@ -605,6 +618,14 @@ export async function updateAdminOrderStatus(orderId: string, status: AdminOrder
           reservation.status = 'consumed';
           reservation.consumedAt = new Date();
           await reservation.save({ session });
+          }
+        }
+      }
+
+      if (status === 'delivered') {
+        const shipments = await Shipment.find({ order: order._id }).session(session);
+        if (shipments.length > 0 && shipments.some((shipment) => shipment.status !== 'delivered')) {
+          throw new AppError('تحویل سفارش پس از تحویل تمام محموله‌ها ثبت می‌شود', 409);
         }
       }
 
@@ -664,6 +685,14 @@ export async function updateAdminOrderStatus(orderId: string, status: AdminOrder
             }
           }
         }
+      }
+
+      if (status === 'cancelled') {
+        await Shipment.updateMany(
+          { order: order._id, status: 'pending' },
+          { $set: { status: 'cancelled' } },
+          { session },
+        );
       }
 
       order.status = status;
