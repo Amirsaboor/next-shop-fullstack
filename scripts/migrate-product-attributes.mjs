@@ -29,14 +29,19 @@ async function migrateProductAttributes() {
     const attributeIds = new Map();
     for (const [name, values] of valuesByName) {
       const hash = createHash('sha1').update(name.toLowerCase()).digest('hex').slice(0, 12);
-      const attribute = await Attribute.findOneAndUpdate(
-        { name },
-        {
-          $setOnInsert: { name, slug: 'attribute-' + hash, isActive: true, sortOrder: 0 },
-          $addToSet: { values: { $each: [...values] } },
-        },
-        { upsert: true, new: true, setDefaultsOnInsert: true },
-      );
+      let attribute = await Attribute.findOne({ name });
+      if (!attribute) {
+        attribute = await Attribute.create({
+          name,
+          slug: 'attribute-' + hash,
+          values: [...values],
+          isActive: true,
+          sortOrder: 0,
+        });
+      } else {
+        attribute.values = [...new Set([...attribute.values, ...values])];
+        await attribute.save();
+      }
       attributeIds.set(name, attribute._id);
     }
 
