@@ -31,6 +31,10 @@ async function migrateInventory() {
 
   try {
     let warehouse = await Warehouse.findOne({ code: warehouseData.code });
+    if (warehouse && !warehouse.isActive) {
+      throw new Error('The configured default warehouse exists but is inactive. Activate it before migration.');
+    }
+
     if (!warehouse) {
       warehouse = await Warehouse.create({
         ...warehouseData,

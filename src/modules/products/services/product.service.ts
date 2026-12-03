@@ -242,7 +242,8 @@ export async function createProduct(input: CreateProductInput) {
     ...normalizedPrice,
     productCode: input.productCode.trim().toUpperCase(),
     hasVariants,
-    variants,
+    variants: variants.map((variant) => ({ ...variant, stock: 0 })),
+    stock: 0,
     slug: input.slug.toLowerCase(),
     brand: selectedBrand?.name ?? input.brand?.trim() ?? '',
     brandId: input.brandId ?? null,
@@ -298,6 +299,52 @@ export async function updateProduct(id: string, input: UpdateProductInput) {
     ...(input.tags ? { tags: input.tags.map((tag) => tag.trim()).filter(Boolean) } : {}),
     ...(input.metaKeywords ? { metaKeywords: input.metaKeywords.map((keyword) => keyword.trim()).filter(Boolean) } : {}),
   };
+
+  // Inventory is managed by InventoryBalance, never by the legacy stock fields on Product.
+  delete updateData.stock;
+
+  if (input.variants !== undefined) {
+    const existingVariants = existingProduct.variants ?? [];
+    const incomingSkus = new Set(input.variants.map((variant) => variant.sku.trim().toUpperCase()));
+    const removedVariants = existingVariants.filter(
+      (variant) => !incomingSkus.has(variant.sku.trim().toUpperCase()),
+    );
+    const removedVariantIds = removedVariants.map((variant) => variant._id);
+
+    if (removedVariantIds.length > 0) {
+      const [balancesWithStock, activeReservations] = await Promise.all([
+        InventoryBalance.countDocuments({
+          product: id,
+          variant: { $in: removedVariantIds },
+          $or: [{ quantity: { $gt: 0 } }, { reserved: { $gt: 0 } }],
+        }),
+        InventoryReservation.countDocuments({
+          product: id,
+          variant: { $in: removedVariantIds },
+          status: { $in: ['active', 'confirmed'] },
+        }),
+      ]);
+
+      const hasLegacyStock = removedVariants.some((variant) => variant.stock > 0);
+      if (hasLegacyStock || balancesWithStock > 0 || activeReservations > 0) {
+        throw new AppError(
+          'ابتدا موجودی و رزروهای فعال این تنوع را تعیین تکلیف کنید؛ سپس می‌توانید آن را حذف کنید',
+          409,
+        );
+      }
+    }
+
+    updateData.variants = input.variants.map((variant) => {
+      const existing = existingVariants.find(
+        (item) => item.sku.trim().toUpperCase() === variant.sku.trim().toUpperCase(),
+      );
+      return {
+        ...variant,
+        ...(existing ? { _id: existing._id } : {}),
+        stock: existing?.stock ?? 0,
+      };
+    });
+  }
 
   const product = await Product.findByIdAndUpdate(id, { $set: updateData }, { new: true, runValidators: true })
     .populate('category', 'name slug').populate('categories', 'name slug').lean();
