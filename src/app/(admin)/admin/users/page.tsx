@@ -1029,7 +1029,7 @@ export default function UsersPage() {
                     ['email', 'ایمیل', 'name@example.com', 'email'],
                   ] as const).map(([field, label, placeholder, type]) => (
                     <label key={field} className="block space-y-2 text-[10px] font-semibold text-[#68717d] dark:text-white/65">
-                      {label}
+                      {label}{['email'].includes(field) ? null : <span className="mr-1 text-rose-500">*</span>}
                       <input
                         type={type}
                         required
