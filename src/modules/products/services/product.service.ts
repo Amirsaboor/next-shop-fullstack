@@ -201,7 +201,7 @@ export async function getProducts(options: GetProductsOptions = {}) {
   const [products, total] = await Promise.all([
     Product.find(filter).sort(sortOptions[options.sort ?? 'newest'])
       .skip((page - 1) * limit).limit(limit)
-      .populate('category', 'name slug').populate('categories', 'name slug').lean(),
+      .populate('category', 'name slug').populate('categories', 'name slug').populate('brandId', 'name').populate('attributes.attribute', 'name values').lean(),
     Product.countDocuments(filter),
   ]);
 
