@@ -260,9 +260,7 @@ export async function updateProduct(id: string, input: UpdateProductInput) {
   if (!existingProduct) throw new AppError('محصول پیدا نشد', 404);
 
   if (input.brandId !== undefined || input.attributes !== undefined) {
-    await validateBrandAndAttributes(input.brandId, input.attributes ?? existingProduct.attributes?.map((item: { attribute: mongoose.Types.ObjectId; value: string }) => ({
-      attributeId: String(item.attribute), value: item.value,
-    })) ?? []);
+    await validateBrandAndAttributes(input.brandId, input.attributes ?? []);
   }
   const selectedBrand = input.brandId ? await Brand.findById(input.brandId).select('name').lean() : null;
 
