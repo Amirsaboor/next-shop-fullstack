@@ -1,5 +1,7 @@
 'use client';
 
+import AppIcon from '@/components/ui/AppIcon';
+
 type Props = {
   activeStep: number;
   saving: boolean;
@@ -32,7 +34,7 @@ export default function ProductWizardFooter({
         <button type="button" onClick={onCancel} disabled={saving || uploading} className={button + ' text-[#9299a3]'}>انصراف</button>
         {activeStep < 5 ? (
           <button type="button" onClick={onNext} disabled={detailsLoading || uploading} className={button + ' bg-[#202326] text-white dark:bg-[#ff5a1f]'}>
-            مرحله بعد <span aria-hidden="true">‹</span>
+            مرحله بعد <AppIcon name="chevron" size={13}/>
           </button>
         ) : (
           <button type="submit" form="product-wizard" disabled={saving || detailsLoading || uploading} className={button + ' bg-[#ff5a1f] text-white'}>
