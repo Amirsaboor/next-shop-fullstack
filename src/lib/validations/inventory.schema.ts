@@ -32,5 +32,16 @@ export const inventoryTransferSchema = z.object({
   path: ['toWarehouseId'],
 });
 
+export const inventoryMovementQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+  warehouseId: objectId.optional(),
+  productId: objectId.optional(),
+  type: z.enum([
+    'all', 'opening', 'purchase', 'sale', 'reservation',
+    'reservation_release', 'transfer_in', 'transfer_out', 'adjustment', 'return',
+  ]).default('all'),
+}).strict();
+
 export type InventoryAdjustmentInput = z.infer<typeof inventoryAdjustmentSchema>;
 export type InventoryTransferInput = z.infer<typeof inventoryTransferSchema>;
