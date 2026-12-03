@@ -255,7 +255,9 @@ export default function InventoryPage() {
               </thead>
               <tbody className="divide-y divide-[#efede8] dark:divide-white/[0.06]">
                 {movements.map((movement) => {
-                  const isInbound = ['opening', 'purchase', 'transfer_in', 'return', 'reservation_release'].includes(movement.type);
+                  const isInbound = movement.type === 'adjustment'
+                    ? movement.balanceAfter > movement.balanceBefore
+                    : ['opening', 'purchase', 'transfer_in', 'return'].includes(movement.type);
                   const isReservation = ['reservation', 'reservation_release'].includes(movement.type);
                   return (
                     <tr key={movement._id}>
