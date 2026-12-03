@@ -42,7 +42,7 @@ export async function POST(request: Request) {
 
     const buffer = Buffer.from(await file.arrayBuffer());
     const detected = detectImageType(buffer);
-    if (!detected || file.type !== detected.mime) {
+    if (!detected || (file.type && file.type !== detected.mime)) {
       return NextResponse.json({ success: false, message: 'فرمت تصویر معتبر نیست. فقط JPG، PNG و WebP مجاز هستند' }, { status: 400 });
     }
 
