@@ -194,6 +194,7 @@ export default function OrdersPage() {
     let isCurrent = true;
 
     async function loadDetails() {
+      setSelectedOrder(null);
       setDetailsLoading(true);
       setDetailsError('');
       setStatusError('');
@@ -364,7 +365,7 @@ export default function OrdersPage() {
               value={filters.search}
               onChange={(event) => setFilters((current) => ({ ...current, search: event.target.value }))}
               onKeyDown={(event) => { if (event.key === 'Enter') applyFilters(); }}
-              placeholder="شماره سفارش، نام، موبایل یا ایمیل مشتری..."
+              placeholder="شماره سفارش، مشتری، موبایل، ایمیل یا کد کالا..."
               className={inputClass + ' pr-9'}
             />
           </div>
