@@ -211,7 +211,7 @@ export default function ProductsPage() {
           onClick={() => setReloadKey((value) => value + 1)}
           className="inline-flex h-10 items-center justify-center gap-2 self-start rounded-xl border border-[#e7e9ed] bg-white px-4 text-[11px] font-semibold text-[#626c79] transition hover:border-[#ffb69c] hover:text-[#ff5a1f] dark:border-white/10 dark:bg-white/[0.04] dark:text-white/65"
         >
-          <AppIcon name="refresh-cw" size={14} />
+          <AppIcon name="activity" size={14} />
           بروزرسانی
         </button>
       </header>
@@ -302,7 +302,7 @@ export default function ProductsPage() {
               title="پاک‌کردن فیلترها"
               className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#e7e9ed] text-[#7b8490] transition hover:border-[#ffb69c] hover:text-[#ff5a1f] dark:border-white/10 dark:text-white/55"
             >
-              <AppIcon name="rotate-ccw" size={15} />
+              <AppIcon name="close" size={15} />
             </button>
           </div>
         </div>
@@ -400,7 +400,7 @@ export default function ProductsPage() {
                 <tr>
                   <td colSpan={6} className="px-4 py-16 text-center">
                     <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#f4f5f7] text-[#9aa1ab] dark:bg-white/[0.05]">
-                      <AppIcon name="package-search" size={21} />
+                      <AppIcon name="package" size={21} />
                     </div>
                     <p className="mt-3 text-xs font-bold text-[#4c5561] dark:text-white/75">محصولی پیدا نشد</p>
                     <p className="mt-1 text-[10px] text-[#9299a3] dark:text-white/40">فیلترها را تغییر دهید یا دوباره جست‌وجو کنید.</p>
@@ -444,7 +444,7 @@ export default function ProductsPage() {
               onClick={() => setPage((current) => Math.max(1, current - 1))}
               className="flex h-8 items-center gap-1 rounded-lg border border-[#e7e9ed] px-3 transition hover:border-[#ffb69c] disabled:cursor-not-allowed disabled:opacity-40 dark:border-white/10"
             >
-              <AppIcon name="chevron-right" size={13} /> قبلی
+              <AppIcon name="chevron" size={13} /> قبلی
             </button>
             <span className="min-w-20 text-center text-[#626c79] dark:text-white/60">
               {formatNumber(page)} از {formatNumber(pagination.totalPages)}
