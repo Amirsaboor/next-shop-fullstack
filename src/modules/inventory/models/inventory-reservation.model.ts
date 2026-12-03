@@ -16,6 +16,7 @@ export const inventoryReservationSchema = new Schema(
     },
     expiresAt: { type: Date, required: true },
     releasedAt: { type: Date, default: null },
+    expiredAt: { type: Date, default: null },
     consumedAt: { type: Date, default: null },
   },
   { timestamps: true },

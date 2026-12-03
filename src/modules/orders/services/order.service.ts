@@ -7,6 +7,10 @@ import { AppError } from '@/lib/errors/app-error';
 import Address from '@/modules/addresses/models/address.model';
 import Cart from '@/modules/cart/models/cart.model';
 import Order from '@/modules/orders/models/order.model';
+import InventoryBalance from '@/modules/inventory/models/inventory-balance.model';
+import InventoryMovement from '@/modules/inventory/models/inventory-movement.model';
+import InventoryReservation from '@/modules/inventory/models/inventory-reservation.model';
+import '@/modules/inventory/models/warehouse.model';
 import Product from '@/modules/products/models/product.model';
 import User from '@/modules/users/models/user.model';
 import type { CreateOrderInput } from '@/lib/validations/order.schema';
@@ -48,44 +52,52 @@ function createOrderNumber() {
   return `ORD-${datePart}-${randomBytes(3).toString('hex').toUpperCase()}`;
 }
 
+type AllocatableBalance = {
+  quantity: number;
+  reserved: number;
+  warehouse: {
+    _id: mongoose.Types.ObjectId;
+    isActive: boolean;
+    city: string;
+    province: string;
+    priority: number;
+  };
+};
+
+function normalizeLocation(value: string) {
+  return value.trim().replace(/\u064A/g, '\u06CC').replace(/\u0643/g, '\u06A9').toLocaleLowerCase('fa-IR');
+}
+
 export async function createOrder(userId: string, input: CreateOrderInput) {
   const session = await mongoose.startSession();
   const orderNumber = createOrderNumber();
   let createdOrderId: mongoose.Types.ObjectId | null = null;
+  const configuredMinutes = Number(process.env.INVENTORY_RESERVATION_MINUTES ?? 15);
+  const reservationMinutes =
+    Number.isSafeInteger(configuredMinutes) && configuredMinutes > 0 && configuredMinutes <= 1440
+      ? configuredMinutes
+      : 15;
 
   try {
     await session.withTransaction(async () => {
       const [cart, address] = await Promise.all([
         Cart.findOne({ user: userId }).session(session),
-        Address.findOne({
-          _id: input.addressId,
-          user: userId,
-        }).session(session),
+        Address.findOne({ _id: input.addressId, user: userId }).session(session),
       ]);
 
-      if (!address) {
-        throw new AppError('آدرس انتخاب‌شده پیدا نشد', 404);
-      }
-
-      if (!cart || cart.items.length === 0) {
-        throw new AppError('سبد خرید شما خالی است', 400);
-      }
+      if (!address) throw new AppError('آدرس انتخاب‌شده پیدا نشد', 404);
+      if (!cart || cart.items.length === 0) throw new AppError('سبد خرید شما خالی است', 400);
 
       const orderItems = [];
+      const allocationPlans: Array<Array<{ warehouse: mongoose.Types.ObjectId; quantity: number }>> = [];
 
       for (const cartItem of cart.items) {
-        const product = (await Product.findOne({
-          _id: cartItem.product,
-          isActive: true,
-        })
+        const product = (await Product.findOne({ _id: cartItem.product, isActive: true })
           .session(session)
           .lean()) as OrderProduct | null;
 
         if (!product) {
-          throw new AppError(
-            'یکی از محصولات سبد خرید دیگر قابل سفارش نیست؛ سبد را بررسی کنید',
-            409,
-          );
+          throw new AppError('یکی از محصولات سبد خرید دیگر قابل سفارش نیست؛ سبد را بررسی کنید', 409);
         }
 
         let unitPrice = product.price;
@@ -96,27 +108,22 @@ export async function createOrder(userId: string, input: CreateOrderInput) {
           sku: null as string | null,
           attributes: [] as Array<{ name: string; value: string }>,
         };
-        let availableStock = product.stock;
+        let variantObjectId: mongoose.Types.ObjectId | null = null;
 
         if (product.hasVariants) {
           if (!cartItem.variantId) {
-            throw new AppError(
-              `لطفاً تنوع محصول «${product.name}» را در سبد خرید انتخاب کنید`,
-              409,
-            );
+            throw new AppError(`لطفاً تنوع محصول «${product.name}» را در سبد خرید انتخاب کنید`, 409);
           }
-
           const variant = product.variants.find(
             (entry) => entry._id.toString() === cartItem.variantId && entry.isActive,
           );
-
           if (!variant) {
             throw new AppError(`تنوع انتخاب‌شده برای محصول «${product.name}» موجود نیست`, 409);
           }
 
+          variantObjectId = variant._id;
           unitPrice = variant.price;
           compareAtPrice = variant.compareAtPrice ?? null;
-          availableStock = variant.stock;
           variantSnapshot = {
             id: variant._id.toString(),
             name: variant.name,
@@ -130,25 +137,69 @@ export async function createOrder(userId: string, input: CreateOrderInput) {
           throw new AppError(`تنوع انتخاب‌شده برای محصول «${product.name}» معتبر نیست`, 409);
         }
 
-        if (availableStock < cartItem.quantity) {
+        const balances = (await InventoryBalance.find({
+          product: product._id,
+          variant: variantObjectId,
+        })
+          .populate('warehouse', '_id isActive city province priority')
+          .session(session)
+          .lean()) as unknown as AllocatableBalance[];
+
+        const customerCity = normalizeLocation(address.city);
+        const customerProvince = normalizeLocation(address.province);
+        const eligibleBalances = balances
+          .filter((balance) => balance.warehouse?.isActive && balance.quantity - balance.reserved > 0)
+          .sort((a, b) => {
+            const rank = (warehouse: AllocatableBalance['warehouse']) => {
+              const city = normalizeLocation(warehouse.city);
+              const province = normalizeLocation(warehouse.province);
+              if (city === customerCity) return 0;
+              if (province === customerProvince) return 1;
+              return 2;
+            };
+            return rank(a.warehouse) - rank(b.warehouse) ||
+              a.warehouse.priority - b.warehouse.priority ||
+              (b.quantity - b.reserved) - (a.quantity - a.reserved);
+          });
+
+        let remaining = cartItem.quantity;
+        const allocations: Array<{ warehouse: mongoose.Types.ObjectId; quantity: number }> = [];
+        for (const balance of eligibleBalances) {
+          if (remaining <= 0) break;
+          const available = balance.quantity - balance.reserved;
+          const allocated = Math.min(available, remaining);
+          if (allocated > 0) {
+            allocations.push({ warehouse: balance.warehouse._id, quantity: allocated });
+            remaining -= allocated;
+          }
+        }
+
+        if (remaining > 0) {
+          const totalAvailable = eligibleBalances.reduce(
+            (sum, balance) => sum + balance.quantity - balance.reserved,
+            0,
+          );
           throw new AppError(
-            `موجودی محصول «${product.name}» کافی نیست؛ موجودی فعلی: ${availableStock}`,
+            totalAvailable === 0
+              ? `موجودی انبار برای محصول «${product.name}» ثبت نشده یا به پایان رسیده است`
+              : `موجودی آزاد محصول «${product.name}» کافی نیست؛ موجودی قابل فروش: ${totalAvailable}`,
             409,
           );
         }
 
+        allocationPlans.push(allocations);
         orderItems.push({
           product: product._id,
           productCode: product.productCode,
           name: product.name,
           slug: product.slug,
-          image:
-            product.images.find((image) => image.isPrimary)?.url ?? product.images[0]?.url ?? null,
+          image: product.images.find((image) => image.isPrimary)?.url ?? product.images[0]?.url ?? null,
           variant: variantSnapshot,
           quantity: cartItem.quantity,
           unitPrice,
           compareAtPrice,
           lineTotal: unitPrice * cartItem.quantity,
+          allocations: [],
         });
       }
 
@@ -158,38 +209,99 @@ export async function createOrder(userId: string, input: CreateOrderInput) {
       const total = subtotal + shippingCost - discount;
 
       const [createdOrder] = await Order.create(
-        [
-          {
-            user: userId,
-            orderNumber,
-            items: orderItems,
-            shippingAddress: {
-              label: address.label,
-              recipientName: address.recipientName,
-              mobile: address.mobile,
-              province: address.province,
-              city: address.city,
-              postalCode: address.postalCode,
-              address: address.address,
-              plaque: address.plaque,
-              unit: address.unit,
-            },
-            subtotal,
-            shippingCost,
-            discount,
-            total,
-            currency: 'TOMAN',
-            status: 'pending_payment',
-            payment: {
-              provider: 'unconfigured',
-              status: 'pending',
-            },
-            customerNote: input.customerNote ?? '',
+        [{
+          user: userId,
+          orderNumber,
+          items: orderItems,
+          shippingAddress: {
+            label: address.label,
+            recipientName: address.recipientName,
+            mobile: address.mobile,
+            province: address.province,
+            city: address.city,
+            postalCode: address.postalCode,
+            address: address.address,
+            plaque: address.plaque,
+            unit: address.unit,
           },
-        ],
+          subtotal,
+          shippingCost,
+          discount,
+          total,
+          currency: 'TOMAN',
+          status: 'pending_payment',
+          payment: { provider: 'unconfigured', status: 'pending' },
+          customerNote: input.customerNote ?? '',
+        }],
         { session },
       );
 
+      const expiresAt = new Date(Date.now() + reservationMinutes * 60 * 1000);
+
+      for (let itemIndex = 0; itemIndex < orderItems.length; itemIndex += 1) {
+        const item = orderItems[itemIndex];
+        const variantId = item.variant.id;
+        const variant = variantId ? new mongoose.Types.ObjectId(variantId) : null;
+
+        for (const allocation of allocationPlans[itemIndex]) {
+          const balance = await InventoryBalance.findOneAndUpdate(
+            {
+              warehouse: allocation.warehouse,
+              product: item.product,
+              variant,
+              $expr: {
+                $gte: [
+                  { $subtract: ['$quantity', '$reserved'] },
+                  allocation.quantity,
+                ],
+              },
+            },
+            { $inc: { reserved: allocation.quantity } },
+            { new: true, session },
+          );
+
+          if (!balance) {
+            throw new AppError('موجودی کالا هم‌زمان تغییر کرده است؛ لطفاً سفارش را دوباره ثبت کنید', 409);
+          }
+
+          await InventoryReservation.create(
+            [{
+              order: createdOrder._id,
+              orderItemIndex: itemIndex,
+              warehouse: allocation.warehouse,
+              product: item.product,
+              variant,
+              quantity: allocation.quantity,
+              status: 'active',
+              expiresAt,
+            }],
+            { session },
+          );
+
+          await InventoryMovement.create(
+            [{
+              warehouse: allocation.warehouse,
+              product: item.product,
+              variant,
+              type: 'reservation',
+              quantity: allocation.quantity,
+              balanceBefore: balance.quantity,
+              balanceAfter: balance.quantity,
+              referenceType: 'order',
+              referenceId: createdOrder._id,
+              note: `رزرو سفارش ${orderNumber}`,
+            }],
+            { session },
+          );
+
+          createdOrder.items[itemIndex].allocations.push({
+            warehouse: allocation.warehouse,
+            quantity: allocation.quantity,
+          });
+        }
+      }
+
+      await createdOrder.save({ session });
       createdOrderId = createdOrder._id;
       cart.items = [];
       await cart.save({ session });
@@ -198,17 +310,10 @@ export async function createOrder(userId: string, input: CreateOrderInput) {
     await session.endSession();
   }
 
-  if (!createdOrderId) {
-    throw new AppError('ثبت سفارش انجام نشد', 500);
-  }
+  if (!createdOrderId) throw new AppError('ثبت سفارش انجام نشد', 500);
 
-  const order = await Order.findOne({
-    _id: createdOrderId,
-    user: userId,
-  }).lean();
-
+  const order = await Order.findOne({ _id: createdOrderId, user: userId }).lean();
   if (!order) throw new AppError('سفارش ثبت شد اما دریافت آن ممکن نبود', 500);
-
   return order;
 }
 

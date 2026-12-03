@@ -8,6 +8,14 @@ const orderVariantAttributeSchema = new Schema(
   { _id: false },
 );
 
+const orderAllocationSchema = new Schema(
+  {
+    warehouse: { type: Schema.Types.ObjectId, ref: 'Warehouse', required: true },
+    quantity: { type: Number, required: true, min: 1 },
+  },
+  { _id: false },
+);
+
 const orderItemSchema = new Schema(
   {
     product: {
@@ -29,6 +37,7 @@ const orderItemSchema = new Schema(
     unitPrice: { type: Number, required: true, min: 0 },
     compareAtPrice: { type: Number, default: null, min: 0 },
     lineTotal: { type: Number, required: true, min: 0 },
+    allocations: { type: [orderAllocationSchema], default: [] },
   },
   { _id: false },
 );

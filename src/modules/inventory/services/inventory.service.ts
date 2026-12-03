@@ -8,6 +8,7 @@ import InventoryBalance from '@/modules/inventory/models/inventory-balance.model
 import InventoryMovement from '@/modules/inventory/models/inventory-movement.model';
 import InventoryTransfer from '@/modules/inventory/models/inventory-transfer.model';
 import Warehouse from '@/modules/inventory/models/warehouse.model';
+import Order from '@/modules/orders/models/order.model';
 import Product from '@/modules/products/models/product.model';
 import type { InventoryAdjustmentInput, InventoryTransferInput } from '@/lib/validations/inventory.schema';
 
@@ -273,4 +274,85 @@ export async function transferInventory(input: InventoryTransferInput, performed
     .populate('toWarehouse', 'name code')
     .populate('items.product', 'name productCode')
     .lean();
+}
+
+export async function expireInventoryReservations(batchSize = 200) {
+  const session = await mongoose.startSession();
+  let expiredCount = 0;
+
+  try {
+    await session.withTransaction(async () => {
+      const now = new Date();
+      const reservations = await InventoryReservation.find({
+        status: 'active',
+        expiresAt: { $lte: now },
+      })
+        .sort({ expiresAt: 1 })
+        .limit(Math.min(1000, Math.max(1, batchSize)))
+        .session(session);
+
+      const affectedOrderIds = new Set<string>();
+
+      for (const reservation of reservations) {
+        const balance = await InventoryBalance.findOneAndUpdate(
+          {
+            warehouse: reservation.warehouse,
+            product: reservation.product,
+            variant: reservation.variant,
+            reserved: { $gte: reservation.quantity },
+          },
+          { $inc: { reserved: -reservation.quantity } },
+          { new: true, session },
+        );
+
+        if (!balance) {
+          throw new AppError('آزادسازی یکی از رزروهای منقضی‌شده ممکن نشد؛ عملیات لغو شد', 409);
+        }
+
+        await InventoryMovement.create(
+          [{
+            warehouse: reservation.warehouse,
+            product: reservation.product,
+            variant: reservation.variant,
+            type: 'reservation_release',
+            quantity: reservation.quantity,
+            balanceBefore: balance.quantity,
+            balanceAfter: balance.quantity,
+            referenceType: 'order',
+            referenceId: reservation.order,
+            note: 'آزادسازی خودکار رزرو منقضی‌شده',
+          }],
+          { session },
+        );
+
+        reservation.status = 'expired';
+        reservation.releasedAt = now;
+        reservation.expiredAt = now;
+        await reservation.save({ session });
+        affectedOrderIds.add(reservation.order.toString());
+        expiredCount += 1;
+      }
+
+      if (affectedOrderIds.size > 0) {
+        await Order.updateMany(
+          {
+            _id: { $in: Array.from(affectedOrderIds) },
+            status: 'pending_payment',
+            'payment.status': 'pending',
+          },
+          {
+            $set: {
+              status: 'cancelled',
+              'payment.status': 'cancelled',
+            },
+          },
+          { session },
+        );
+      }
+    });
+  } finally {
+    await session.endSession();
+  }
+
+  return { expiredCount };
 }
