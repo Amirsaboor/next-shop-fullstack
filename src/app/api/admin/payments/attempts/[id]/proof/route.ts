@@ -5,7 +5,6 @@ import { connectToDatabase } from '@/lib/db/connect';
 import { handleApiError } from '@/lib/api/handle-api-error';
 import { requireAdmin } from '@/lib/auth/require-admin';
 import PaymentAttempt from '@/modules/payments/models/payment-attempt.model';
-export const runtime = 'nodejs';
 type RouteContext = { params: Promise<{ id: string }> };
 export async function GET(_request: Request, context: RouteContext) {
   try {
