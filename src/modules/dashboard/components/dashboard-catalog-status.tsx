@@ -7,44 +7,102 @@ type DashboardCatalogStatusProps = {
   stats: DashboardStats;
 };
 
+function getPercentage(value: number, total: number) {
+  if (total <= 0) return 0;
+  return Math.round((value / total) * 100);
+}
+
 export default function DashboardCatalogStatus({ stats }: DashboardCatalogStatusProps) {
+  const categoryInactive = Math.max(0, stats.categories.total - stats.categories.active);
+
   const items = [
-    { label: 'محصولات فعال', value: stats.products.active },
-    { label: 'محصولات غیرفعال', value: stats.products.inactive },
-    { label: 'دسته‌بندی‌های فعال', value: stats.categories.active },
+    {
+      label: 'محصولات فعال',
+      value: stats.products.active,
+      total: stats.products.total,
+      color: 'bg-[#ff5a1f]',
+    },
+    {
+      label: 'محصولات غیرفعال',
+      value: stats.products.inactive,
+      total: stats.products.total,
+      color: 'bg-[#a7aaa5]',
+    },
+    {
+      label: 'دسته‌بندی فعال',
+      value: stats.categories.active,
+      total: stats.categories.total,
+      color: 'bg-[#4b9874]',
+    },
+    {
+      label: 'دسته‌بندی غیرفعال',
+      value: categoryInactive,
+      total: stats.categories.total,
+      color: 'bg-[#a7aaa5]',
+    },
   ];
 
   return (
-    <article className="relative overflow-hidden rounded-2xl border border-[#e8eaee] bg-white/75 p-6 text-[#252a31] shadow-[0_8px_28px_rgba(18,20,23,0.07)] dark:border-white/10 dark:bg-[#20242c] dark:text-white">
-      <div className="absolute -left-12 -top-12 h-44 w-44 rounded-full border-[24px] border-[#ff5a1f]/10" />
-      <div className="absolute -left-4 top-16 h-24 w-24 rounded-full bg-[#ff5a1f]/10 blur-2xl" />
-      <div className="relative">
-        <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#ff5a1f] text-white">
-          <AppIcon name="box" size={22} />
-        </span>
-        <p className="mt-5 text-base font-bold">وضعیت کاتالوگ فروشگاه</p>
-        <p className="mt-2 text-[11px] leading-7 text-[#7f8792] dark:text-white/50">
-          خلاصه وضعیت محصولات و دسته‌بندی‌های ثبت‌شده در فروشگاه
-        </p>
-        <div className="mt-6 space-y-4 border-t border-[#eef0f3] pt-4 dark:border-white/10">
-          {items.map((item) => (
-            <div key={item.label} className="flex items-center justify-between">
-              <span className="text-[10px] text-[#9299a3] dark:text-white/45">
-                {item.label}
-              </span>
-              <span className="text-xs font-bold text-[#343941] dark:text-white">
-                {formatDashboardNumber(item.value)}
-              </span>
-            </div>
-          ))}
+    <article className="border border-[#e2ded6] bg-[#faf9f6] p-5 dark:border-white/10 dark:bg-[#191d1f] sm:p-6">
+      <div className="flex items-start justify-between gap-3 border-b border-[#e8e4dc] pb-4 dark:border-white/10">
+        <div>
+          <p className="text-[9px] font-bold tracking-[0.16em] text-[#ff5a1f]">
+            CATALOG HEALTH
+          </p>
+          <h2 className="mt-2 text-sm font-extrabold text-[#202326] dark:text-[#f3f0e9]">
+            وضعیت کاتالوگ
+          </h2>
+          <p className="mt-1 text-[9px] leading-5 text-[#92938d] dark:text-white/35">
+            نسبت موارد فعال به کل اطلاعات ثبت‌شده
+          </p>
         </div>
-        <Link
-          href="/admin/products"
-          className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#fff0e9] px-3 py-2.5 text-[10px] font-bold text-[#f0521b] transition hover:bg-[#ffe3d8]"
-        >
-          مدیریت محصولات <AppIcon name="arrow" size={14} />
-        </Link>
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center border border-[#e2ded6] text-[#777a78] dark:border-white/10 dark:text-white/55">
+          <AppIcon name="layers" size={17} />
+        </span>
       </div>
+
+      <div className="mt-5 space-y-5">
+        {items.map((item) => {
+          const percentage = getPercentage(item.value, item.total);
+
+          return (
+            <div key={item.label}>
+              <div className="mb-2 flex items-center justify-between gap-3">
+                <span className="text-[10px] text-[#666a64] dark:text-white/60">
+                  {item.label}
+                </span>
+                <span className="shrink-0 text-[10px] font-bold tabular-nums text-[#343834] dark:text-white/80">
+                  {formatDashboardNumber(item.value)}
+                  <span className="mr-1 text-[9px] font-normal text-[#a09d94] dark:text-white/35">
+                    / {formatDashboardNumber(item.total)}
+                  </span>
+                </span>
+              </div>
+              <div
+                className="h-1.5 overflow-hidden bg-[#e9e6df] dark:bg-white/10"
+                role="progressbar"
+                aria-label={item.label}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={percentage}
+              >
+                <div
+                  className={`h-full ${item.color}`}
+                  style={{ width: `${percentage}%` }}
+                />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      <Link
+        href="/admin/groups"
+        className="mt-6 inline-flex items-center gap-2 border-t border-[#e8e4dc] pt-4 text-[10px] font-bold text-[#e95120] hover:text-[#bd3c13] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#ff5a1f] dark:border-white/10 dark:text-[#ff8058]"
+      >
+        مدیریت دسته‌بندی‌ها
+        <AppIcon name="arrow" size={13} />
+      </Link>
     </article>
   );
 }
