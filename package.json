@@ -11,7 +11,8 @@
     "migrate:product-categories": "node --env-file-if-exists=.env.local --experimental-strip-types scripts/migrate-product-categories.mjs",
     "migrate:product-brands": "node --env-file-if-exists=.env.local --experimental-strip-types scripts/migrate-product-brands.mjs",
     "migrate:product-attributes": "node --env-file-if-exists=.env.local --experimental-strip-types scripts/migrate-product-attributes.mjs",
-    "migrate:product-attribute-values": "node --env-file-if-exists=.env.local --experimental-strip-types scripts/migrate-product-attribute-values.mjs"
+    "migrate:product-attribute-values": "node --env-file-if-exists=.env.local --experimental-strip-types scripts/migrate-product-attribute-values.mjs",
+    "migrate:inventory": "node --env-file-if-exists=.env.local --experimental-strip-types scripts/migrate-inventory.mjs"
   },
   "dependencies": {
     "mongoose": "^9.11.4",
