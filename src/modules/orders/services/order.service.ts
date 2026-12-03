@@ -366,7 +366,7 @@ export async function getAdminOrders(options: AdminOrderFilters) {
           monthlySales: {
             $sum: {
               $cond: [
-                { $and: [{ $gte: ['$createdAt', monthStart] }, { $eq: ['$payment.status', 'paid'] }, { $nin: ['$status', ['cancelled', 'refunded']] }] },
+                { $and: [{ $gte: ['$createdAt', monthStart] }, { $eq: ['$payment.status', 'paid'] }, { $not: [{ $in: ['$status', ['cancelled', 'refunded']] }] }] },
                 '$total',
                 0,
               ],
