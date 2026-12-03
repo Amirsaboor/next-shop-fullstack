@@ -308,6 +308,7 @@ export async function getAdminOrders(options: AdminOrderFilters) {
     const searchConditions: Record<string, unknown>[] = [
       { orderNumber: expression },
       { 'shippingAddress.mobile': expression },
+      { 'shippingAddress.recipientName': expression },
       { 'items.productCode': expression },
       { 'items.name': expression },
     ];
