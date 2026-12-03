@@ -29,7 +29,7 @@ export default function DashboardStatCards({ stats }: DashboardStatCardsProps) {
     {
       title: 'کاربران ثبت‌شده',
       value: stats.users.total,
-      note: 'حساب‌های فعال در فهرست کاربران',
+      note: 'حساب‌های حذف‌نشده',
       icon: 'users',
     },
   ];
