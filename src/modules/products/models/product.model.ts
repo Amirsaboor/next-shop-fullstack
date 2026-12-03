@@ -28,7 +28,7 @@ const productVariantAttributeSchema = new Schema(
 const productAttributeSchema = new Schema(
   {
     attribute: { type: Schema.Types.ObjectId, ref: "Attribute", required: true },
-    value: { type: String, required: true, trim: true },
+    values: { type: [{ type: String, trim: true, maxlength: 100 }], required: true, default: [] },
   },
   { _id: false },
 );
