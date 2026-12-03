@@ -406,6 +406,9 @@ export async function reviewPaymentAttempt(input: {
       }
 
       const now = new Date();
+      if (attempt.methodSnapshot.type === 'cod' && order.status !== 'delivered') {
+        throw new AppError('بررسی وصول وجه پرداخت در محل پس از تحویل سفارش انجام می‌شود', 409);
+      }
       if (input.status === 'rejected') {
         attempt.status = 'rejected';
         attempt.verifiedAt = now;
