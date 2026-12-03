@@ -12,6 +12,15 @@ type MenuItem = { label: string; icon: string } & (
   | { children: MenuChild[]; href?: never; soon?: never }
 );
 
+function getPageTitle(pathname: string) {
+  if (pathname.startsWith('/admin/products')) return 'محصولات';
+  if (pathname.startsWith('/admin/groups')) return 'گروه‌ها';
+  if (pathname.startsWith('/admin/subgroups')) return 'زیرگروه‌ها';
+  if (pathname.startsWith('/admin/orders')) return 'سفارش‌ها';
+  if (pathname.startsWith('/admin/users')) return 'کاربران';
+  return 'داشبورد';
+}
+
 const menuItems: MenuItem[] = [
   { label: 'داشبورد', href: '/admin', icon: 'dashboard' },
   {
@@ -62,12 +71,7 @@ export default function AdminShell({ children }: { children: ReactNode }) {
   const sidebarWidth = collapsed ? 'lg:mr-[88px]' : 'lg:mr-[264px]';
 
   return (
-    <div className={`admin-theme relative isolate min-h-screen overflow-hidden bg-[#f5f6f8] text-[#17191d] transition-colors dark:bg-[#101216] dark:text-[#f4f5f7] ${dark ? "dark" : ""}`}>
-      <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
-        <div className="absolute -right-36 top-24 h-[430px] w-[430px] rounded-full bg-[#ff5a1f]/[0.14] blur-[105px] dark:bg-[#ff5a1f]/[0.20]" />
-        <div className="absolute left-[18%] top-[42%] h-[360px] w-[360px] rounded-full bg-[#7c8cff]/[0.09] blur-[110px] dark:bg-[#7788ff]/[0.13]" />
-        <div className="absolute bottom-[-180px] right-[34%] h-[360px] w-[360px] rounded-full bg-[#ff9b72]/[0.11] blur-[105px] dark:bg-[#ff784d]/[0.12]" />
-      </div>
+    <div className={`admin-theme relative isolate min-h-screen overflow-hidden bg-[#f3f1ec] text-[#202326] transition-colors dark:bg-[#111416] dark:text-[#f1eee8] ${dark ? "dark" : ""}`}>
       {mobileOpen && (
         <button
           type="button"
@@ -78,27 +82,10 @@ export default function AdminShell({ children }: { children: ReactNode }) {
       )}
 
       <aside
-        className={`fixed inset-y-0 right-0 z-50 flex flex-col overflow-hidden border-l backdrop-blur-[36px] transition-all duration-300 ${dark ? 'border-white/[0.18] bg-[#11151c]/[0.88] text-white shadow-2xl shadow-black/20' : 'border-[#dfe4ef]/80 bg-[#f7f8ff]/[0.88] text-[#283044] shadow-2xl shadow-[#6474a8]/[0.12]'} ${mobileOpen ? 'translate-x-0' : 'translate-x-full lg:translate-x-0'} ${collapsed ? 'w-[264px] lg:w-[88px]' : 'w-[264px]'}`}
+        className={`fixed inset-y-0 right-0 z-50 flex flex-col overflow-hidden border-l transition-all duration-300 ${dark ? 'border-white/[0.08] bg-[#191d1f] text-[#f1eee8] shadow-2xl shadow-black/30' : 'border-[#e5e0d7] bg-[#faf9f6] text-[#292c2e] shadow-xl shadow-[#5b5144]/[0.08]'} ${mobileOpen ? 'translate-x-0' : 'translate-x-full lg:translate-x-0'} ${collapsed ? 'w-[264px] lg:w-[88px]' : 'w-[264px]'}`}
       >
         <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
-        >
-          <div
-            className={`absolute -right-20 top-20 h-64 w-64 rounded-full blur-[75px] ${dark ? 'bg-[#ff5a1f]/30' : 'bg-[#ff8b62]/[0.30]'}`}
-          />
-          <div
-            className={`absolute -left-24 top-[42%] h-64 w-64 rounded-full blur-[85px] ${dark ? 'bg-[#657cff]/24' : 'bg-[#8296ff]/[0.28]'}`}
-          />
-          <div
-            className={`absolute bottom-[-90px] right-8 h-56 w-56 rounded-full blur-[75px] ${dark ? 'bg-[#ff9b72]/19' : 'bg-[#c7a4ff]/[0.24]'}`}
-          />
-          <div
-            className={`absolute inset-0 ${dark ? 'bg-gradient-to-b from-white/[0.055] via-transparent to-black/[0.10]' : 'bg-gradient-to-br from-white/[0.72] via-white/[0.18] to-[#e9edff]/[0.42]'}`}
-          />
-        </div>
-        <div
-          className={`relative z-10 flex h-[82px] shrink-0 items-center border-b ${dark ? 'border-white/[0.08]' : 'border-[#dce2f0]/80'} ${collapsed && !mobileOpen ? 'justify-center px-3' : 'justify-between px-5'}`}
+          className={`relative z-10 flex h-[82px] shrink-0 items-center border-b ${dark ? 'border-white/[0.08]' : 'border-[#e8e3da]'} ${collapsed && !mobileOpen ? 'justify-center px-3' : 'justify-between px-5'}`}
         >
           <Link href="/admin" className="flex min-w-0 items-center gap-3" title="Saboor Shop">
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] bg-[#ff5a1f] text-xl font-black shadow-lg shadow-[#ff5a1f]/20">
@@ -249,7 +236,7 @@ export default function AdminShell({ children }: { children: ReactNode }) {
         <div className="relative z-10 mt-auto p-3">
           {(!collapsed || mobileOpen) && (
             <div
-              className={`rounded-xl border p-4 ${dark ? 'border-white/10 bg-white/[0.035]' : 'border-[#dce3f2]/80 bg-white/[0.48] shadow-sm shadow-[#8794ba]/[0.08]'}`}
+              className={`rounded-xl border p-4 ${dark ? 'border-white/10 bg-white/[0.025]' : 'border-[#e8e3da] bg-[#f1eee8] shadow-sm shadow-black/[0.03]'}`}
             >
               <div className="flex items-center gap-2">
                 <span className="h-2 w-2 rounded-full bg-emerald-400" />
@@ -275,7 +262,7 @@ export default function AdminShell({ children }: { children: ReactNode }) {
       </aside>
 
       <div className={`relative z-10 min-h-screen transition-all duration-300 ${sidebarWidth}`}>
-        <header className="sticky top-0 z-30 flex h-[82px] items-center justify-between border-b border-[#e9ebef]/70 bg-white/75 px-4 backdrop-blur-2xl transition-colors dark:border-white/[0.07] dark:bg-[#171a20]/75 sm:px-7">
+        <header className="sticky top-0 z-30 flex h-[82px] items-center justify-between border-b border-[#e7e2d9] bg-[#faf9f6] px-4 transition-colors dark:border-white/[0.07] dark:bg-[#191d1f] sm:px-7">
           <div className="flex items-center gap-3">
             <button
               type="button"
@@ -286,14 +273,14 @@ export default function AdminShell({ children }: { children: ReactNode }) {
                   setMobileOpen(true);
                 }
               }}
-              className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#e8eaee]/80 bg-white/60 text-[#555d68] shadow-sm backdrop-blur-lg transition hover:border-[#ffb69c] hover:bg-[#fff5f0]/80 hover:text-[#ff5a1f] dark:border-white/10 dark:bg-white/[0.06] dark:text-white/70 dark:hover:bg-white/10"
+              className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#e5e0d7] bg-white text-[#555d68] shadow-sm transition hover:border-[#ffb69c] hover:bg-[#fff5f0]/80 hover:text-[#ff5a1f] dark:border-white/10 dark:bg-white/[0.06] dark:text-white/70 dark:hover:bg-white/10"
               aria-label={collapsed ? 'باز کردن سایدبار' : 'جمع کردن سایدبار'}
               title={collapsed ? 'باز کردن سایدبار' : 'جمع کردن سایدبار'}
             >
               <AppIcon name="menu" />
             </button>
             <div>
-              <p className="text-[14px] font-bold">داشبورد</p>
+              <p className="text-[14px] font-bold">{getPageTitle(pathname)}</p>
               <p className="mt-1 text-[10px] text-[#9298a2] dark:text-white/40">
                 خلاصه وضعیت فروشگاه شما
               </p>

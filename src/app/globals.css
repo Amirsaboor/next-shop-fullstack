@@ -54,3 +54,90 @@ button {
   color: #fff;
   background: var(--brand);
 }
+
+
+/* Admin visual system: warm editorial surfaces in light mode, quiet graphite in dark mode. */
+.admin-theme {
+  --admin-canvas: #f3f1ec;
+  --admin-surface: #faf9f6;
+  --admin-surface-raised: #ffffff;
+  --admin-border: #e7e2d9;
+  --admin-ink: #202326;
+  --admin-muted: #777a78;
+  --admin-accent: #ed5728;
+  --admin-accent-soft: #fff0e9;
+  background: var(--admin-canvas);
+  color: var(--admin-ink);
+}
+.admin-theme.dark {
+  --admin-canvas: #111416;
+  --admin-surface: #191d1f;
+  --admin-surface-raised: #202526;
+  --admin-border: #303638;
+  --admin-ink: #f1eee8;
+  --admin-muted: #a0a5a2;
+  --admin-accent: #ff7043;
+  --admin-accent-soft: #38241d;
+  background: var(--admin-canvas);
+  color: var(--admin-ink);
+}
+.admin-theme article.rounded-2xl,
+.admin-theme section.rounded-2xl {
+  border-color: var(--admin-border) !important;
+  background-color: var(--admin-surface) !important;
+  box-shadow: 0 10px 30px rgb(34 30 24 / 4%);
+  backdrop-filter: none;
+}
+.admin-theme.dark article.rounded-2xl,
+.admin-theme.dark section.rounded-2xl {
+  box-shadow: 0 12px 32px rgb(0 0 0 / 14%);
+}
+.admin-theme table thead tr {
+  background: color-mix(in srgb, var(--admin-ink) 3%, var(--admin-surface)) !important;
+}
+.admin-theme table tbody tr {
+  transition: background-color 160ms ease;
+}
+.admin-theme input,
+.admin-theme select,
+.admin-theme textarea {
+  border-color: var(--admin-border);
+  background-color: var(--admin-surface-raised);
+  color: var(--admin-ink);
+}
+.admin-theme.dark input,
+.admin-theme.dark select,
+.admin-theme.dark textarea {
+  background-color: var(--admin-surface-raised);
+}
+.admin-theme input::placeholder,
+.admin-theme textarea::placeholder {
+  color: var(--admin-muted);
+  opacity: .72;
+}
+.admin-theme input:focus,
+.admin-theme select:focus,
+.admin-theme textarea:focus {
+  border-color: var(--admin-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--admin-accent) 13%, transparent);
+}
+.admin-theme button,
+.admin-theme a {
+  transition-duration: 160ms;
+}
+.admin-theme :where(h1, h2, h3) {
+  letter-spacing: -.025em;
+}
+.admin-theme :where(th) {
+  font-weight: 600;
+}
+@media (prefers-reduced-motion: reduce) {
+  .admin-theme *,
+  .admin-theme *::before,
+  .admin-theme *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}

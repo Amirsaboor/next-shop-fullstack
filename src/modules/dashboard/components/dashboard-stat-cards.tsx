@@ -39,7 +39,7 @@ export default function DashboardStatCards({ stats }: DashboardStatCardsProps) {
       {cards.map((card, index) => (
         <article
           key={card.title}
-          className="group relative isolate overflow-hidden rounded-2xl border border-white/85 bg-white/70 p-5 shadow-[0_8px_30px_rgba(18,20,23,0.05)] backdrop-blur-2xl transition hover:-translate-y-0.5 hover:shadow-[0_12px_32px_rgba(18,20,23,0.075)] dark:border-white/10 dark:bg-[#20242c]/70"
+          className="group relative isolate overflow-hidden rounded-2xl border border-[#e8e3da] bg-[#faf9f6] p-5 shadow-[0_10px_30px_rgba(37,32,25,0.045)] transition hover:-translate-y-0.5 hover:shadow-[0_12px_32px_rgba(18,20,23,0.075)] dark:border-white/[0.08] dark:bg-[#1b2021]"
         >
           <div
             aria-hidden="true"
@@ -47,7 +47,7 @@ export default function DashboardStatCards({ stats }: DashboardStatCardsProps) {
           />
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -bottom-12 right-1/3 h-28 w-28 rounded-full bg-[#7588ff]/[0.07] blur-[42px] dark:bg-[#7588ff]/[0.12]"
+            className="pointer-events-none absolute -bottom-12 right-1/3 h-28 w-28 rounded-full bg-[#c9b9a2]/[0.12] blur-[42px] dark:bg-[#b18b6e]/[0.08]"
           />
           <div className="relative z-10 flex items-start justify-between">
             <div>
