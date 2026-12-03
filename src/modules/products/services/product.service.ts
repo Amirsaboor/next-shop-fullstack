@@ -2,6 +2,8 @@ import mongoose from 'mongoose';
 
 import { AppError } from '@/lib/errors/app-error';
 import Category from '@/modules/categories/models/category.model';
+import Brand from '@/modules/brands/models/brand.model';
+import Attribute from '@/modules/attributes/models/attribute.model';
 
 import Product from '../models/product.model';
 
@@ -26,6 +28,8 @@ export type CreateProductInput = {
   category: string;
   categories?: string[];
   brand?: string;
+  brandId?: string;
+  attributes?: { attributeId: string; value: string }[];
   images?: ProductImageInput[];
   specifications?: ProductSpecificationInput[];
   price: number;
@@ -70,6 +74,22 @@ async function validateCategories(categoryIds: string[]) {
   const count = await Category.countDocuments({ _id: { $in: uniqueIds }, isActive: true });
   if (count !== uniqueIds.length) throw new AppError('یکی از دسته‌بندی‌ها پیدا نشد یا غیرفعال است', 404);
   return uniqueIds;
+}
+
+async function validateBrandAndAttributes(brandId?: string, attributes: { attributeId: string; value: string }[] = []) {
+  if (brandId) {
+    if (!mongoose.isObjectIdOrHexString(brandId) || !(await Brand.exists({ _id: brandId, isActive: true }))) {
+      throw new AppError('برند انتخاب‌شده معتبر یا فعال نیست', 400);
+    }
+  }
+
+  for (const item of attributes) {
+    if (!mongoose.isObjectIdOrHexString(item.attributeId)) throw new AppError('شناسه ویژگی معتبر نیست', 400);
+    const attribute = await Attribute.findOne({ _id: item.attributeId, isActive: true }).select('values').lean();
+    if (!attribute || !attribute.values.includes(item.value)) {
+      throw new AppError('مقدار انتخاب‌شده برای یکی از ویژگی‌ها معتبر نیست', 400);
+    }
+  }
 }
 
 function calculateDiscountedPrice(originalPrice: number, discountPercent: number) {
@@ -205,6 +225,8 @@ export async function getProductById(id: string, includeInactive = false) {
 export async function createProduct(input: CreateProductInput) {
   const categoryIds = await validateCategories(input.categories?.length ? input.categories : [input.category]);
   const normalizedPrice = normalizePrice(input);
+  await validateBrandAndAttributes(input.brandId, input.attributes);
+  const selectedBrand = input.brandId ? await Brand.findById(input.brandId).select('name').lean() : null;
   const hasVariants = input.hasVariants ?? false;
   const variants = input.variants ?? [];
   validateVariants(hasVariants, variants);
@@ -222,7 +244,9 @@ export async function createProduct(input: CreateProductInput) {
     hasVariants,
     variants,
     slug: input.slug.toLowerCase(),
-    brand: input.brand?.trim() ?? '',
+    brand: selectedBrand?.name ?? input.brand?.trim() ?? '',
+    brandId: input.brandId ?? null,
+    attributes: input.attributes?.map((item) => ({ attribute: item.attributeId, value: item.value })) ?? [],
     tags: input.tags?.map((tag) => tag.trim()).filter(Boolean) ?? [],
     metaKeywords: input.metaKeywords?.map((keyword) => keyword.trim()).filter(Boolean) ?? [],
   });
@@ -234,6 +258,13 @@ export async function updateProduct(id: string, input: UpdateProductInput) {
   validateProductId(id);
   const existingProduct = await Product.findById(id).lean();
   if (!existingProduct) throw new AppError('محصول پیدا نشد', 404);
+
+  if (input.brandId !== undefined || input.attributes !== undefined) {
+    await validateBrandAndAttributes(input.brandId, input.attributes ?? existingProduct.attributes?.map((item: { attribute: mongoose.Types.ObjectId; value: string }) => ({
+      attributeId: String(item.attribute), value: item.value,
+    })) ?? []);
+  }
+  const selectedBrand = input.brandId ? await Brand.findById(input.brandId).select('name').lean() : null;
 
   const categoryIds = input.categories !== undefined
     ? await validateCategories(input.categories)
@@ -262,6 +293,8 @@ export async function updateProduct(id: string, input: UpdateProductInput) {
     ...input,
     ...(categoryIds ? { categories: categoryIds, category: categoryIds[0] } : {}),
     ...normalizedPrice,
+    ...(input.brandId !== undefined ? { brandId: input.brandId || null, brand: selectedBrand?.name ?? '' } : {}),
+    ...(input.attributes !== undefined ? { attributes: input.attributes.map((item) => ({ attribute: item.attributeId, value: item.value })) } : {}),
     ...(input.productCode ? { productCode: input.productCode.trim().toUpperCase() } : {}),
     ...(input.slug ? { slug: input.slug.toLowerCase() } : {}),
     ...(input.tags ? { tags: input.tags.map((tag) => tag.trim()).filter(Boolean) } : {}),
