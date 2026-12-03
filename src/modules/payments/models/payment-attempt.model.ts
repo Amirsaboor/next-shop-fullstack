@@ -40,6 +40,10 @@ export const paymentAttemptSchema = new Schema(
 paymentAttemptSchema.index({ order: 1, createdAt: -1 });
 paymentAttemptSchema.index({ status: 1, createdAt: -1 });
 paymentAttemptSchema.index(
+  { txid: 1 },
+  { unique: true, partialFilterExpression: { txid: { $type: 'string', $gt: '' } } },
+);
+paymentAttemptSchema.index(
   { idempotencyKey: 1 },
   { unique: true, partialFilterExpression: { idempotencyKey: { $type: 'string' } } },
 );
