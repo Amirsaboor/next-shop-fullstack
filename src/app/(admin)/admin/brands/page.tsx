@@ -82,10 +82,19 @@ export default function BrandsPage() {
     </section>
     <section className="overflow-hidden rounded-2xl border border-[#e9ebef] bg-white dark:border-white/10 dark:bg-[#20242c]">
       <div className="flex items-center justify-between border-b border-[#edf0f3] px-5 py-4 dark:border-white/10"><h2 className="text-sm font-bold text-[#303740] dark:text-white">فهرست برندها</h2><span className="text-[10px] text-[#9299a3]">{brands.length} برند</span></div>
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 border-b border-[#edf0f3] bg-[#f7f8fa] px-5 py-3 text-[10px] font-semibold text-[#9299a3] dark:border-white/10 dark:bg-white/[0.03]"><span>برند و شناسه</span><span>عملیات</span></div>
-      {loading ? <div className="space-y-3 p-5">{Array.from({ length: 4 }).map((_, i) => <div key={i} className="h-12 animate-pulse rounded-lg bg-[#f0f1f3] dark:bg-white/[0.05]" />)}</div>
-        : brands.length === 0 ? <p className="p-12 text-center text-xs text-[#9299a3]">هنوز برندی ثبت نشده است.</p>
-        : <div className="divide-y divide-[#edf0f3] dark:divide-white/[0.06]">{brands.map((brand) => <div key={brand._id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-5 py-4"><div className="min-w-0"><p className="text-xs font-bold text-[#303740] dark:text-white">{brand.name}</p><p className="mt-1 truncate font-mono text-[10px] text-[#9299a3]" dir="ltr">{brand.slug}</p></div><div className="flex items-center gap-2"><span className={brand.isActive ? 'hidden text-[10px] text-emerald-600 sm:inline' : 'hidden text-[10px] text-[#9299a3] sm:inline'}>{brand.isActive ? 'فعال' : 'غیرفعال'}</span><button type="button" onClick={() => openEdit(brand)} className="rounded-lg border border-[#e7e9ed] px-3 py-2 text-[10px] dark:border-white/10">ویرایش</button><button type="button" onClick={() => void toggle(brand)} className="rounded-lg border border-[#e7e9ed] px-3 py-2 text-[10px] dark:border-white/10">{brand.isActive ? 'غیرفعال‌سازی' : 'فعال‌سازی'}</button></div></div>)}</div>}
+      <div className="overflow-x-auto">
+        <div className="min-w-[700px]">
+          <div className="grid grid-cols-[minmax(160px,1.2fr)_minmax(150px,1fr)_minmax(110px,.7fr)_minmax(190px,auto)] items-center gap-4 border-b border-[#edf0f3] bg-[#f7f8fa] px-5 py-3 text-[10px] font-semibold text-[#9299a3] dark:border-white/10 dark:bg-white/[0.03]"><span>نام برند</span><span>شناسه برند</span><span>وضعیت</span><span>عملیات</span></div>
+          {loading ? <div className="space-y-3 p-5">{Array.from({ length: 4 }).map((_, i) => <div key={i} className="h-14 animate-pulse rounded-lg bg-[#f0f1f3] dark:bg-white/[0.05]" />)}</div>
+            : brands.length === 0 ? <p className="p-12 text-center text-xs text-[#9299a3]">هنوز برندی ثبت نشده است.</p>
+            : <div className="divide-y divide-[#edf0f3] dark:divide-white/[0.06]">{brands.map((brand) => <div key={brand._id} className="grid grid-cols-[minmax(160px,1.2fr)_minmax(150px,1fr)_minmax(110px,.7fr)_minmax(190px,auto)] items-center gap-4 px-5 py-4">
+              <p className="min-w-0 truncate text-xs font-bold text-[#303740] dark:text-white">{brand.name}</p>
+              <p className="min-w-0 truncate font-mono text-[10px] text-[#9299a3]" dir="ltr">{brand.slug}</p>
+              <div><span className={brand.isActive ? 'inline-flex rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-semibold text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300' : 'inline-flex rounded-full bg-[#f1f2f4] px-2.5 py-1 text-[10px] font-semibold text-[#777f89] dark:bg-white/[0.07] dark:text-white/60'}>{brand.isActive ? 'فعال' : 'غیرفعال'}</span></div>
+              <div className="flex items-center gap-1.5"><button type="button" onClick={() => openEdit(brand)} className="rounded-lg border border-[#e7e9ed] px-3 py-2 text-[10px] dark:border-white/10">ویرایش</button><button type="button" onClick={() => void toggle(brand)} className="rounded-lg border border-[#e7e9ed] px-3 py-2 text-[10px] dark:border-white/10">{brand.isActive ? 'غیرفعال‌سازی' : 'فعال‌سازی'}</button></div>
+            </div>)}</div>}
+        </div>
+      </div>
     </section>
     {mounted && modal && createPortal(modal, document.body)}
   </div>;
