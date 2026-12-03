@@ -10,51 +10,65 @@ export default function DashboardStatCards({ stats }: DashboardStatCardsProps) {
   const cards = [
     {
       title: 'کل محصولات',
-      value: stats.products.total,
-      note: `${formatDashboardNumber(stats.products.active)} فعال از ${formatDashboardNumber(stats.products.total)} محصول`,
+      value: formatDashboardNumber(stats.products.total),
+      note: `${formatDashboardNumber(stats.products.active)} فعال · ${formatDashboardNumber(stats.products.inactive)} غیرفعال`,
       icon: 'box',
     },
     {
       title: 'دسته‌بندی‌ها',
-      value: stats.categories.total,
+      value: formatDashboardNumber(stats.categories.total),
       note: `${formatDashboardNumber(stats.categories.active)} دسته‌بندی فعال`,
       icon: 'layers',
     },
     {
       title: 'کل سفارش‌ها',
-      value: stats.orders.total,
+      value: formatDashboardNumber(stats.orders.total),
       note: `${formatDashboardNumber(stats.orders.pendingPayment)} در انتظار پرداخت`,
       icon: 'receipt',
     },
     {
-      title: 'کاربران ثبت‌شده',
-      value: stats.users.total,
-      note: 'حساب‌های حذف‌نشده',
+      title: 'کل کاربران',
+      value: formatDashboardNumber(stats.users.total),
+      note: 'مجموع حساب‌های ثبت‌شده',
       icon: 'users',
     },
   ];
 
   return (
-    <section aria-label="آمار کلی فروشگاه" className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+    <section className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-4">
       {cards.map((card, index) => (
         <article
           key={card.title}
-          className={`relative min-w-0 border border-[#e2ded6] bg-[#faf9f6] p-4 transition-colors hover:border-[#c9c2b7] dark:border-white/10 dark:bg-[#191d1f] dark:hover:border-white/20 sm:p-5 ${index === 0 ? 'border-t-[3px] border-t-[#ff5a1f]' : 'border-t-[3px] border-t-transparent'}`}
+          className="group relative isolate overflow-hidden rounded-2xl border border-[#e8e3da] bg-[#faf9f6] p-5 shadow-[0_10px_30px_rgba(37,32,25,0.045)] transition hover:-translate-y-0.5 hover:shadow-[0_12px_32px_rgba(18,20,23,0.075)] dark:border-white/[0.08] dark:bg-[#1b2021]"
         >
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-[10px] font-semibold text-[#777a78] dark:text-white/50 sm:text-[11px]">
-              {card.title}
-            </p>
-            <span className={`flex h-8 w-8 shrink-0 items-center justify-center ${index === 0 ? 'bg-[#ffede5] text-[#ef5728] dark:bg-[#ff5a1f]/10 dark:text-[#ff8058]' : 'bg-[#eeece6] text-[#777a78] dark:bg-white/[0.06] dark:text-white/55'}`}>
-              <AppIcon name={card.icon} size={17} />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -left-8 -top-10 h-32 w-32 rounded-full bg-[#ff5a1f]/[0.10] blur-[38px] transition group-hover:scale-125 dark:bg-[#ff5a1f]/[0.16]"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -bottom-12 right-1/3 h-28 w-28 rounded-full bg-[#c9b9a2]/[0.12] blur-[42px] dark:bg-[#b18b6e]/[0.08]"
+          />
+          <div className="relative z-10 flex items-start justify-between">
+            <div>
+              <p className="text-xs font-medium text-[#7f8792] dark:text-white/50">
+                {card.title}
+              </p>
+              <p className="mt-3 text-[27px] font-extrabold tracking-tight text-[#20242a] dark:text-white">
+                {card.value}
+              </p>
+            </div>
+            <span
+              className={`flex h-11 w-11 items-center justify-center rounded-xl ${
+                index === 0
+                  ? 'bg-[#fff0e9] text-[#ff5a1f]'
+                  : 'bg-[#f2f4f7] text-[#67717e] dark:bg-white/[0.07] dark:text-white/65'
+              }`}
+            >
+              <AppIcon name={card.icon} size={21} />
             </span>
           </div>
-
-          <p className="mt-4 text-[25px] font-black leading-none tracking-tight text-[#202326] dark:text-[#f3f0e9] sm:text-[30px]">
-            {formatDashboardNumber(card.value)}
-          </p>
-
-          <p className="mt-3 min-h-4 text-[9px] leading-5 text-[#898b86] dark:text-white/40">
+          <p className="relative z-10 mt-3 border-t border-[#f0f1f3] pt-3 text-[10px] text-[#a0a6af] dark:border-white/[0.07] dark:text-white/35">
             {card.note}
           </p>
         </article>
