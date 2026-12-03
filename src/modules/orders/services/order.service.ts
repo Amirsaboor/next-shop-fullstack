@@ -345,9 +345,10 @@ export async function getAdminOrders(options: AdminOrderFilters) {
 
   const sortField = options.sortBy === 'total' ? 'total' : 'createdAt';
   const sortDirection = options.sortOrder === 'asc' ? 1 : -1;
-  const monthStart = new Date();
-  monthStart.setDate(1);
-  monthStart.setHours(0, 0, 0, 0);
+  const tehranNow = new Date(Date.now() + 210 * 60 * 1000);
+  const monthStart = new Date(
+    Date.UTC(tehranNow.getUTCFullYear(), tehranNow.getUTCMonth(), 1) - 210 * 60 * 1000,
+  );
 
   const [items, total, statsResult] = await Promise.all([
     Order.find(filter)
