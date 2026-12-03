@@ -321,6 +321,42 @@ export async function transferInventory(input: InventoryTransferInput, performed
     .lean();
 }
 
+export async function getInventoryMovements(options: {
+  page: number;
+  limit: number;
+  warehouseId?: string;
+  productId?: string;
+  type: 'all' | 'opening' | 'purchase' | 'sale' | 'reservation' | 'reservation_release' | 'transfer_in' | 'transfer_out' | 'adjustment' | 'return';
+}) {
+  const filter: Record<string, unknown> = {};
+  if (options.warehouseId) filter.warehouse = options.warehouseId;
+  if (options.productId) filter.product = options.productId;
+  if (options.type !== 'all') filter.type = options.type;
+
+  const [items, total] = await Promise.all([
+    InventoryMovement.find(filter)
+      .sort({ createdAt: -1, _id: -1 })
+      .skip((options.page - 1) * options.limit)
+      .limit(options.limit)
+      .populate('warehouse', 'name code city')
+      .populate('product', 'name productCode')
+      .populate('relatedWarehouse', 'name code')
+      .populate('performedBy', 'firstName lastName')
+      .lean(),
+    InventoryMovement.countDocuments(filter),
+  ]);
+
+  return {
+    items,
+    pagination: {
+      page: options.page,
+      limit: options.limit,
+      total,
+      totalPages: Math.ceil(total / options.limit),
+    },
+  };
+}
+
 export async function expireInventoryReservations(batchSize = 200) {
   const session = await mongoose.startSession();
   let expiredCount = 0;
