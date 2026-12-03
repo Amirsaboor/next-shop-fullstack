@@ -6,6 +6,10 @@ import { AppError } from '@/lib/errors/app-error';
 import Order from '@/modules/orders/models/order.model';
 import Product from '@/modules/products/models/product.model';
 import InventoryReservation from '@/modules/inventory/models/inventory-reservation.model';
+import PaymentMethod from '@/modules/payments/models/payment-method.model';
+import PaymentAttempt from '@/modules/payments/models/payment-attempt.model';
+import FinancialAccount from '@/modules/finance/models/financial-account.model';
+import FinancialTransaction from '@/modules/finance/models/financial-transaction.model';
 import { getPaymentProvider } from '@/modules/payments/providers/payment-provider';
 
 type ConfirmOrderPaymentInput = {
@@ -209,4 +213,232 @@ export async function confirmOrderPayment(input: ConfirmOrderPaymentInput) {
   }
 
   return confirmedOrder;
+}
+
+export async function initializeOrderPaymentWithMethod(userId: string, orderId: string, methodId: string) {
+  if (!mongoose.isObjectIdOrHexString(orderId) || !mongoose.isObjectIdOrHexString(methodId)) {
+    throw new AppError('شناسه سفارش یا روش پرداخت معتبر نیست', 400);
+  }
+  const [order, method] = await Promise.all([
+    Order.findOne({ _id: orderId, user: userId }).lean(),
+    PaymentMethod.findOne({ _id: methodId, isActive: true }).lean(),
+  ]);
+  if (!order) throw new AppError('سفارش موردنظر پیدا نشد', 404);
+  if (!method) throw new AppError('روش پرداخت انتخاب‌شده فعال نیست', 404);
+
+  const existingAttempt = await PaymentAttempt.findOne({
+    order: order._id, method: method._id, status: { $in: ['pending', 'processing'] },
+  }).sort({ createdAt: -1 }).lean();
+  if (existingAttempt) {
+    return {
+      orderId: order._id.toString(),
+      paymentAttemptId: existingAttempt._id.toString(),
+      methodType: method.type,
+      status: existingAttempt.status,
+      paymentUrl: '',
+      instructions: method.description,
+      bankTransfer: method.type === 'bank_transfer' ? method.bankTransfer : undefined,
+      crypto: method.type === 'crypto' ? method.crypto : undefined,
+      cod: method.type === 'cod' ? method.cod : undefined,
+    };
+  }
+
+  if (order.status !== 'pending_payment' || order.payment.status !== 'pending') {
+    throw new AppError('این سفارش در وضعیت قابل پرداخت نیست', 409);
+  }
+  if (method.type === 'cod' && method.cod?.maxOrderAmount != null && order.total > method.cod.maxOrderAmount) {
+    throw new AppError('مبلغ سفارش از سقف مجاز پرداخت در محل بیشتر است', 400);
+  }
+
+  let gatewayPayment: { transactionId: string; paymentUrl: string } | null = null;
+  if (method.type === 'online') {
+    gatewayPayment = await getPaymentProvider().createPayment({
+      orderId: order._id.toString(),
+      orderNumber: order.orderNumber,
+      amount: order.total,
+      currency: order.currency,
+      callbackUrl: process.env.PAYMENT_CALLBACK_URL ?? '',
+    });
+  }
+
+  const session = await mongoose.startSession();
+  let result: Record<string, unknown> | null = null;
+  try {
+    await session.withTransaction(async () => {
+      const currentOrder = await Order.findOne({
+        _id: order._id, user: userId, status: 'pending_payment', 'payment.status': 'pending',
+      }).session(session);
+      if (!currentOrder) throw new AppError('وضعیت سفارش تغییر کرده است؛ دوباره تلاش کنید', 409);
+
+      const reservations = await InventoryReservation.find({
+        order: currentOrder._id, status: 'active',
+      }).session(session);
+      const now = new Date();
+      if (reservations.some((reservation) => reservation.expiresAt <= now)) {
+        throw new AppError('مهلت رزرو موجودی سفارش به پایان رسیده است؛ سفارش را دوباره ثبت کنید', 409);
+      }
+      if (method.type === 'cod') {
+        for (const reservation of reservations) {
+          reservation.status = 'confirmed';
+          await reservation.save({ session });
+        }
+      }
+
+      const config = method.type === 'bank_transfer' ? method.bankTransfer :
+        method.type === 'crypto' ? method.crypto :
+        method.type === 'online' ? method.online : method.cod;
+      const gatewayTransactionId = gatewayPayment?.transactionId ?? '';
+      const [attempt] = await PaymentAttempt.create([{
+        order: currentOrder._id,
+        method: method._id,
+        methodSnapshot: { name: method.name, code: method.code, type: method.type, config: config ?? {} },
+        amount: mongoose.Types.Decimal128.fromString(String(order.total)),
+        currency: order.currency,
+        status: method.type === 'online' ? 'processing' : 'pending',
+        gatewayTransactionId,
+      }], { session });
+
+      currentOrder.payment.provider = method.code;
+      currentOrder.payment.transactionId = gatewayTransactionId || attempt._id.toString();
+      if (method.type === 'cod') currentOrder.status = 'processing';
+      await currentOrder.save({ session });
+
+      result = {
+        orderId: currentOrder._id.toString(),
+        paymentAttemptId: attempt._id.toString(),
+        methodType: method.type,
+        status: attempt.status,
+        paymentUrl: gatewayPayment?.paymentUrl ?? '',
+        instructions: method.description,
+        bankTransfer: method.type === 'bank_transfer' ? method.bankTransfer : undefined,
+        crypto: method.type === 'crypto' ? method.crypto : undefined,
+        cod: method.type === 'cod' ? method.cod : undefined,
+      };
+    });
+  } finally {
+    await session.endSession();
+  }
+  if (!result) throw new AppError('ایجاد درخواست پرداخت انجام نشد', 500);
+  return result;
+}
+
+export async function submitCryptoPayment(userId: string, attemptId: string, input: { txid: string; network: string }) {
+  if (!mongoose.isObjectIdOrHexString(attemptId)) throw new AppError('شناسه پرداخت معتبر نیست', 400);
+  const attempt = await PaymentAttempt.findById(attemptId);
+  if (!attempt) throw new AppError('درخواست پرداخت پیدا نشد', 404);
+  if (attempt.methodSnapshot.type !== 'crypto') throw new AppError('این درخواست پرداخت مربوط به انتقال رمزارز نیست', 400);
+  const order = await Order.findOne({ _id: attempt.order, user: userId }).select('_id');
+  if (!order) throw new AppError('سفارش متعلق به این حساب نیست', 404);
+  if (attempt.status !== 'pending') throw new AppError('این درخواست پرداخت دیگر قابل ویرایش نیست', 409);
+  const config = attempt.methodSnapshot.config as { network?: string };
+  if (!config.network || config.network.toUpperCase() !== input.network.toUpperCase()) {
+    throw new AppError('شبکه تراکنش با شبکه کیف پول فروشگاه یکسان نیست', 400);
+  }
+  attempt.txid = input.txid.trim();
+  attempt.network = input.network.trim().toUpperCase();
+  attempt.status = 'processing';
+  attempt.submittedAt = new Date();
+  await attempt.save();
+  return attempt;
+}
+
+export async function reviewPaymentAttempt(input: {
+  attemptId: string; status: 'paid' | 'rejected'; accountId?: string; verifiedBy: string;
+}) {
+  if (!mongoose.isObjectIdOrHexString(input.attemptId) || !mongoose.isObjectIdOrHexString(input.verifiedBy)) {
+    throw new AppError('شناسه درخواست پرداخت یا مدیر معتبر نیست', 400);
+  }
+  const session = await mongoose.startSession();
+  let result: unknown = null;
+  try {
+    await session.withTransaction(async () => {
+      const attempt = await PaymentAttempt.findById(input.attemptId).session(session);
+      if (!attempt) throw new AppError('درخواست پرداخت پیدا نشد', 404);
+      if (attempt.status === 'paid') { result = attempt.toObject(); return; }
+      if (!['pending', 'processing'].includes(attempt.status)) throw new AppError('این درخواست پرداخت قبلاً تعیین تکلیف شده است', 409);
+
+      const order = await Order.findById(attempt.order).session(session);
+      if (!order) throw new AppError('سفارش مرتبط با پرداخت پیدا نشد', 404);
+      if (order.status === 'cancelled' || order.payment.status === 'paid') {
+        throw new AppError('سفارش لغو شده یا قبلاً پرداخت شده است؛ این پرداخت قابل تأیید نیست', 409);
+      }
+
+      const now = new Date();
+      if (input.status === 'rejected') {
+        attempt.status = 'rejected';
+        attempt.verifiedAt = now;
+        attempt.verifiedBy = new mongoose.Types.ObjectId(input.verifiedBy);
+        await attempt.save({ session });
+        result = attempt.toObject();
+        return;
+      }
+
+      if (attempt.methodSnapshot.type === 'online') throw new AppError('پرداخت درگاه فقط پس از تأیید سرور به سرور درگاه قابل ثبت است', 409);
+      if (attempt.methodSnapshot.type === 'cod' && order.status !== 'delivered') {
+        throw new AppError('وصول وجه پرداخت در محل پس از تحویل سفارش ثبت می‌شود', 409);
+      }
+      if (attempt.methodSnapshot.type !== 'cod' && attempt.status !== 'processing') {
+        throw new AppError('ابتدا رسید یا شناسه تراکنش مشتری باید ثبت شود', 409);
+      }
+      if (!input.accountId || !mongoose.isObjectIdOrHexString(input.accountId)) {
+        throw new AppError('حساب مقصد دریافت وجه را انتخاب کنید', 400);
+      }
+      const account = await FinancialAccount.findOne({
+        _id: input.accountId, isActive: true, currency: attempt.currency,
+      }).session(session);
+      if (!account) throw new AppError('حساب مالی فعال با واحد پول این پرداخت پیدا نشد', 404);
+
+      if (order.status === 'pending_payment') {
+        const reservations = await InventoryReservation.find({ order: order._id, status: 'active' }).session(session);
+        if (reservations.some((reservation) => reservation.expiresAt <= now)) {
+          throw new AppError('رزرو موجودی این سفارش منقضی شده است؛ پیش از تأیید وجه باید سفارش بررسی شود', 409);
+        }
+        for (const reservation of reservations) {
+          reservation.status = 'confirmed';
+          await reservation.save({ session });
+        }
+        order.status = 'processing';
+      }
+
+      attempt.status = 'paid';
+      attempt.verifiedAt = now;
+      attempt.verifiedBy = new mongoose.Types.ObjectId(input.verifiedBy);
+      attempt.paidAt = now;
+      await attempt.save({ session });
+
+      order.payment.status = 'paid';
+      order.payment.provider = attempt.methodSnapshot.code;
+      order.payment.transactionId = attempt.gatewayTransactionId || attempt.trackingCode || attempt.txid || attempt._id.toString();
+      order.payment.paidAt = now;
+      await order.save({ session });
+
+      await PaymentAttempt.updateMany(
+        { order: order._id, _id: { $ne: attempt._id }, status: { $in: ['pending', 'processing'] } },
+        { $set: { status: 'rejected', verifiedAt: now, verifiedBy: new mongoose.Types.ObjectId(input.verifiedBy) } },
+        { session },
+      );
+
+      await FinancialTransaction.create([{
+        account: account._id,
+        type: 'income',
+        amount: attempt.amount,
+        currency: attempt.currency,
+        status: 'confirmed',
+        category: 'دریافت سفارش',
+        referenceType: 'payment',
+        referenceId: attempt._id,
+        idempotencyKey: 'payment-attempt:' + attempt._id.toString(),
+        note: 'دریافت وجه سفارش ' + order.orderNumber,
+        occurredAt: now,
+        confirmedAt: now,
+        createdBy: new mongoose.Types.ObjectId(input.verifiedBy),
+      }], { session });
+
+      result = attempt.toObject();
+    });
+  } finally {
+    await session.endSession();
+  }
+  if (!result) throw new AppError('تعیین تکلیف پرداخت انجام نشد', 500);
+  return result;
 }

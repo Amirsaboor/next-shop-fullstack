@@ -4,7 +4,7 @@ import { connectToDatabase } from '@/lib/db/connect';
 import { handleApiError } from '@/lib/api/handle-api-error';
 import { requireUser } from '@/lib/auth/require-user';
 import { initializePaymentSchema } from '@/lib/validations/payment.schema';
-import { initializeOrderPayment } from '@/modules/payments/services/payment.service';
+import { initializeOrderPaymentWithMethod } from '@/modules/payments/services/payment.service';
 
 export async function POST(request: Request) {
   try {
@@ -24,7 +24,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const payment = await initializeOrderPayment(userId, validation.data.orderId);
+    const payment = await initializeOrderPaymentWithMethod(userId, validation.data.orderId, validation.data.methodId);
 
     return NextResponse.json({
       success: true,

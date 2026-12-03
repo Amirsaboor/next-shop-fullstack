@@ -23,6 +23,7 @@ function getPageTitle(pathname: string) {
   if (pathname.startsWith('/admin/inventory')) return 'موجودی کالا';
   if (pathname.startsWith('/admin/payment-methods')) return 'روش‌های پرداخت';
   if (pathname.startsWith('/admin/finance')) return 'مدیریت مالی';
+  if (pathname.startsWith('/admin/payments')) return 'بررسی پرداخت‌ها';
   if (pathname.startsWith('/admin/users')) return 'کاربران';
   return 'داشبورد';
 }
@@ -45,6 +46,7 @@ const menuItems: MenuItem[] = [
   { label: 'موجودی کالا', href: '/admin/inventory', icon: 'package' },
   { label: 'روش‌های پرداخت', href: '/admin/payment-methods', icon: 'layers' },
   { label: 'مدیریت مالی', href: '/admin/finance', icon: 'activity' },
+  { label: 'بررسی پرداخت‌ها', href: '/admin/payments', icon: 'layers' },
   { label: 'کاربران', href: '/admin/users', icon: 'users' },
 ];
 
