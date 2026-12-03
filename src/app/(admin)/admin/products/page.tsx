@@ -287,9 +287,10 @@ export default function ProductsPage({ editorOnly = false, editorProductId, onEd
 
   if (editorOnly) {
     return <div dir="rtl" className="space-y-4">
-      {error && <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-600 dark:border-rose-500/20 dark:bg-rose-500/10">{error}</div>}
+      {error && <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-600 dark:border-rose-500/20 dark:bg-rose-500/10"><p>{error}</p><button type="button" onClick={close} className="mt-3 font-bold text-[#ff5a1f]">بازگشت به جزئیات محصول</button></div>}
       {detailsLoading && !mode && <div className="h-72 animate-pulse rounded-2xl bg-[#eceef1] dark:bg-white/[0.06]" />}
       {mounted && modal}
+      {mounted && quickAttributeModal && createPortal(quickAttributeModal, document.body)}
     </div>;
   }
 
