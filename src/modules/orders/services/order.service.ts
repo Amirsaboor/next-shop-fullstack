@@ -253,42 +253,136 @@ export async function getUserOrderById(userId: string, orderId: string) {
 }
 
 
+import User from '@/modules/users/models/user.model';
+
+
 const adminOrderStatuses = ['processing', 'shipped', 'delivered', 'cancelled'] as const;
 export type AdminOrderStatus = (typeof adminOrderStatuses)[number];
 
-export async function getAdminOrders(options: {
+export type AdminOrderFilters = {
   page?: number;
   limit?: number;
   status?: string;
+  paymentStatus?: string;
   search?: string;
-}) {
+  dateFrom?: string;
+  dateTo?: string;
+  minTotal?: number;
+  maxTotal?: number;
+  city?: string;
+  sortBy?: 'createdAt' | 'total';
+  sortOrder?: 'asc' | 'desc';
+};
+
+export async function getAdminOrders(options: AdminOrderFilters) {
   const page = Math.max(1, Math.floor(options.page ?? 1));
   const limit = Math.min(100, Math.max(1, Math.floor(options.limit ?? 12)));
   const filter: Record<string, unknown> = {};
 
   if (options.status && options.status !== 'all') filter.status = options.status;
-  if (options.search?.trim()) {
-    const escaped = options.search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    filter.orderNumber = { $regex: escaped, $options: 'i' };
+  if (options.paymentStatus && options.paymentStatus !== 'all') {
+    filter['payment.status'] = options.paymentStatus;
   }
 
-  const [items, total] = await Promise.all([
+  if (options.search?.trim()) {
+    const search = options.search.trim();
+    const escaped = search.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&');
+    const expression = new RegExp(escaped, 'i');
+    const matchingUsers = await User.find({
+      $or: [
+        { firstName: expression },
+        { lastName: expression },
+        { mobile: expression },
+        { email: expression },
+      ],
+    }).select('_id').lean();
+
+    const searchConditions: Record<string, unknown>[] = [
+      { orderNumber: expression },
+    ];
+    if (matchingUsers.length) {
+      searchConditions.push({ user: { $in: matchingUsers.map((user) => user._id) } });
+    }
+    filter.$or = searchConditions;
+  }
+
+  if (options.city?.trim()) {
+    const escapedCity = options.city.trim().replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&');
+    filter.$or = [
+      ...(Array.isArray(filter.$or) ? filter.$or as Record<string, unknown>[] : []),
+      { 'shippingAddress.city': { $regex: escapedCity, $options: 'i' } },
+      { 'shippingAddress.province': { $regex: escapedCity, $options: 'i' } },
+    ];
+  }
+
+  if (options.dateFrom || options.dateTo) {
+    const createdAt: Record<string, Date> = {};
+    if (options.dateFrom) createdAt.$gte = new Date(`${options.dateFrom}T00:00:00.000Z`);
+    if (options.dateTo) createdAt.$lte = new Date(`${options.dateTo}T23:59:59.999Z`);
+    filter.createdAt = createdAt;
+  }
+
+  if (options.minTotal !== undefined || options.maxTotal !== undefined) {
+    const total: Record<string, number> = {};
+    if (options.minTotal !== undefined) total.$gte = options.minTotal;
+    if (options.maxTotal !== undefined) total.$lte = options.maxTotal;
+    filter.total = total;
+  }
+
+  const sortField = options.sortBy === 'total' ? 'total' : 'createdAt';
+  const sortDirection = options.sortOrder === 'asc' ? 1 : -1;
+  const monthStart = new Date();
+  monthStart.setDate(1);
+  monthStart.setHours(0, 0, 0, 0);
+
+  const [items, total, statsResult] = await Promise.all([
     Order.find(filter)
-      .sort({ createdAt: -1 })
+      .sort({ [sortField]: sortDirection, _id: -1 })
       .skip((page - 1) * limit)
       .limit(limit)
       .populate('user', 'firstName lastName mobile email')
       .lean(),
     Order.countDocuments(filter),
+    Order.aggregate([
+      {
+        $group: {
+          _id: null,
+          totalOrders: { $sum: 1 },
+          pendingReview: {
+            $sum: { $cond: [{ $in: ['$status', ['pending_payment', 'paid']] }, 1, 0] },
+          },
+          inProgress: {
+            $sum: { $cond: [{ $in: ['$status', ['processing', 'shipped']] }, 1, 0] },
+          },
+          monthlySales: {
+            $sum: {
+              $cond: [
+                { $and: [{ $gte: ['$createdAt', monthStart] }, { $eq: ['$payment.status', 'paid'] }] },
+                '$total',
+                0,
+              ],
+            },
+          },
+        },
+      },
+    ]),
   ]);
 
   return {
     items,
     pagination: {
-      page, limit, total,
+      page,
+      limit,
+      total,
       totalPages: Math.ceil(total / limit),
       hasNextPage: page * limit < total,
       hasPreviousPage: page > 1,
+    },
+    stats: statsResult[0] ?? {
+      totalOrders: 0,
+      pendingReview: 0,
+      inProgress: 0,
+      monthlySales: 0,
     },
   };
 }
@@ -320,7 +414,7 @@ export async function updateAdminOrderStatus(orderId: string, status: AdminOrder
     orderId,
     { $set: { status } },
     { new: true, runValidators: true },
-  ).lean();
+  ).populate('user', 'firstName lastName mobile email').lean();
 
   if (!updated) throw new AppError('سفارش موردنظر پیدا نشد', 404);
   return updated;
