@@ -1,450 +1,646 @@
 'use client';
 
 import AppIcon from '@/components/ui/AppIcon';
-
+import { useRequestClient } from '@/hooks/use-request-client';
 import Link from 'next/link';
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 
+type OrderStatus = 'pending_payment' | 'paid' | 'processing' | 'shipped' | 'delivered' | 'cancelled' | 'refunded';
+type PaymentStatus = 'pending' | 'paid' | 'failed' | 'cancelled' | 'refunded';
+type OrderUser = { _id: string; firstName: string; lastName: string; mobile: string; email: string } | null;
+type OrderItem = {
+  productCode: string;
+  name: string;
+  image: string | null;
+  quantity: number;
+  unitPrice: number;
+  lineTotal: number;
+  variant: { name: string | null; sku: string | null; attributes: { name: string; value: string }[] };
+};
 type Order = {
-  id: string;
-  customer: string;
-  mobile: string;
-  date: string;
-  items: number;
-  total: string;
-  payment: string;
-  status: string;
-  address: string;
+  _id: string;
+  orderNumber: string;
+  user: OrderUser;
+  items: OrderItem[];
+  shippingAddress: {
+    label: string; recipientName: string; mobile: string; province: string; city: string;
+    postalCode: string; address: string; plaque: string; unit: string;
+  };
+  subtotal: number; shippingCost: number; discount: number; total: number; currency: string;
+  status: OrderStatus;
+  payment: { provider: string; status: PaymentStatus; transactionId: string; paidAt: string | null };
+  customerNote: string;
+  createdAt: string;
+  updatedAt: string;
+};
+type Pagination = {
+  page: number; limit: number; total: number; totalPages: number;
+  hasNextPage: boolean; hasPreviousPage: boolean;
+};
+type OrderStats = { totalOrders: number; pendingReview: number; inProgress: number; monthlySales: number };
+type OrderFilters = {
+  search: string;
+  status: 'all' | OrderStatus;
+  paymentStatus: 'all' | PaymentStatus;
+  dateFrom: string;
+  dateTo: string;
+  minTotal: string;
+  maxTotal: string;
+  city: string;
+  sortBy: 'createdAt' | 'total';
+  sortOrder: 'asc' | 'desc';
+  limit: string;
 };
 
-const initialOrders: Order[] = [
-  {
-    id: 'NS-1405-00248',
-    customer: 'علی رضایی',
-    mobile: '0912***4821',
-    date: '۱۴۰۵/۰۸/۲۹ - ۱۸:۴۲',
-    items: 3,
-    total: '۱۲,۸۵۰,۰۰۰',
-    payment: 'پرداخت شده',
-    status: 'در حال پردازش',
-    address: 'تهران، سعادت‌آباد، خیابان سرو غربی',
-  },
-  {
-    id: 'NS-1405-00247',
-    customer: 'سارا محمدی',
-    mobile: '0935***1732',
-    date: '۱۴۰۵/۰۸/۲۹ - ۱۷:۱۵',
-    items: 1,
-    total: '۴,۲۵۰,۰۰۰',
-    payment: 'پرداخت شده',
-    status: 'تکمیل شده',
-    address: 'مشهد، بلوار وکیل‌آباد',
-  },
-  {
-    id: 'NS-1405-00246',
-    customer: 'محمد کریمی',
-    mobile: '0915***9024',
-    date: '۱۴۰۵/۰۸/۲۹ - ۱۵:۰۸',
-    items: 2,
-    total: '۸,۶۰۰,۰۰۰',
-    payment: 'در انتظار پرداخت',
-    status: 'در انتظار پرداخت',
-    address: 'اصفهان، خیابان چهارباغ بالا',
-  },
-  {
-    id: 'NS-1405-00245',
-    customer: 'نگار احمدی',
-    mobile: '0990***6214',
-    date: '۱۴۰۵/۰۸/۲۸ - ۲۱:۳۶',
-    items: 4,
-    total: '۲۱,۳۰۰,۰۰۰',
-    payment: 'پرداخت شده',
-    status: 'ارسال شده',
-    address: 'شیراز، معالی‌آباد',
-  },
-  {
-    id: 'NS-1405-00244',
-    customer: 'امیرحسین موسوی',
-    mobile: '0917***3188',
-    date: '۱۴۰۵/۰۸/۲۸ - ۱۹:۲۰',
-    items: 1,
-    total: '۱,۹۸۰,۰۰۰',
-    payment: 'ناموفق',
-    status: 'لغو شده',
-    address: 'تبریز، ولیعصر',
-  },
-  {
-    id: 'NS-1405-00243',
-    customer: 'مریم حسینی',
-    mobile: '0912***5540',
-    date: '۱۴۰۵/۰۸/۲۸ - ۱۲:۰۵',
-    items: 2,
-    total: '۶,۷۵۰,۰۰۰',
-    payment: 'پرداخت شده',
-    status: 'در حال پردازش',
-    address: 'کرج، جهانشهر',
-  },
-];
-
-const statusStyle: Record<string, string> = {
-  'تکمیل شده': 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400',
-  'در حال پردازش': 'bg-blue-50 text-blue-600 dark:bg-blue-500/10 dark:text-blue-400',
-  'ارسال شده': 'bg-violet-50 text-violet-600 dark:bg-violet-500/10 dark:text-violet-400',
-  'در انتظار پرداخت': 'bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-400',
-  'لغو شده': 'bg-rose-50 text-rose-600 dark:bg-rose-500/10 dark:text-rose-400',
+const initialFilters: OrderFilters = {
+  search: '', status: 'all', paymentStatus: 'all', dateFrom: '', dateTo: '',
+  minTotal: '', maxTotal: '', city: '', sortBy: 'createdAt', sortOrder: 'desc', limit: '12',
 };
+
+const statusLabels: Record<OrderStatus, string> = {
+  pending_payment: 'در انتظار پرداخت', paid: 'پرداخت‌شده', processing: 'در حال پردازش',
+  shipped: 'ارسال‌شده', delivered: 'تحویل‌شده', cancelled: 'لغوشده', refunded: 'مرجوع‌شده',
+};
+const paymentLabels: Record<PaymentStatus, string> = {
+  pending: 'در انتظار پرداخت', paid: 'پرداخت موفق', failed: 'ناموفق',
+  cancelled: 'لغوشده', refunded: 'مستردشده',
+};
+const statusStyles: Record<OrderStatus, string> = {
+  pending_payment: 'bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-400',
+  paid: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400',
+  processing: 'bg-blue-50 text-blue-700 dark:bg-blue-500/10 dark:text-blue-400',
+  shipped: 'bg-violet-50 text-violet-700 dark:bg-violet-500/10 dark:text-violet-400',
+  delivered: 'bg-teal-50 text-teal-700 dark:bg-teal-500/10 dark:text-teal-400',
+  cancelled: 'bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-400',
+  refunded: 'bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-white/65',
+};
+const paymentStyles: Record<PaymentStatus, string> = {
+  pending: 'bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-400',
+  paid: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400',
+  failed: 'bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-400',
+  cancelled: 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-white/60',
+  refunded: 'bg-violet-50 text-violet-700 dark:bg-violet-500/10 dark:text-violet-400',
+};
+const allowedNextStatuses: Partial<Record<OrderStatus, OrderStatus[]>> = {
+  paid: ['processing', 'cancelled'],
+  processing: ['shipped', 'cancelled'],
+  shipped: ['delivered'],
+};
+
+const formatNumber = (value: number) => new Intl.NumberFormat('fa-IR').format(value);
+const formatMoney = (value: number) => formatNumber(value) + ' تومان';
+const formatDate = (value: string) => new Intl.DateTimeFormat('fa-IR', {
+  year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit',
+}).format(new Date(value));
+const getCustomerName = (user: OrderUser) => user ? (user.firstName + ' ' + user.lastName).trim() : 'کاربر حذف‌شده';
+
+function FilterField({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <label className="flex min-w-0 flex-col gap-2 text-[10px] font-semibold text-[#737c88] dark:text-white/60">
+      {label}{children}
+    </label>
+  );
+}
+
+const inputClass = 'h-10 w-full rounded-xl border border-[#e5e8ed] bg-white px-3 text-[11px] font-normal text-[#343a43] outline-none transition focus:border-[#ff9b78] dark:border-white/10 dark:bg-[#1c2028] dark:text-white';
 
 export default function OrdersPage() {
-  const [orders] = useState(initialOrders);
-  const [search, setSearch] = useState('');
-  const [status, setStatus] = useState('همه وضعیت‌ها');
-  const [payment, setPayment] = useState('همه پرداخت‌ها');
-  const [selected, setSelected] = useState<Order | null>(null);
+  const requestClient = useRequestClient();
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [pagination, setPagination] = useState<Pagination>({
+    page: 1, limit: 12, total: 0, totalPages: 0, hasNextPage: false, hasPreviousPage: false,
+  });
+  const [stats, setStats] = useState<OrderStats>({ totalOrders: 0, pendingReview: 0, inProgress: 0, monthlySales: 0 });
+  const [filters, setFilters] = useState<OrderFilters>(initialFilters);
+  const [appliedFilters, setAppliedFilters] = useState<OrderFilters>(initialFilters);
+  const [page, setPage] = useState(1);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
+  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
+  const [detailsLoading, setDetailsLoading] = useState(false);
+  const [detailsError, setDetailsError] = useState('');
+  const [statusSaving, setStatusSaving] = useState(false);
+  const [statusError, setStatusError] = useState('');
+  const [statusSuccess, setStatusSuccess] = useState('');
+  const [isMounted, setIsMounted] = useState(false);
 
-  const filtered = useMemo(
-    () =>
-      orders.filter((order) => {
-        const matchesSearch = [order.id, order.customer, order.mobile].some((value) =>
-          value.toLowerCase().includes(search.toLowerCase()),
-        );
-        return (
-          matchesSearch &&
-          (status === 'همه وضعیت‌ها' || order.status === status) &&
-          (payment === 'همه پرداخت‌ها' || order.payment === payment)
-        );
-      }),
-    [orders, search, status, payment],
-  );
+  useEffect(() => setIsMounted(true), []);
+
+  const loadOrders = useCallback(async () => {
+    setIsLoading(true);
+    setError('');
+    const params = new URLSearchParams({
+      page: String(page),
+      limit: appliedFilters.limit,
+      status: appliedFilters.status,
+      paymentStatus: appliedFilters.paymentStatus,
+      sortBy: appliedFilters.sortBy,
+      sortOrder: appliedFilters.sortOrder,
+    });
+    const optionalParams: Record<string, string> = {
+      search: appliedFilters.search.trim(),
+      dateFrom: appliedFilters.dateFrom,
+      dateTo: appliedFilters.dateTo,
+      minTotal: appliedFilters.minTotal,
+      maxTotal: appliedFilters.maxTotal,
+      city: appliedFilters.city.trim(),
+    };
+    Object.entries(optionalParams).forEach(([key, value]) => {
+      if (value) params.set(key, value);
+    });
+
+    try {
+      const response = await requestClient<Order[]>({
+        url: '/api/admin/orders?' + params.toString(),
+        errorTitle: 'دریافت سفارش‌ها',
+      });
+      if (!response) {
+        setOrders([]);
+        setError('دریافت سفارش‌ها با مشکل مواجه شد.');
+        return;
+      }
+      setOrders(response.data ?? []);
+      setPagination(response.pagination as Pagination);
+      setStats(response.stats as OrderStats);
+    } catch (requestError) {
+      setOrders([]);
+      setError(requestError instanceof Error ? requestError.message : 'ارتباط با سرور برقرار نشد. دوباره تلاش کنید.');
+    } finally {
+      setIsLoading(false);
+    }
+  }, [requestClient, page, appliedFilters]);
+
+  useEffect(() => {
+    void loadOrders();
+  }, [loadOrders, reloadKey]);
+
+  useEffect(() => {
+    if (!selectedId) {
+      setSelectedOrder(null);
+      setDetailsError('');
+      setStatusError('');
+      setStatusSuccess('');
+      return;
+    }
+    let isCurrent = true;
+
+    async function loadDetails() {
+      setDetailsLoading(true);
+      setDetailsError('');
+      setStatusError('');
+      setStatusSuccess('');
+      try {
+        const response = await requestClient<Order>({
+          url: '/api/admin/orders/' + selectedId,
+          errorTitle: 'دریافت جزئیات سفارش',
+        });
+        if (!isCurrent) return;
+        if (!response?.data) {
+          setDetailsError('جزئیات سفارش دریافت نشد.');
+          return;
+        }
+        setSelectedOrder(response.data);
+      } catch (requestError) {
+        if (isCurrent) setDetailsError(requestError instanceof Error ? requestError.message : 'در دریافت جزئیات سفارش خطایی رخ داد.');
+      } finally {
+        if (isCurrent) setDetailsLoading(false);
+      }
+    }
+
+    void loadDetails();
+    return () => { isCurrent = false; };
+  }, [requestClient, selectedId]);
+
+  useEffect(() => {
+    if (!selectedId) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !statusSaving) setSelectedId(null);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [selectedId, statusSaving]);
+
+  const activeFilterCount = useMemo(() => [
+    appliedFilters.search,
+    appliedFilters.status !== 'all',
+    appliedFilters.paymentStatus !== 'all',
+    appliedFilters.dateFrom,
+    appliedFilters.dateTo,
+    appliedFilters.minTotal,
+    appliedFilters.maxTotal,
+    appliedFilters.city,
+  ].filter(Boolean).length, [appliedFilters]);
+
+  const applyFilters = () => {
+    if (filters.dateFrom && filters.dateTo && filters.dateFrom > filters.dateTo) {
+      setError('تاریخ شروع نمی‌تواند بعد از تاریخ پایان باشد.');
+      return;
+    }
+    if (filters.minTotal && filters.maxTotal && Number(filters.minTotal) > Number(filters.maxTotal)) {
+      setError('حداکثر مبلغ باید بیشتر از حداقل مبلغ باشد.');
+      return;
+    }
+    setError('');
+    setPage(1);
+    setAppliedFilters({ ...filters });
+  };
+
+  const clearFilters = () => {
+    setFilters(initialFilters);
+    setAppliedFilters(initialFilters);
+    setPage(1);
+    setError('');
+  };
+
+  const updateOrderStatus = async (status: OrderStatus) => {
+    if (!selectedOrder) return;
+    setStatusSaving(true);
+    setStatusError('');
+    setStatusSuccess('');
+    try {
+      const response = await requestClient<Order>({
+        method: 'patch',
+        url: '/api/admin/orders/' + selectedOrder._id,
+        data: { status },
+        errorTitle: 'تغییر وضعیت سفارش',
+      });
+      if (!response?.data) {
+        setStatusError('تغییر وضعیت سفارش انجام نشد.');
+        return;
+      }
+      setSelectedOrder((current) => current ? { ...current, ...response.data } : current);
+      setStatusSuccess('وضعیت سفارش با موفقیت به‌روزرسانی شد.');
+      setReloadKey((current) => current + 1);
+    } catch (requestError) {
+      setStatusError(requestError instanceof Error ? requestError.message : 'تغییر وضعیت سفارش با خطا مواجه شد.');
+    } finally {
+      setStatusSaving(false);
+    }
+  };
+
+  const closeModal = () => {
+    if (!statusSaving) setSelectedId(null);
+  };
+
+  const statsCards = [
+    { label: 'کل سفارش‌ها', value: formatNumber(stats.totalOrders), note: 'تمام سفارش‌های ثبت‌شده', icon: 'file', tone: 'bg-[#fff0e9] text-[#ff5a1f]' },
+    { label: 'نیازمند بررسی', value: formatNumber(stats.pendingReview), note: 'در انتظار پرداخت یا شروع پردازش', icon: 'clock', tone: 'bg-amber-50 text-amber-600' },
+    { label: 'در جریان ارسال', value: formatNumber(stats.inProgress), note: 'در حال پردازش یا ارسال', icon: 'truck', tone: 'bg-blue-50 text-blue-600' },
+    { label: 'فروش ماه جاری', value: formatMoney(stats.monthlySales), note: 'سفارش‌های دارای پرداخت موفق', icon: 'trending-up', tone: 'bg-emerald-50 text-emerald-600' },
+  ];
 
   return (
     <div className="space-y-6" dir="rtl">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="mb-2 flex items-center gap-2 text-[11px] text-[#9299a3] dark:text-white/40">
-            <Link href="/admin" className="hover:text-[#ff5a1f]">
-              داشبورد
-            </Link>
-            <span>/</span>
-            <span className="text-[#ff5a1f]">سفارش‌ها</span>
+            <Link href="/admin" className="hover:text-[#ff5a1f]">داشبورد</Link>
+            <span>/</span><span className="text-[#ff5a1f]">سفارش‌ها</span>
           </div>
-          <h1 className="text-2xl font-extrabold text-[#17191d] dark:text-white">
-            مدیریت سفارش‌ها
-          </h1>
-          <p className="mt-2 text-xs text-[#8d949e] dark:text-white/45">
-            پیگیری سفارش‌ها، وضعیت پرداخت و روند ارسال کالاها.
-          </p>
+          <h1 className="text-2xl font-extrabold text-[#17191d] dark:text-white">مدیریت سفارش‌ها</h1>
+          <p className="mt-2 text-xs text-[#8d949e] dark:text-white/45">پیگیری سفارش‌ها، پرداخت، اطلاعات مشتری و وضعیت ارسال.</p>
         </div>
-        <div className="flex items-center gap-2 self-start">
-          <button
-            type="button"
-            className="inline-flex h-10 items-center gap-2 rounded-xl border border-[#e8eaee] bg-white/70 px-4 text-[11px] font-semibold text-[#657080] transition hover:border-[#ffb69c] dark:border-white/10 dark:bg-white/[0.04] dark:text-white/65"
-          >
-            <AppIcon name="download" size={15} /> دریافت گزارش
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => setReloadKey((current) => current + 1)}
+          className="inline-flex h-10 items-center justify-center gap-2 self-start rounded-xl border border-[#e8eaee] bg-white/70 px-4 text-[11px] font-semibold text-[#657080] transition hover:border-[#ffb69c] dark:border-white/10 dark:bg-white/[0.04] dark:text-white/65"
+        >
+          <AppIcon name="refresh-cw" size={14} /> بروزرسانی
+        </button>
       </div>
 
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        {[
-          {
-            label: 'کل سفارش‌ها',
-            value: '۲۴۸',
-            note: 'از ابتدای فعالیت',
-            icon: 'file',
-            tone: 'bg-[#fff0e9] text-[#ff5a1f]',
-          },
-          {
-            label: 'در انتظار بررسی',
-            value: '۱۸',
-            note: 'نیازمند پیگیری',
-            icon: 'clock',
-            tone: 'bg-amber-50 text-amber-600',
-          },
-          {
-            label: 'در حال ارسال',
-            value: '۳۲',
-            note: 'سفارش‌های فعال',
-            icon: 'truck',
-            tone: 'bg-blue-50 text-blue-600',
-          },
-          {
-            label: 'فروش این ماه',
-            value: '۱۸۶,۴۰۰,۰۰۰',
-            note: 'تومان · اطلاعات نمونه',
-            icon: 'trending-up',
-            tone: 'bg-emerald-50 text-emerald-600',
-          },
-        ].map((card) => (
-          <div
-            key={card.label}
-            className="rounded-2xl border border-white/85 bg-white/70 p-4 shadow-sm backdrop-blur-xl dark:border-white/10 dark:bg-[#20242c]/70 sm:p-5"
-          >
-            <div className="flex items-center justify-between">
+        {statsCards.map((card) => (
+          <div key={card.label} className="rounded-2xl border border-white/85 bg-white/70 p-4 shadow-sm dark:border-white/10 dark:bg-[#20242c]/70 sm:p-5">
+            <div className="flex items-center justify-between gap-2">
               <p className="text-[10px] text-[#9299a3] dark:text-white/45">{card.label}</p>
-              <span
-                className={`flex h-9 w-9 items-center justify-center rounded-xl text-lg ${card.tone}`}
-              >
+              <span className={'flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ' + card.tone}>
                 <AppIcon name={card.icon} size={18} />
               </span>
             </div>
-            <strong className="mt-3 block text-xl font-extrabold tracking-tight text-[#252a31] dark:text-white sm:text-2xl">
-              {card.value}
-            </strong>
+            <strong className="mt-3 block break-words text-xl font-extrabold tracking-tight text-[#252a31] dark:text-white sm:text-2xl">{card.value}</strong>
             <p className="mt-1 text-[9px] text-[#a0a6af] dark:text-white/35">{card.note}</p>
           </div>
         ))}
       </div>
 
-      <section className="rounded-2xl border border-white/85 bg-white/70 p-4 shadow-[0_8px_30px_rgba(18,20,23,.045)] backdrop-blur-2xl dark:border-white/10 dark:bg-[#20242c]/70 sm:p-5">
+      <section className="rounded-2xl border border-white/85 bg-white/70 p-4 shadow-[0_8px_30px_rgba(18,20,23,.045)] dark:border-white/10 dark:bg-[#20242c]/70 sm:p-5">
         <div className="mb-5 flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
           <div>
             <h2 className="text-sm font-bold text-[#252a31] dark:text-white">فهرست سفارش‌ها</h2>
-            <p className="mt-1 text-[10px] text-[#9299a3] dark:text-white/40">
-              برای مشاهده اطلاعات کامل، روی هر سفارش کلیک کنید.
-            </p>
+            <p className="mt-1 text-[10px] text-[#9299a3] dark:text-white/40">جست‌وجو در اطلاعات سفارش و مشتری، سپس اعمال فیلترهای ترکیبی.</p>
           </div>
-          <div className="grid gap-2 sm:grid-cols-2 xl:flex">
-            <div className="relative">
-              <AppIcon name="search" size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#9aa1ad]" />
-              <input
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="شماره سفارش، نام یا موبایل..."
-                className="h-10 w-full rounded-xl border border-[#e8eaee] bg-white/75 pr-9 pl-3 text-[10px] outline-none transition focus:border-[#ff9b78] dark:border-white/10 dark:bg-white/[0.04] dark:text-white sm:w-64"
-              />
-            </div>
-            <select
-              value={status}
-              onChange={(event) => setStatus(event.target.value)}
-              className="h-10 rounded-xl border border-[#e8eaee] bg-white/75 px-3 text-[10px] text-[#69717d] outline-none dark:border-white/10 dark:bg-[#20242c] dark:text-white"
-            >
-              <option>همه وضعیت‌ها</option>
-              {Object.keys(statusStyle).map((value) => (
-                <option key={value}>{value}</option>
-              ))}
-            </select>
-            <select
-              value={payment}
-              onChange={(event) => setPayment(event.target.value)}
-              className="h-10 rounded-xl border border-[#e8eaee] bg-white/75 px-3 text-[10px] text-[#69717d] outline-none dark:border-white/10 dark:bg-[#20242c] dark:text-white"
-            >
-              <option>همه پرداخت‌ها</option>
-              <option>پرداخت شده</option>
-              <option>در انتظار پرداخت</option>
-              <option>ناموفق</option>
-            </select>
+          <div className="flex flex-wrap items-center gap-2">
+            {activeFilterCount > 0 && (
+              <span className="rounded-lg bg-[#fff0e9] px-2.5 py-2 text-[10px] font-semibold text-[#e9511c] dark:bg-[#ff5a1f]/10 dark:text-[#ff8b62]">
+                {formatNumber(activeFilterCount)} فیلتر فعال
+              </span>
+            )}
             <button
               type="button"
-              onClick={() => {
-                setSearch('');
-                setStatus('همه وضعیت‌ها');
-                setPayment('همه پرداخت‌ها');
-              }}
-              className="h-10 rounded-xl bg-[#252a31] px-4 text-[10px] font-semibold text-white transition hover:bg-[#11151c] dark:bg-white/10 dark:hover:bg-white/15"
+              onClick={() => setShowAdvancedFilters((current) => !current)}
+              className="inline-flex h-10 items-center gap-2 rounded-xl border border-[#e8eaee] px-3 text-[10px] font-semibold text-[#657080] transition hover:border-[#ffb69c] dark:border-white/10 dark:text-white/65"
             >
-              پاک‌سازی
+              <AppIcon name="sliders-horizontal" size={14} />
+              فیلترهای پیشرفته
+              <AppIcon name={showAdvancedFilters ? 'chevron-up' : 'chevron-down'} size={13} />
             </button>
           </div>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[900px] border-separate border-spacing-0 text-right">
+        <div className="grid gap-2 sm:grid-cols-[minmax(220px,1fr)_180px_180px]">
+          <div className="relative">
+            <AppIcon name="search" size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#9aa1ad]" />
+            <input
+              value={filters.search}
+              onChange={(event) => setFilters((current) => ({ ...current, search: event.target.value }))}
+              onKeyDown={(event) => { if (event.key === 'Enter') applyFilters(); }}
+              placeholder="شماره سفارش، نام، موبایل یا ایمیل مشتری..."
+              className={inputClass + ' pr-9'}
+            />
+          </div>
+          <select
+            value={filters.status}
+            onChange={(event) => setFilters((current) => ({ ...current, status: event.target.value as OrderFilters['status'] }))}
+            className={inputClass}
+          >
+            <option value="all">همه وضعیت‌های سفارش</option>
+            {Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+          <select
+            value={filters.paymentStatus}
+            onChange={(event) => setFilters((current) => ({ ...current, paymentStatus: event.target.value as OrderFilters['paymentStatus'] }))}
+            className={inputClass}
+          >
+            <option value="all">همه وضعیت‌های پرداخت</option>
+            {Object.entries(paymentLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </div>
+
+        {showAdvancedFilters && (
+          <div className="mt-4 border-t border-[#edf0f3] pt-4 dark:border-white/10">
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              <FilterField label="از تاریخ">
+                <input type="date" value={filters.dateFrom} max={filters.dateTo || undefined} onChange={(event) => setFilters((current) => ({ ...current, dateFrom: event.target.value }))} className={inputClass} />
+              </FilterField>
+              <FilterField label="تا تاریخ">
+                <input type="date" value={filters.dateTo} min={filters.dateFrom || undefined} onChange={(event) => setFilters((current) => ({ ...current, dateTo: event.target.value }))} className={inputClass} />
+              </FilterField>
+              <FilterField label="حداقل مبلغ (تومان)">
+                <input type="number" min="0" inputMode="numeric" value={filters.minTotal} onChange={(event) => setFilters((current) => ({ ...current, minTotal: event.target.value }))} placeholder="مثلاً ۱۰۰۰۰۰۰" className={inputClass} />
+              </FilterField>
+              <FilterField label="حداکثر مبلغ (تومان)">
+                <input type="number" min="0" inputMode="numeric" value={filters.maxTotal} onChange={(event) => setFilters((current) => ({ ...current, maxTotal: event.target.value }))} placeholder="مثلاً ۵۰۰۰۰۰۰۰" className={inputClass} />
+              </FilterField>
+              <FilterField label="شهر یا استان مقصد">
+                <input value={filters.city} onChange={(event) => setFilters((current) => ({ ...current, city: event.target.value }))} placeholder="مثلاً تهران یا خراسان رضوی" className={inputClass} />
+              </FilterField>
+              <FilterField label="مرتب‌سازی بر اساس">
+                <select value={filters.sortBy} onChange={(event) => setFilters((current) => ({ ...current, sortBy: event.target.value as OrderFilters['sortBy'] }))} className={inputClass}>
+                  <option value="createdAt">تاریخ ثبت</option><option value="total">مبلغ سفارش</option>
+                </select>
+              </FilterField>
+              <FilterField label="ترتیب نمایش">
+                <select value={filters.sortOrder} onChange={(event) => setFilters((current) => ({ ...current, sortOrder: event.target.value as OrderFilters['sortOrder'] }))} className={inputClass}>
+                  <option value="desc">نزولی</option><option value="asc">صعودی</option>
+                </select>
+              </FilterField>
+              <FilterField label="تعداد در هر صفحه">
+                <select value={filters.limit} onChange={(event) => setFilters((current) => ({ ...current, limit: event.target.value }))} className={inputClass}>
+                  <option value="12">۱۲ سفارش</option><option value="24">۲۴ سفارش</option><option value="50">۵۰ سفارش</option>
+                </select>
+              </FilterField>
+            </div>
+          </div>
+        )}
+
+        <div className="mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-[#edf0f3] pt-4 dark:border-white/10">
+          <button type="button" onClick={clearFilters} className="h-10 rounded-xl px-4 text-[10px] font-semibold text-[#737c88] transition hover:bg-black/[0.04] dark:text-white/60 dark:hover:bg-white/[0.06]">پاک‌سازی فیلترها</button>
+          <button type="button" onClick={applyFilters} className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#ff5a1f] px-5 text-[10px] font-bold text-white transition hover:bg-[#ed4d16]">
+            <AppIcon name="filter" size={14} /> اعمال فیلترها
+          </button>
+        </div>
+
+        {error && (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-rose-50 p-3 text-[10px] text-rose-600 dark:bg-rose-500/10 dark:text-rose-400">
+            <span>{error}</span>
+            <button type="button" onClick={() => setReloadKey((current) => current + 1)} className="font-bold underline">تلاش مجدد</button>
+          </div>
+        )}
+
+        <div className="mt-5 overflow-x-auto">
+          <table className="w-full min-w-[980px] border-separate border-spacing-0 text-right">
             <thead>
               <tr className="bg-[#f7f8fa] text-[10px] text-[#9299a3] dark:bg-white/[0.035] dark:text-white/40">
-                {[
-                  'شماره سفارش',
-                  'مشتری',
-                  'تاریخ ثبت',
-                  'اقلام',
-                  'مبلغ کل',
-                  'پرداخت',
-                  'وضعیت سفارش',
-                  'جزئیات',
-                ].map((label) => (
-                  <th
-                    key={label}
-                    className="border-y border-[#edf0f3] px-4 py-3 font-semibold first:rounded-r-lg last:rounded-l-lg dark:border-white/[0.06]"
-                  >
-                    {label}
-                  </th>
+                {['شماره سفارش', 'مشتری', 'تاریخ ثبت', 'اقلام', 'مبلغ کل', 'پرداخت', 'وضعیت سفارش', 'جزئیات'].map((label) => (
+                  <th key={label} className="border-y border-[#edf0f3] px-4 py-3 font-semibold first:rounded-r-lg last:rounded-l-lg dark:border-white/[0.06]">{label}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
-              {filtered.map((order) => (
-                <tr
-                  key={order.id}
-                  onClick={() => setSelected(order)}
-                  className="cursor-pointer text-[11px] transition hover:bg-[#fffaf7] dark:hover:bg-white/[0.025]"
-                >
-                  <td className="border-b border-[#f0f1f3] px-4 py-4 font-mono text-[10px] font-semibold text-[#59616c] dark:border-white/[0.06] dark:text-white/70">
-                    {order.id}
-                  </td>
-                  <td className="border-b border-[#f0f1f3] px-4 py-4 dark:border-white/[0.06]">
-                    <p className="font-bold text-[#343a43] dark:text-white/85">{order.customer}</p>
-                    <p className="mt-1 text-[9px] text-[#a0a6af]">{order.mobile}</p>
-                  </td>
-                  <td className="border-b border-[#f0f1f3] px-4 py-4 text-[10px] text-[#818995] dark:border-white/[0.06] dark:text-white/50">
-                    {order.date}
-                  </td>
-                  <td className="border-b border-[#f0f1f3] px-4 py-4 text-[#59616c] dark:border-white/[0.06] dark:text-white/65">
-                    {order.items} کالا
-                  </td>
-                  <td className="border-b border-[#f0f1f3] px-4 py-4 font-bold text-[#343a43] dark:border-white/[0.06] dark:text-white/80">
-                    {order.total}
-                    <span className="mr-1 text-[9px] font-normal text-[#a0a6af]">تومان</span>
-                  </td>
-                  <td className="border-b border-[#f0f1f3] px-4 py-4 dark:border-white/[0.06]">
-                    <span
-                      className={`rounded-full px-2.5 py-1 text-[9px] font-semibold ${order.payment === 'پرداخت شده' ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400' : order.payment === 'ناموفق' ? 'bg-rose-50 text-rose-600 dark:bg-rose-500/10 dark:text-rose-400' : 'bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-400'}`}
-                    >
-                      {order.payment}
-                    </span>
-                  </td>
-                  <td className="border-b border-[#f0f1f3] px-4 py-4 dark:border-white/[0.06]">
-                    <span
-                      className={`rounded-full px-2.5 py-1 text-[9px] font-semibold ${statusStyle[order.status]}`}
-                    >
-                      {order.status}
-                    </span>
-                  </td>
-                  <td className="border-b border-[#f0f1f3] px-4 py-4 dark:border-white/[0.06]">
-                    <button
-                      type="button"
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        setSelected(order);
-                      }}
-                      className="rounded-lg border border-[#e8eaee] px-3 py-2 text-[9px] font-semibold text-[#68717d] transition hover:border-[#ffb69c] hover:text-[#ff5a1f] dark:border-white/10 dark:text-white/60"
-                    >
-                      مشاهده
-                    </button>
-                  </td>
-                </tr>
-              ))}
+              {isLoading ? (
+                Array.from({ length: 6 }).map((_, index) => (
+                  <tr key={index}>
+                    {Array.from({ length: 8 }).map((__, cellIndex) => (
+                      <td key={cellIndex} className="border-b border-[#f0f1f3] px-4 py-4 dark:border-white/[0.06]">
+                        <div className="h-3 animate-pulse rounded bg-[#e9edf1] dark:bg-white/10" />
+                      </td>
+                    ))}
+                  </tr>
+                ))
+              ) : orders.map((order) => {
+                const itemCount = order.items.reduce((sum, item) => sum + item.quantity, 0);
+                return (
+                  <tr key={order._id} className="text-[11px] transition hover:bg-[#fffaf7] dark:hover:bg-white/[0.025]">
+                    <td className="border-b border-[#f0f1f3] px-4 py-4 font-mono text-[10px] font-semibold text-[#59616c] dark:border-white/[0.06] dark:text-white/70">{order.orderNumber}</td>
+                    <td className="border-b border-[#f0f1f3] px-4 py-4 dark:border-white/[0.06]">
+                      <p className="font-bold text-[#343a43] dark:text-white/85">{getCustomerName(order.user)}</p>
+                      <p className="mt-1 text-[9px] text-[#a0a6af]">{order.user?.mobile ?? order.shippingAddress.mobile}</p>
+                    </td>
+                    <td className="border-b border-[#f0f1f3] px-4 py-4 text-[10px] text-[#818995] dark:border-white/[0.06] dark:text-white/50">{formatDate(order.createdAt)}</td>
+                    <td className="border-b border-[#f0f1f3] px-4 py-4 text-[#59616c] dark:border-white/[0.06] dark:text-white/65">{formatNumber(itemCount)} عدد</td>
+                    <td className="border-b border-[#f0f1f3] px-4 py-4 font-bold text-[#343a43] dark:border-white/[0.06] dark:text-white/80">{formatMoney(order.total)}</td>
+                    <td className="border-b border-[#f0f1f3] px-4 py-4 dark:border-white/[0.06]">
+                      <span className={'rounded-full px-2.5 py-1 text-[9px] font-semibold ' + paymentStyles[order.payment.status]}>{paymentLabels[order.payment.status]}</span>
+                    </td>
+                    <td className="border-b border-[#f0f1f3] px-4 py-4 dark:border-white/[0.06]">
+                      <span className={'rounded-full px-2.5 py-1 text-[9px] font-semibold ' + statusStyles[order.status]}>{statusLabels[order.status]}</span>
+                    </td>
+                    <td className="border-b border-[#f0f1f3] px-4 py-4 dark:border-white/[0.06]">
+                      <button type="button" onClick={() => setSelectedId(order._id)} className="rounded-lg border border-[#e8eaee] px-3 py-2 text-[9px] font-semibold text-[#68717d] transition hover:border-[#ffb69c] hover:text-[#ff5a1f] dark:border-white/10 dark:text-white/60">مشاهده جزئیات</button>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
-          {filtered.length === 0 && (
+
+          {!isLoading && !error && orders.length === 0 && (
             <div className="py-14 text-center">
-              <AppIcon name="search" size={30} className="text-[#c4c9d1]" />
-              <p className="mt-3 text-xs font-semibold text-[#68717d] dark:text-white/60">
-                سفارشی با این مشخصات پیدا نشد.
-              </p>
-              <p className="mt-1 text-[10px] text-[#a0a6af]">
-                عبارت جست‌وجو یا فیلترها را تغییر دهید.
-              </p>
+              <AppIcon name="package-search" size={30} className="text-[#c4c9d1]" />
+              <p className="mt-3 text-xs font-semibold text-[#68717d] dark:text-white/60">سفارشی با این مشخصات پیدا نشد.</p>
+              <p className="mt-1 text-[10px] text-[#a0a6af]">فیلترها را تغییر دهید یا آن‌ها را پاک کنید.</p>
             </div>
           )}
         </div>
+
         <div className="mt-4 flex flex-col gap-3 border-t border-[#edf0f3] pt-4 text-[10px] text-[#9299a3] dark:border-white/[0.06] sm:flex-row sm:items-center sm:justify-between">
-          <span>نمایش {filtered.length} سفارش از ۲۴۸ سفارش</span>
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              className="h-8 rounded-lg border border-[#e8eaee] px-3 dark:border-white/10"
-            >
-              قبلی
-            </button>
-            <button type="button" className="h-8 w-8 rounded-lg bg-[#ff5a1f] font-bold text-white">
-              ۱
-            </button>
-            <button
-              type="button"
-              className="h-8 w-8 rounded-lg border border-[#e8eaee] dark:border-white/10"
-            >
-              ۲
-            </button>
-            <button
-              type="button"
-              className="h-8 w-8 rounded-lg border border-[#e8eaee] dark:border-white/10"
-            >
-              ۳
-            </button>
-            <button
-              type="button"
-              className="h-8 rounded-lg border border-[#e8eaee] px-3 dark:border-white/10"
-            >
-              بعدی
-            </button>
+          <span>
+            {formatNumber(pagination.total)} سفارش پیدا شد
+            {pagination.total > 0 && <> · نمایش {formatNumber((page - 1) * pagination.limit + 1)} تا {formatNumber(Math.min(page * pagination.limit, pagination.total))}</>}
+          </span>
+          <div className="flex items-center gap-2">
+            <button type="button" disabled={!pagination.hasPreviousPage || isLoading} onClick={() => setPage((current) => Math.max(1, current - 1))} className="h-9 rounded-lg border border-[#e8eaee] px-3 disabled:cursor-not-allowed disabled:opacity-40 dark:border-white/10">قبلی</button>
+            <span className="min-w-24 text-center">صفحه {formatNumber(pagination.page)} از {formatNumber(pagination.totalPages)}</span>
+            <button type="button" disabled={!pagination.hasNextPage || isLoading} onClick={() => setPage((current) => current + 1)} className="h-9 rounded-lg border border-[#e8eaee] px-3 disabled:cursor-not-allowed disabled:opacity-40 dark:border-white/10">بعدی</button>
           </div>
         </div>
       </section>
-      <p className="text-center text-[9px] text-[#a0a6af] dark:text-white/30">
-        اطلاعات این صفحه نمونه و صرفاً جهت بررسی طراحی هستند و از سرور دریافت نمی‌شوند.
-      </p>
 
-      {selected && (
-        <div
-          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-3 backdrop-blur-sm sm:p-6"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setSelected(null);
-          }}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="order-modal-title"
-            className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-white/70 bg-[#f8f9fb] p-5 text-[#17191d] shadow-2xl dark:border-white/10 dark:bg-[#1c2028] dark:text-white sm:p-7"
-          >
-            <div className="flex items-start justify-between gap-3 border-b border-[#e9ebef] pb-5 dark:border-white/10">
-              <div>
-                <p className="text-[10px] text-[#9299a3]">جزئیات سفارش</p>
-                <h2 id="order-modal-title" className="mt-2 text-lg font-extrabold">
-                  {selected.id}
-                </h2>
-                <p className="mt-1 text-[10px] text-[#9299a3]">{selected.date}</p>
+      {isMounted && selectedId && createPortal(
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/55 p-3 backdrop-blur-sm sm:p-6" onMouseDown={(event) => { if (event.target === event.currentTarget) closeModal(); }}>
+          <section role="dialog" aria-modal="true" aria-labelledby="order-modal-title" className="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-3xl border border-white/70 bg-[#f8f9fb] text-[#17191d] shadow-2xl dark:border-white/10 dark:bg-[#1c2028] dark:text-white">
+            <header className="flex shrink-0 items-start justify-between gap-3 border-b border-[#e9ebef] px-5 py-4 dark:border-white/10 sm:px-7">
+              <div className="min-w-0">
+                <p className="text-[10px] text-[#9299a3]">جزئیات و مدیریت سفارش</p>
+                <h2 id="order-modal-title" className="mt-2 break-all text-base font-extrabold sm:text-lg">{selectedOrder?.orderNumber ?? 'در حال دریافت سفارش...'}</h2>
+                {selectedOrder && <p className="mt-1 text-[10px] text-[#9299a3]">{formatDate(selectedOrder.createdAt)}</p>}
               </div>
-              <button
-                type="button"
-                onClick={() => setSelected(null)}
-                aria-label="بستن"
-                className="rounded-xl border border-[#e5e8ed] px-3 py-2 text-lg text-[#7d8591] hover:text-[#ff5a1f] dark:border-white/10"
-              >
-                ×
-              </button>
+              <button type="button" onClick={closeModal} disabled={statusSaving} aria-label="بستن پنجره" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-2xl leading-none text-[#7d8591] transition hover:bg-black/[0.05] hover:text-[#ff5a1f] disabled:opacity-40 dark:hover:bg-white/[0.07]">×</button>
+            </header>
+
+            <div className="min-h-0 flex-1 overflow-y-auto p-5 sm:p-7">
+              {detailsLoading && (
+                <div className="space-y-4">
+                  <div className="h-24 animate-pulse rounded-2xl bg-[#e9edf1] dark:bg-white/10" />
+                  <div className="h-44 animate-pulse rounded-2xl bg-[#e9edf1] dark:bg-white/10" />
+                  <div className="h-32 animate-pulse rounded-2xl bg-[#e9edf1] dark:bg-white/10" />
+                </div>
+              )}
+              {!detailsLoading && detailsError && (
+                <div className="py-12 text-center">
+                  <p className="text-xs text-rose-500">{detailsError}</p>
+                  <button type="button" onClick={() => setSelectedId(null)} className="mt-4 text-[10px] font-bold text-[#ff5a1f]">بستن</button>
+                </div>
+              )}
+
+              {!detailsLoading && !detailsError && selectedOrder && (
+                <div className="space-y-4">
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="rounded-2xl bg-white p-4 dark:bg-white/[0.045]">
+                      <p className="text-[9px] text-[#9299a3]">اطلاعات مشتری</p>
+                      <p className="mt-2 text-xs font-bold">{getCustomerName(selectedOrder.user)}</p>
+                      <p className="mt-1 text-[10px] text-[#9299a3]">{selectedOrder.user?.mobile ?? selectedOrder.shippingAddress.mobile}</p>
+                      <p className="mt-1 break-all text-[10px] text-[#9299a3]">{selectedOrder.user?.email ?? 'ایمیل ثبت نشده'}</p>
+                    </div>
+                    <div className="rounded-2xl bg-white p-4 dark:bg-white/[0.045]">
+                      <p className="text-[9px] text-[#9299a3]">وضعیت فعلی</p>
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <span className={'rounded-full px-3 py-1.5 text-[10px] font-semibold ' + statusStyles[selectedOrder.status]}>{statusLabels[selectedOrder.status]}</span>
+                        <span className={'rounded-full px-3 py-1.5 text-[10px] font-semibold ' + paymentStyles[selectedOrder.payment.status]}>{paymentLabels[selectedOrder.payment.status]}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="rounded-2xl bg-white p-4 dark:bg-white/[0.045]">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <h3 className="text-xs font-bold">تغییر وضعیت سفارش</h3>
+                        <p className="mt-1 text-[9px] text-[#9299a3]">فقط وضعیت‌های مجاز در مرحله فعلی قابل انتخاب هستند.</p>
+                      </div>
+                      <select
+                        value=""
+                        disabled={statusSaving || !(allowedNextStatuses[selectedOrder.status]?.length)}
+                        onChange={(event) => { if (event.target.value) void updateOrderStatus(event.target.value as OrderStatus); }}
+                        className="h-10 min-w-44 rounded-xl border border-[#e5e8ed] bg-white px-3 text-[10px] outline-none focus:border-[#ff9b78] disabled:opacity-50 dark:border-white/10 dark:bg-[#1c2028] dark:text-white"
+                      >
+                        <option value="">{allowedNextStatuses[selectedOrder.status]?.length ? 'انتخاب وضعیت جدید' : 'تغییر وضعیت مجاز نیست'}</option>
+                        {(allowedNextStatuses[selectedOrder.status] ?? []).map((status) => <option key={status} value={status}>{statusLabels[status]}</option>)}
+                      </select>
+                    </div>
+                    {statusSaving && <p className="mt-3 text-[10px] text-[#9299a3]">در حال ذخیره وضعیت...</p>}
+                    {statusError && <p className="mt-3 text-[10px] text-rose-500">{statusError}</p>}
+                    {statusSuccess && <p className="mt-3 text-[10px] text-emerald-600 dark:text-emerald-400">{statusSuccess}</p>}
+                  </div>
+
+                  <div className="rounded-2xl bg-white p-4 dark:bg-white/[0.045]">
+                    <h3 className="text-xs font-bold">اقلام سفارش</h3>
+                    <div className="mt-3 divide-y divide-[#edf0f3] dark:divide-white/10">
+                      {selectedOrder.items.map((item, index) => (
+                        <div key={index} className="flex flex-wrap items-start justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                          <div className="min-w-0 flex-1">
+                            <p className="text-[11px] font-bold">{item.name}</p>
+                            <p className="mt-1 text-[9px] text-[#9299a3]">
+                              کد کالا: {item.productCode}{item.variant?.name ? ' · ' + item.variant.name : ''}{item.variant?.sku ? ' · ' + item.variant.sku : ''}
+                            </p>
+                            {item.variant?.attributes?.length > 0 && (
+                              <p className="mt-1 text-[9px] text-[#9299a3]">
+                                {item.variant.attributes.map((attribute) => attribute.name + ': ' + attribute.value).join('، ')}
+                              </p>
+                            )}
+                          </div>
+                          <div className="text-left">
+                            <p className="text-[10px] font-bold">{formatMoney(item.lineTotal)}</p>
+                            <p className="mt-1 text-[9px] text-[#9299a3]">{formatNumber(item.quantity)} × {formatMoney(item.unitPrice)}</p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="rounded-2xl bg-white p-4 dark:bg-white/[0.045]">
+                      <h3 className="text-xs font-bold">نشانی تحویل</h3>
+                      <p className="mt-3 text-[10px] font-semibold">{selectedOrder.shippingAddress.recipientName}</p>
+                      <p className="mt-1 text-[10px] text-[#9299a3]">{selectedOrder.shippingAddress.mobile}</p>
+                      <p className="mt-2 text-[10px] leading-6 text-[#737c88] dark:text-white/65">{selectedOrder.shippingAddress.province}، {selectedOrder.shippingAddress.city}، {selectedOrder.shippingAddress.address}</p>
+                      <p className="mt-1 text-[9px] text-[#9299a3]">پلاک: {selectedOrder.shippingAddress.plaque || '—'} · واحد: {selectedOrder.shippingAddress.unit || '—'} · کد پستی: {selectedOrder.shippingAddress.postalCode}</p>
+                    </div>
+                    <div className="rounded-2xl bg-white p-4 dark:bg-white/[0.045]">
+                      <h3 className="text-xs font-bold">اطلاعات پرداخت</h3>
+                      <div className="mt-3 space-y-2 text-[10px]">
+                        <div className="flex justify-between gap-2"><span className="text-[#9299a3]">درگاه پرداخت</span><span>{selectedOrder.payment.provider}</span></div>
+                        <div className="flex justify-between gap-2"><span className="text-[#9299a3]">وضعیت</span><span>{paymentLabels[selectedOrder.payment.status]}</span></div>
+                        <div className="flex justify-between gap-2"><span className="text-[#9299a3]">تاریخ پرداخت</span><span>{selectedOrder.payment.paidAt ? formatDate(selectedOrder.payment.paidAt) : '—'}</span></div>
+                        <div className="border-t border-[#edf0f3] pt-2 dark:border-white/10">
+                          <p className="text-[#9299a3]">شناسه تراکنش</p>
+                          <p className="mt-1 break-all font-mono text-[9px]">{selectedOrder.payment.transactionId || 'ثبت نشده'}</p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="rounded-2xl bg-white p-4 dark:bg-white/[0.045]">
+                    <h3 className="text-xs font-bold">خلاصه مبالغ</h3>
+                    <div className="mt-3 space-y-2 text-[10px]">
+                      <div className="flex justify-between gap-2"><span className="text-[#9299a3]">جمع محصولات</span><span>{formatMoney(selectedOrder.subtotal)}</span></div>
+                      <div className="flex justify-between gap-2"><span className="text-[#9299a3]">هزینه ارسال</span><span>{formatMoney(selectedOrder.shippingCost)}</span></div>
+                      <div className="flex justify-between gap-2"><span className="text-[#9299a3]">تخفیف</span><span>{formatMoney(selectedOrder.discount)}</span></div>
+                      <div className="flex justify-between gap-2 border-t border-[#edf0f3] pt-3 text-xs font-extrabold dark:border-white/10"><span>مبلغ نهایی</span><span className="text-[#ff5a1f]">{formatMoney(selectedOrder.total)}</span></div>
+                    </div>
+                  </div>
+
+                  {selectedOrder.customerNote && (
+                    <div className="rounded-2xl bg-white p-4 dark:bg-white/[0.045]">
+                      <h3 className="text-xs font-bold">یادداشت مشتری</h3>
+                      <p className="mt-2 whitespace-pre-wrap text-[10px] leading-6 text-[#737c88] dark:text-white/65">{selectedOrder.customerNote}</p>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
-            <div className="mt-5 grid grid-cols-2 gap-3">
-              <div className="rounded-2xl bg-white p-4 dark:bg-white/[0.045]">
-                <p className="text-[9px] text-[#9299a3]">مشتری</p>
-                <p className="mt-2 text-xs font-bold">{selected.customer}</p>
-                <p className="mt-1 text-[10px] text-[#9299a3]">{selected.mobile}</p>
-              </div>
-              <div className="rounded-2xl bg-white p-4 dark:bg-white/[0.045]">
-                <p className="text-[9px] text-[#9299a3]">مبلغ سفارش</p>
-                <p className="mt-2 text-sm font-extrabold">{selected.total} تومان</p>
-                <p className="mt-1 text-[10px] text-[#9299a3]">{selected.items} قلم کالا</p>
-              </div>
-            </div>
-            <div className="mt-4 rounded-2xl bg-white p-4 dark:bg-white/[0.045]">
-              <p className="text-[10px] font-bold">وضعیت سفارش و پرداخت</p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <span
-                  className={`rounded-full px-3 py-1.5 text-[10px] font-semibold ${statusStyle[selected.status]}`}
-                >
-                  {selected.status}
-                </span>
-                <span className="rounded-full bg-slate-100 px-3 py-1.5 text-[10px] font-semibold text-slate-600 dark:bg-white/10 dark:text-white/65">
-                  {selected.payment}
-                </span>
-              </div>
-            </div>
-            <div className="mt-4 rounded-2xl bg-white p-4 dark:bg-white/[0.045]">
-              <p className="text-[10px] font-bold">نشانی تحویل</p>
-              <p className="mt-2 text-[11px] leading-7 text-[#69717d] dark:text-white/60">
-                {selected.address}
-              </p>
-            </div>
-            <div className="mt-5 flex justify-end">
-              <button
-                type="button"
-                onClick={() => setSelected(null)}
-                className="h-10 rounded-xl bg-[#252a31] px-5 text-[11px] font-semibold text-white dark:bg-white/10"
-              >
-                بستن جزئیات
-              </button>
-            </div>
-          </div>
-        </div>
+
+            <footer className="flex shrink-0 justify-end border-t border-[#e9ebef] px-5 py-3 dark:border-white/10 sm:px-7">
+              <button type="button" onClick={closeModal} disabled={statusSaving} className="h-10 rounded-xl bg-[#252a31] px-6 text-[10px] font-semibold text-white transition hover:bg-[#11151c] disabled:opacity-50 dark:bg-white/10 dark:hover:bg-white/15">بستن</button>
+            </footer>
+          </section>
+        </div>,
+        document.body,
       )}
     </div>
   );
