@@ -42,7 +42,7 @@ export default function AdminToastProvider({ children }: { children: ReactNode }
         {items.map((item) => (
           <div key={item.id} role={item.kind === 'error' ? 'alert' : 'status'} className="pointer-events-auto flex items-start gap-3 rounded-2xl border border-[#e7e2d9] bg-white p-4 text-[#202326] shadow-[0_12px_40px_rgba(20,24,28,.16)] dark:border-white/10 dark:bg-[#202526] dark:text-white">
             <span className={'mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full ' + (item.kind === 'success' ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10' : item.kind === 'error' ? 'bg-rose-50 text-rose-600 dark:bg-rose-500/10' : 'bg-[#fff0e9] text-[#ff5a1f]')}>
-              <AppIcon name={item.kind === 'success' ? 'check' : item.kind === 'error' ? 'close' : 'info'} size={15} />
+              <AppIcon name={item.kind === 'success' ? 'check-circle' : item.kind === 'error' ? 'close' : 'activity'} size={15} />
             </span>
             <div className="min-w-0 flex-1">
               <p className="text-xs font-bold">{item.title}</p>
