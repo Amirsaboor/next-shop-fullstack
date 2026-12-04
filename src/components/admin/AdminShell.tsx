@@ -1,6 +1,7 @@
 'use client';
 
 import AppIcon from '@/components/ui/AppIcon';
+import { useToast } from '@/components/admin/toast-provider';
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -59,6 +60,7 @@ const menuItems: MenuItem[] = [
 export default function AdminShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
+  const showToast = useToast();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [dark, setDark] = useState(false);
@@ -106,7 +108,9 @@ export default function AdminShell({ children }: { children: ReactNode }) {
       router.replace('/');
       router.refresh();
     } catch (error) {
-      setLogoutError(error instanceof Error ? error.message : 'خروج از حساب ناموفق بود.');
+      const message = error instanceof Error ? error.message : 'خروج از حساب ناموفق بود.';
+      setLogoutError(message);
+      showToast('error', 'خروج از حساب ناموفق بود', message);
     } finally {
       setLogoutLoading(false);
     }
