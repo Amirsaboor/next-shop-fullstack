@@ -173,7 +173,7 @@ export default function ProductsManager({ editorOnly = false, editorProductId, o
     setUploading(true); setFormError('');
     try {
       const data = new FormData(); data.append('file',file);
-      const result = await request<{url:string}>({method:'post',url:'/api/admin/products/upload',data,errorTitle:'بارگذاری تصویر'});
+      const result = await request<{url:string}>({method:'post',url:'/api/admin/products/upload',data,errorTitle:'بارگذاری تصویر',successMessage:'تصویر با موفقیت بارگذاری شد'});
       if (result?.data?.url) update('images',[...form.images,{url:result.data.url,alt:form.name,isPrimary:form.images.length===0}]);
     } catch (reason) { setFormError(reason instanceof Error ? reason.message : 'بارگذاری تصویر ناموفق بود'); }
     finally { setUploading(false); }
@@ -212,7 +212,7 @@ export default function ProductsManager({ editorOnly = false, editorProductId, o
       const result = await request<Product>({
         method:creating?'post':'patch',
         url:creating?'/api/admin/products':'/api/admin/products/'+selected?._id,
-        data:payload(!creating),errorTitle:creating?'افزودن محصول':'ویرایش محصول',
+        data:payload(!creating),errorTitle:creating?'افزودن محصول':'ویرایش محصول',successMessage:creating?'محصول جدید ثبت شد':'تغییرات محصول ذخیره شد',
       });
       if (result?.data) {
         if (creating) {
@@ -237,7 +237,7 @@ export default function ProductsManager({ editorOnly = false, editorProductId, o
   async function archive() {
     if (!selected) return;
     setSaving(true);
-    try { await request({method:'delete',url:'/api/admin/products/'+selected._id,errorTitle:'غیرفعال‌سازی محصول'}); close(); setReload((value)=>value+1); }
+    try { await request({method:'delete',url:'/api/admin/products/'+selected._id,errorTitle:'غیرفعال‌سازی محصول',successMessage:'محصول غیرفعال شد'}); close(); setReload((value)=>value+1); }
     catch (reason) { setFormError(reason instanceof Error ? reason.message : 'غیرفعال‌سازی ناموفق بود'); }
     finally { setSaving(false); }
   }
@@ -246,7 +246,7 @@ export default function ProductsManager({ editorOnly = false, editorProductId, o
     const values=[...new Set(quickAttributeValues.split(',').map((item)=>item.trim()).filter(Boolean))];
     if (!quickAttributeName.trim() || !/^[a-zA-Z0-9-]{2,120}$/.test(quickAttributeSlug) || values.length===0) { setFormError('نام، شناسه انگلیسی و حداقل یک مقدار ویژگی را وارد کنید.'); return; }
     try {
-      const result=await request<Attribute>({method:'post',url:'/api/admin/attributes',data:{name:quickAttributeName.trim(),slug:quickAttributeSlug.trim(),values,sortOrder:catalog.length+1},errorTitle:'ایجاد ویژگی'});
+      const result=await request<Attribute>({method:'post',url:'/api/admin/attributes',data:{name:quickAttributeName.trim(),slug:quickAttributeSlug.trim(),values,sortOrder:catalog.length+1},errorTitle:'ایجاد ویژگی',successMessage:'ویژگی جدید ثبت شد'});
       const createdAttribute = result?.data;
       if (!createdAttribute) {
         setFormError('ویژگی ایجاد شد اما اطلاعات آن از سرور دریافت نشد.');
