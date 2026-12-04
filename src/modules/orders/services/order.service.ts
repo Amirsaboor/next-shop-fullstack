@@ -12,6 +12,7 @@ import InventoryMovement from '@/modules/inventory/models/inventory-movement.mod
 import InventoryReservation from '@/modules/inventory/models/inventory-reservation.model';
 import Shipment from '@/modules/orders/models/shipment.model';
 import PaymentAttempt from '@/modules/payments/models/payment-attempt.model';
+import PaymentAttempt from '@/modules/payments/models/payment-attempt.model';
 import '@/modules/inventory/models/warehouse.model';
 import Product from '@/modules/products/models/product.model';
 import User from '@/modules/users/models/user.model';
@@ -689,7 +690,7 @@ export async function updateShipmentStatus(
   return getAdminOrderById(orderId);
 }
 
-export async function updateAdminOrderStatus(orderId: string, status: AdminOrderStatus) {
+export async function updateAdminOrderStatus(orderId: string, status: AdminOrderStatus, handledBy?: string) {
   if (!mongoose.isObjectIdOrHexString(orderId)) throw new AppError('شناسه سفارش معتبر نیست', 400);
 
   const session = await mongoose.startSession();
@@ -706,6 +707,9 @@ export async function updateAdminOrderStatus(orderId: string, status: AdminOrder
       };
       if (!allowedNextStatuses[order.status]?.includes(status)) {
         throw new AppError('تغییر وضعیت سفارش در این مرحله مجاز نیست', 409);
+      }
+      if (status === 'cancelled' && order.payment.status === 'paid') {
+        throw new AppError('سفارش پرداخت‌شده را نمی‌توان بدون ثبت بازپرداخت لغو کرد؛ ابتدا فرایند بازپرداخت باید تکمیل شود', 409);
       }
 
       if (status === 'shipped') {
@@ -830,6 +834,20 @@ export async function updateAdminOrderStatus(orderId: string, status: AdminOrder
           { $set: { status: 'cancelled' } },
           { session },
         );
+        await PaymentAttempt.updateMany(
+          { order: order._id, status: { $in: ['pending', 'processing'] } },
+          {
+            $set: {
+              status: 'rejected',
+              verifiedAt: new Date(),
+              ...(handledBy && mongoose.isObjectIdOrHexString(handledBy)
+                ? { verifiedBy: new mongoose.Types.ObjectId(handledBy) }
+                : {}),
+            },
+          },
+          { session },
+        );
+        order.payment.status = 'cancelled';
       }
 
       order.status = status;
