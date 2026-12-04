@@ -437,8 +437,10 @@ export default function UsersPage() {
             >
               <option value="all">همه نقش‌ها</option>
               <option value="customer">مشتری</option>
-              <option value="admin">مدیر</option>
-              <option value="super_admin">مدیر ارشد</option>
+              {canManageSuperAdmins && <>
+                <option value="admin">مدیر</option>
+                <option value="super_admin">مدیر ارشد</option>
+              </>}
             </select>
 
             <select
