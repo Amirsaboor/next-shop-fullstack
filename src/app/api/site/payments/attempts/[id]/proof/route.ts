@@ -8,6 +8,7 @@ import { handleApiError } from '@/lib/api/handle-api-error';
 import { requireUser } from '@/lib/auth/require-user';
 import Order from '@/modules/orders/models/order.model';
 import PaymentAttempt from '@/modules/payments/models/payment-attempt.model';
+import InventoryReservation from '@/modules/inventory/models/inventory-reservation.model';
 type RouteContext = { params: Promise<{ id: string }> };
 const allowedTypes = new Map([['image/jpeg','jpg'],['image/png','png'],['image/webp','webp'],['application/pdf','pdf']]);
 export async function POST(request: Request, context: RouteContext) {
@@ -24,6 +25,14 @@ export async function POST(request: Request, context: RouteContext) {
     if (!order) return NextResponse.json({ success: false, message: 'سفارش متعلق به این حساب نیست' }, { status: 404 });
     if (order.status !== 'pending_payment' || order.payment.status !== 'pending') {
       return NextResponse.json({ success: false, message: 'این سفارش در وضعیت قابل پرداخت قرار ندارد' }, { status: 409 });
+    }
+    const hasExpiredReservation = await InventoryReservation.exists({
+      order: order._id,
+      status: 'active',
+      expiresAt: { $lte: new Date() },
+    });
+    if (hasExpiredReservation) {
+      return NextResponse.json({ success: false, message: 'مهلت رزرو موجودی تمام شده است؛ امکان بارگذاری رسید برای این سفارش وجود ندارد' }, { status: 409 });
     }
     if (attempt.methodSnapshot.type !== 'bank_transfer' || attempt.status !== 'pending') {
       return NextResponse.json({ success: false, message: 'این درخواست امکان دریافت رسید جدید ندارد' }, { status: 409 });
