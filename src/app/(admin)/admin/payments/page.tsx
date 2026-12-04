@@ -45,7 +45,8 @@ export default function PaymentReviewPage(){
   if(decision==='paid'&&!accountId){setError('حساب مقصد دریافت وجه را انتخاب کنید');return;}
   setSaving(true);setError('');
   try{
-   await request({method:'patch',url:'/api/admin/payments/attempts/'+selected._id,data:{status:decision,...(decision==='paid'?{accountId}:{})},errorTitle:'بررسی پرداخت'});
+   const response=await request({method:'patch',url:'/api/admin/payments/attempts/'+selected._id,data:{status:decision,...(decision==='paid'?{accountId}:{})},errorTitle:'بررسی پرداخت'});
+   if(!response?.success)throw new Error('سرور نتیجه بررسی پرداخت را تأیید نکرد.');
    setSelected(null);showToast('success',decision==='paid'?'دریافت وجه تأیید شد':'درخواست پرداخت رد شد',decision==='paid'?'تراکنش مالی در حساب مقصد ثبت شد.':'درخواستی برای دریافت وجه ثبت نشد.');await load();
   }catch(reason){const message=reason instanceof Error?reason.message:'بررسی پرداخت ناموفق بود';setError(message);showToast('error','بررسی پرداخت ناموفق بود',message);}
   finally{setSaving(false);}
