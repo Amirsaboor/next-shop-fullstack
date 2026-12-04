@@ -116,7 +116,8 @@ export default function AdminShell({ children }: { children: ReactNode }) {
   const sidebarWidth = collapsed ? 'lg:mr-[88px]' : 'lg:mr-[264px]';
 
   return (
-    <div className={`admin-theme relative isolate min-h-screen overflow-hidden bg-[#f3f1ec] text-[#202326] transition-colors dark:bg-[#111416] dark:text-[#f1eee8] ${dark ? "dark" : ""}`}>
+    <AdminToastProvider>
+      <div className={`admin-theme relative isolate min-h-screen overflow-hidden bg-[#f3f1ec] text-[#202326] transition-colors dark:bg-[#111416] dark:text-[#f1eee8] ${dark ? "dark" : ""}`}>
       {mobileOpen && (
         <button
           type="button"
