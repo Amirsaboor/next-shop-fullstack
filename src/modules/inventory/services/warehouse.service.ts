@@ -26,11 +26,12 @@ async function assertWarehouseCanBeDeactivated(warehouseId: string) {
 }
 
 export async function listWarehouses() {
-  return Warehouse.find().sort({ priority: 1, province: 1, city: 1, name: 1 }).lean();
+  return Warehouse.find().sort({ priority: 1, createdAt: 1, name: 1 }).lean();
 }
 
 export async function createWarehouse(input: CreateWarehouseInput) {
   const code = input.code.toUpperCase();
+  const nextPriority = input.priority ?? ((await Warehouse.find().sort({ priority: -1 }).select('priority').limit(1).lean())[0]?.priority ?? 0) + 1;
   const duplicate = await Warehouse.findOne({
     $or: [{ code }, { name: input.name }],
   }).lean();
@@ -42,7 +43,7 @@ export async function createWarehouse(input: CreateWarehouseInput) {
     );
   }
 
-  return Warehouse.create({ ...input, code, priority: input.priority ?? 0 });
+  return Warehouse.create({ ...input, code, priority: nextPriority });
 }
 
 export async function updateWarehouse(warehouseId: string, input: UpdateWarehouseInput) {
