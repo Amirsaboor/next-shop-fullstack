@@ -5,6 +5,8 @@ import mongoose from 'mongoose';
 import { AppError } from '@/lib/errors/app-error';
 import FinancialAccount from '@/modules/finance/models/financial-account.model';
 import FinancialTransaction from '@/modules/finance/models/financial-transaction.model';
+import Order from '@/modules/orders/models/order.model';
+import PaymentAttempt from '@/modules/payments/models/payment-attempt.model';
 import type { FinancialAccountInput, FinancialTransactionInput } from '@/lib/validations/finance.schema';
 
 export async function listFinancialAccounts() {
@@ -31,12 +33,13 @@ export async function createFinancialTransaction(input: FinancialTransactionInpu
     type: input.type,
     amount,
     currency: input.currency,
-    status: 'confirmed',
+    status: input.status,
     category: input.category,
+    counterpartyName: input.counterpartyName ?? '',
     referenceType: 'manual',
     note: input.note,
     occurredAt: input.occurredAt ? new Date(input.occurredAt) : new Date(),
-    confirmedAt: new Date(),
+    confirmedAt: input.status === 'confirmed' ? new Date() : null,
     createdBy: createdBy && mongoose.isObjectIdOrHexString(createdBy) ? createdBy : null,
   });
 
@@ -67,11 +70,35 @@ export async function listFinancialTransactions(options: {
     FinancialTransaction.countDocuments(filter),
   ]);
 
+  const paymentIds = items
+    .filter((item) => item.referenceType === 'payment' && item.referenceId)
+    .map((item) => item.referenceId);
+  const paymentAttempts = paymentIds.length
+    ? await PaymentAttempt.find({ _id: { $in: paymentIds } })
+        .populate({ path: 'order', select: 'orderNumber user', populate: { path: 'user', select: 'firstName lastName mobile' } })
+        .lean()
+    : [];
+  const paymentById = new Map(paymentAttempts.map((attempt) => [attempt._id.toString(), attempt]));
+
   return {
-    items: items.map((item) => ({
-      ...item,
-      amount: item.amount.toString(),
-    })),
+    items: items.map((item) => {
+      const attempt = item.referenceId ? paymentById.get(item.referenceId.toString()) : undefined;
+      const relatedOrder = attempt?.order as unknown as {
+        orderNumber?: string;
+        user?: { firstName?: string; lastName?: string; mobile?: string } | null;
+      } | undefined;
+      return {
+        ...item,
+        amount: item.amount.toString(),
+        orderNumber: relatedOrder?.orderNumber ?? '',
+        customerName: relatedOrder?.user
+          ? [relatedOrder.user.firstName, relatedOrder.user.lastName].filter(Boolean).join(' ')
+          : '',
+        customerMobile: relatedOrder?.user?.mobile ?? '',
+        paymentMethodName: attempt?.methodSnapshot?.name ?? '',
+        paymentMethodType: attempt?.methodSnapshot?.type ?? '',
+      };
+    }),
     pagination: {
       page: options.page,
       limit: options.limit,
@@ -140,4 +167,72 @@ export async function getFinanceSummary() {
     ...account,
     balance: account.balance.toString(),
   }));
+}
+
+
+export async function getFinanceObligations() {
+  const [orders, payables] = await Promise.all([
+    Order.find({
+      status: { $nin: ['cancelled', 'refunded'] },
+      'payment.status': { $ne: 'paid' },
+    })
+      .sort({ createdAt: -1 })
+      .limit(100)
+      .populate('user', 'firstName lastName mobile')
+      .lean(),
+    FinancialTransaction.find({ type: 'expense', status: 'pending' })
+      .sort({ occurredAt: 1 })
+      .limit(100)
+      .populate('account', 'name type currency')
+      .lean(),
+  ]);
+
+  const orderIds = orders.map((order) => order._id);
+  const attempts = orderIds.length
+    ? await PaymentAttempt.find({ order: { $in: orderIds } }).sort({ createdAt: -1 }).lean()
+    : [];
+  const latestAttemptByOrder = new Map<string, (typeof attempts)[number]>();
+  for (const attempt of attempts) {
+    const key = attempt.order.toString();
+    if (!latestAttemptByOrder.has(key)) latestAttemptByOrder.set(key, attempt);
+  }
+
+  return {
+    receivables: orders.map((order) => {
+      const attempt = latestAttemptByOrder.get(order._id.toString());
+      const customer = order.user as unknown as { firstName?: string; lastName?: string; mobile?: string } | null;
+      return {
+        orderId: order._id.toString(),
+        orderNumber: order.orderNumber,
+        customerName: customer ? [customer.firstName, customer.lastName].filter(Boolean).join(' ') : 'کاربر حذف‌شده',
+        customerMobile: customer?.mobile ?? '',
+        amount: String(order.total),
+        currency: order.currency,
+        paymentMethod: attempt?.methodSnapshot?.name ?? 'روش پرداخت انتخاب نشده',
+        createdAt: order.createdAt,
+        status: order.status,
+      };
+    }),
+    payables: payables.map((item) => ({
+      _id: item._id.toString(),
+      counterpartyName: item.counterpartyName || 'طرف حساب ثبت نشده',
+      category: item.category,
+      amount: item.amount.toString(),
+      currency: item.currency,
+      note: item.note,
+      dueAt: item.occurredAt,
+      account: item.account,
+    })),
+  };
+}
+
+export async function settleFinancialPayable(transactionId: string, settledBy?: string) {
+  if (!mongoose.isObjectIdOrHexString(transactionId)) throw new AppError('شناسه هزینه معتبر نیست', 400);
+  const transaction = await FinancialTransaction.findOneAndUpdate(
+    { _id: transactionId, type: 'expense', status: 'pending' },
+    { $set: { status: 'confirmed', confirmedAt: new Date(), ...(settledBy && mongoose.isObjectIdOrHexString(settledBy) ? { createdBy: settledBy } : {}) } },
+    { new: true, runValidators: true },
+  );
+  if (!transaction) throw new AppError('هزینه پرداخت‌نشده پیدا نشد یا قبلاً تسویه شده است', 409);
+  return transaction;
 }
