@@ -1,5 +1,6 @@
 'use client';
 import AppIcon from '@/components/ui/AppIcon';
+import { useToast } from '@/components/admin/toast-provider';
 import ProductInventoryManager from '@/modules/products/components/product-inventory-manager';
 import ProductWizardNavigation from '@/modules/products/components/product-wizard-navigation';
 import ProductWizardFooter from '@/modules/products/components/product-wizard-footer';
@@ -63,6 +64,7 @@ export type ProductsPageProps = { editorOnly?: boolean; editorProductId?: string
 
 export default function ProductsManager({ editorOnly = false, editorProductId, onEditorCancel, onProductSaved, onInventoryChanged }: ProductsPageProps) {
   const request = useRequestClient();
+  const showToast = useToast();
   const requestId = useRef(0);
   const [products,setProducts] = useState<Product[]>([]);
   const [categories,setCategories] = useState<Category[]>([]);
@@ -197,15 +199,15 @@ export default function ProductsManager({ editorOnly = false, editorProductId, o
   async function submit(event:React.FormEvent<HTMLFormElement>) {
     event.preventDefault(); setFormError('');
     if (!form.name.trim() || !form.productCode.trim() || !form.slug.trim() || form.categories.length===0) {
-      setFormError('نام، کد، شناسه URL و حداقل یک دسته‌بندی الزامی است.'); setStep(0); return;
+      setFormError('نام، کد، شناسه URL و حداقل یک دسته‌بندی الزامی است.'); showToast('warning', 'اطلاعات محصول ناقص است', 'نام، کد، شناسه URL و حداقل یک دسته‌بندی الزامی است.'); setStep(0); return;
     }
     if (form.discountPercent !== '' && (!Number.isFinite(discount) || discount<0 || discount>100 || !form.compareAtPrice)) {
-      setFormError('برای تخفیف درصدی، قیمت قبل از تخفیف و درصدی بین صفر تا صد وارد کنید.'); setStep(1); return;
+      setFormError('برای تخفیف درصدی، قیمت قبل از تخفیف و درصدی بین صفر تا صد وارد کنید.'); showToast('warning', 'اطلاعات تخفیف معتبر نیست', 'قیمت قبل از تخفیف و درصدی بین صفر تا صد وارد کنید.'); setStep(1); return;
     }
     if (salePrice===null && (!Number.isFinite(Number(form.price)) || Number(form.price)<0)) {
-      setFormError('قیمت فروش معتبر نیست.'); setStep(1); return;
+      setFormError('قیمت فروش معتبر نیست.'); showToast('warning', 'قیمت محصول معتبر نیست'); setStep(1); return;
     }
-    if (form.hasVariants && form.variants.length===0) { setFormError('برای محصول دارای تنوع حداقل یک تنوع اضافه کنید.'); setStep(1); return; }
+    if (form.hasVariants && form.variants.length===0) { setFormError('برای محصول دارای تنوع حداقل یک تنوع اضافه کنید.'); showToast('warning', 'تنوع محصول ثبت نشده است', 'حداقل یک تنوع به محصول اضافه کنید.'); setStep(1); return; }
     setSaving(true);
     try {
       const creating = mode==='create';
