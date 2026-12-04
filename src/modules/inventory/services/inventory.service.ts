@@ -467,14 +467,14 @@ export async function expireInventoryReservations(batchSize = 200) {
 
         const affectedOrders = await Order.find({
           _id: { $in: affectedIds },
-          status: 'pending_payment',
+          status: { $ne: 'cancelled' },
           'payment.status': 'pending',
         }).session(session);
         for (const order of affectedOrders) {
           order.status = 'cancelled';
           order.payment.status = 'cancelled';
           order.statusHistory.push({
-            from: 'pending_payment',
+            from: order.status === 'cancelled' ? 'pending_payment' : order.status,
             to: 'cancelled',
             note: 'سفارش به دلیل پایان مهلت رزرو موجودی به‌صورت خودکار لغو شد',
             changedBy: null,
