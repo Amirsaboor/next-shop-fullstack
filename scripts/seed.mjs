@@ -531,6 +531,120 @@ async function seedInventoryOperations(products) {
   console.log('Warehouses: 2 | Inventory balances, reservations, movements, shipments and transfer seeded');
 }
 
+
+async function seedPaymentsAndFinance() {
+  const methodRows = [
+    {
+      code: 'demo-bank-transfer', name: 'کارت‌به‌کارت آزمایشی', type: 'bank_transfer',
+      description: 'اطلاعات این روش صرفاً نمایشی است و برای پرداخت واقعی استفاده نشود.',
+      bankTransfer: { bankName: 'بانک آزمایشی', accountHolder: 'فروشگاه نمونه', cardNumber: '0000000000000000', iban: 'IR000000000000000000000000' },
+      isActive: true, sortOrder: 1,
+    },
+    {
+      code: 'demo-cod', name: 'پرداخت در محل آزمایشی', type: 'cod',
+      description: 'روش نمایشی برای تست چرخه ارسال و تحویل.',
+      cod: { instructions: 'پرداخت در محل - داده آزمایشی', maxOrderAmount: null },
+      isActive: true, sortOrder: 2,
+    },
+    {
+      code: 'demo-online', name: 'درگاه آنلاین آزمایشی', type: 'online',
+      description: 'درگاه واقعی متصل نیست؛ این روش غیرفعال است.',
+      online: { providerCode: 'not-configured' },
+      isActive: false, sortOrder: 3,
+    },
+    {
+      code: 'demo-usdt', name: 'پرداخت رمزارزی آزمایشی', type: 'crypto',
+      description: 'کیف پول واقعی تنظیم نشده است؛ این روش غیرفعال است.',
+      crypto: { asset: 'USDT', network: 'TRC20', walletAddress: 'DEMO_NOT_CONFIGURED' },
+      isActive: false, sortOrder: 4,
+    },
+  ];
+  const methods = {};
+  for (const row of methodRows) {
+    methods[row.type] = await PaymentMethod.findOneAndUpdate(
+      { code: row.code },
+      { $set: row },
+      { upsert: true, new: true, setDefaultsOnInsert: true },
+    );
+  }
+
+  const accountRows = [
+    { name: 'حساب بانکی آزمایشی', type: 'bank', currency: 'TOMAN', bankName: 'بانک آزمایشی', accountHolder: 'فروشگاه نمونه' },
+    { name: 'صندوق نقدی آزمایشی', type: 'cash', currency: 'TOMAN' },
+    { name: 'کیف پول آزمایشی USDT', type: 'crypto_wallet', currency: 'USDT', network: 'TRC20', walletAddress: 'DEMO_NOT_CONFIGURED' },
+  ];
+  const accounts = {};
+  for (const row of accountRows) {
+    accounts[row.currency + ':' + row.type] = await FinancialAccount.findOneAndUpdate(
+      { name: row.name, currency: row.currency },
+      { $set: { ...row, isActive: true }, $setOnInsert: { openingBalance: '0' } },
+      { upsert: true, new: true, setDefaultsOnInsert: true },
+    );
+  }
+
+  const orders = await Order.find({ orderNumber: { $regex: /^DEMO-2026/ } }).sort({ orderNumber: 1 });
+  for (const [index, order] of orders.entries()) {
+    const methodType = order.payment.status === 'paid'
+      ? (index % 3 === 0 ? 'cod' : 'bank_transfer')
+      : order.payment.status === 'pending'
+        ? (index % 2 === 0 ? 'bank_transfer' : 'online')
+        : 'bank_transfer';
+    const method = methods[methodType];
+    const attemptStatus = order.payment.status === 'paid' ? 'paid'
+      : order.payment.status === 'cancelled' ? 'rejected' : 'pending';
+    await PaymentAttempt.findOneAndUpdate(
+      { order: order._id, method: method._id },
+      { $set: {
+        order: order._id, method: method._id,
+        methodSnapshot: {
+          name: method.name, code: method.code, type: method.type,
+          config: method.bankTransfer ?? method.cod ?? method.online ?? method.crypto ?? {},
+        },
+        amount: mongoose.Types.Decimal128.fromString(String(order.total)),
+        currency: order.currency, status: attemptStatus,
+        gatewayTransactionId: attemptStatus === 'paid' && methodType === 'online' ? 'DEMO-GATEWAY-' + index : '',
+        trackingCode: attemptStatus === 'paid' && methodType === 'bank_transfer' ? 'DEMO-TRACK-' + index : '',
+        submittedAt: attemptStatus === 'pending' ? order.createdAt : null,
+        verifiedAt: attemptStatus === 'paid' ? order.updatedAt : null,
+        paidAt: attemptStatus === 'paid' ? order.updatedAt : null,
+      } },
+      { upsert: true, new: true, setDefaultsOnInsert: true },
+    );
+
+    if (attemptStatus === 'paid') {
+      const account = methodType === 'cod' ? accounts['TOMAN:cash'] : accounts['TOMAN:bank'];
+      const key = 'seed:income:' + order._id;
+      await FinancialTransaction.findOneAndUpdate(
+        { idempotencyKey: key },
+        { $set: {
+          account: account._id, type: 'income',
+          amount: mongoose.Types.Decimal128.fromString(String(order.total)),
+          currency: 'TOMAN', status: 'confirmed', category: 'فروش آزمایشی',
+          referenceType: 'order', referenceId: order._id, idempotencyKey: key,
+          note: 'دریافت آزمایشی سفارش ' + order.orderNumber,
+          occurredAt: order.updatedAt, confirmedAt: order.updatedAt,
+        } },
+        { upsert: true, new: true, setDefaultsOnInsert: true },
+      );
+    }
+  }
+
+  const expenseKey = 'seed:expense:operations';
+  await FinancialTransaction.findOneAndUpdate(
+    { idempotencyKey: expenseKey },
+    { $set: {
+      account: accounts['TOMAN:bank']._id, type: 'expense',
+      amount: mongoose.Types.Decimal128.fromString('1250000'),
+      currency: 'TOMAN', status: 'confirmed', category: 'هزینه عملیاتی',
+      referenceType: 'manual', idempotencyKey: expenseKey,
+      note: 'هزینه عملیاتی آزمایشی', occurredAt: new Date(), confirmedAt: new Date(),
+    } },
+    { upsert: true, new: true, setDefaultsOnInsert: true },
+  );
+
+  console.log('Payment methods: 4 | Financial accounts: 3 | Payment attempts and finance records seeded');
+}
+
 async function main() {
   if (!process.env.MONGODB_URI) throw new Error('MONGODB_URI is missing. Check .env.local first.');
   await mongoose.connect(process.env.MONGODB_URI);
