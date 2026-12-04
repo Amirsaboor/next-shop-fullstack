@@ -42,7 +42,7 @@ export default function PaymentReviewPage(){
  function openReview(item:PaymentAttempt,status:'paid'|'rejected'){setSelected(item);setDecision(status);setAccountId(accounts.find((a)=>a.currency===item.currency)?._id??'');setError('');}
  async function submit(){
   if(!selected||saving)return;
-  if(decision==='paid'&&!accountId){setError('حساب مقصد دریافت وجه را انتخاب کنید');return;}
+  if(decision==='paid'&&!accountId){setError('حساب مقصد دریافت وجه را انتخاب کنید');showToast('warning','حساب مقصد انتخاب نشده است','برای تأیید پرداخت، حساب مقصد دریافت وجه را انتخاب کنید.');return;}
   setSaving(true);setError('');
   try{
    const response=await request({method:'patch',url:'/api/admin/payments/attempts/'+selected._id,data:{status:decision,...(decision==='paid'?{accountId}:{})},errorTitle:'بررسی پرداخت'});
