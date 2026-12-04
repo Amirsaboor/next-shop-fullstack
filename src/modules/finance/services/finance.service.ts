@@ -79,6 +79,14 @@ export async function listFinancialTransactions(options: {
         .lean()
     : [];
   const paymentById = new Map(paymentAttempts.map((attempt) => [attempt._id.toString(), attempt]));
+  const orderPaymentAttempts = orderIds.length
+    ? await PaymentAttempt.find({ order: { $in: orderIds } }).sort({ createdAt: -1 }).lean()
+    : [];
+  const latestAttemptByOrder = new Map<string, (typeof orderPaymentAttempts)[number]>();
+  for (const attempt of orderPaymentAttempts) {
+    const key = attempt.order.toString();
+    if (!latestAttemptByOrder.has(key)) latestAttemptByOrder.set(key, attempt);
+  }
   const relatedOrders = orderIds.length
     ? await Order.find({ _id: { $in: orderIds } }).populate('user', 'firstName lastName mobile').lean()
     : [];
@@ -90,7 +98,13 @@ export async function listFinancialTransactions(options: {
 
   return {
     items: items.map((item) => {
-      const attempt = item.referenceId ? paymentById.get(item.referenceId.toString()) : undefined;
+      const attempt = item.referenceId
+        ? item.referenceType === 'payment'
+          ? paymentById.get(item.referenceId.toString())
+          : item.referenceType === 'order'
+            ? latestAttemptByOrder.get(item.referenceId.toString())
+            : undefined
+        : undefined;
       const relatedOrder = (attempt?.order as unknown as {
         orderNumber?: string;
         payment?: { provider?: string };
