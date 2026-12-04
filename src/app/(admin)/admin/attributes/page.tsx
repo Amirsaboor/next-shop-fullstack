@@ -1,6 +1,7 @@
 'use client';
 
 import AppIcon from '@/components/ui/AppIcon';
+import { useToast } from '@/components/admin/toast-provider';
 import { useRequestClient } from '@/hooks/use-request-client';
 import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -23,6 +24,7 @@ const uniqueValues = (values: string[]) => [
 
 export default function AttributesPage() {
   const request = useRequestClient();
+  const showToast = useToast();
   const [attributes, setAttributes] = useState<Attribute[]>([]);
   const [form, setForm] = useState<AttributeForm>(empty);
   const [editing, setEditing] = useState<Attribute | null>(null);
@@ -75,6 +77,7 @@ export default function AttributesPage() {
     const values = uniqueValues(form.values);
     if (!values.length) {
       setError('حداقل یک مقدار مستقل برای ویژگی وارد کنید.');
+      showToast('warning', 'مقادیر ویژگی معتبر نیست', 'حداقل یک مقدار مستقل وارد کنید.');
       setSaving(false);
       return;
     }
@@ -87,6 +90,7 @@ export default function AttributesPage() {
       });
       setEditing(null);
       setForm(empty);
+      showToast('success', editing ? 'ویژگی ویرایش شد' : 'ویژگی جدید ثبت شد');
       await load();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'ذخیره ویژگی ناموفق بود');
@@ -109,6 +113,7 @@ export default function AttributesPage() {
           data: { isActive: true },
           errorTitle: 'فعال‌سازی ویژگی',
         });
+      showToast('success', attribute.isActive ? 'ویژگی غیرفعال شد' : 'ویژگی فعال شد');
       await load();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'تغییر وضعیت ویژگی ناموفق بود');
