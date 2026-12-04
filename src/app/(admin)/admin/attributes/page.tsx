@@ -87,6 +87,7 @@ export default function AttributesPage() {
         url: editing ? '/api/admin/attributes/' + editing._id : '/api/admin/attributes',
         data: { ...form, values, ...(editing ? {} : { sortOrder: attributes.length + 1 }) },
         errorTitle: editing ? 'ویرایش ویژگی' : 'ثبت ویژگی',
+        successMessage: editing ? 'ویژگی ویرایش شد' : 'ویژگی جدید ثبت شد',
       });
       setEditing(null);
       setForm(empty);
@@ -105,6 +106,7 @@ export default function AttributesPage() {
           method: 'delete',
           url: '/api/admin/attributes/' + attribute._id,
           errorTitle: 'غیرفعال‌سازی ویژگی',
+          successMessage: 'ویژگی غیرفعال شد',
         });
       else
         await request({
@@ -112,6 +114,7 @@ export default function AttributesPage() {
           url: '/api/admin/attributes/' + attribute._id,
           data: { isActive: true },
           errorTitle: 'فعال‌سازی ویژگی',
+          successMessage: 'ویژگی فعال شد',
         });
       showToast('success', attribute.isActive ? 'ویژگی غیرفعال شد' : 'ویژگی فعال شد');
       await load();
