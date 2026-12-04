@@ -463,7 +463,7 @@ async function seedInventoryOperations(products) {
       );
       shipmentItems.push({ orderItemIndex: index, product: item.product, variant, quantity: item.quantity });
     }
-    await order.save();
+    await order.save({ timestamps: false });
     const shipmentStatus = order.status === 'delivered' ? 'delivered'
       : order.status === 'shipped' ? 'shipped'
       : order.status === 'cancelled' ? 'cancelled' : 'pending';
@@ -584,7 +584,7 @@ async function seedPaymentsAndFinance() {
   const orders = await Order.find({ orderNumber: { $regex: /^DEMO-2026/ } }).sort({ orderNumber: 1 });
   for (const [index, order] of orders.entries()) {
     const methodType = order.payment.status === 'paid'
-      ? (index % 3 === 0 ? 'cod' : 'bank_transfer')
+      ? (order.status === 'delivered' && index % 2 === 0 ? 'cod' : 'bank_transfer')
       : order.payment.status === 'pending'
         ? (index % 2 === 0 ? 'bank_transfer' : 'online')
         : 'bank_transfer';
@@ -604,8 +604,8 @@ async function seedPaymentsAndFinance() {
         gatewayTransactionId: attemptStatus === 'paid' && methodType === 'online' ? 'DEMO-GATEWAY-' + index : '',
         trackingCode: attemptStatus === 'paid' && methodType === 'bank_transfer' ? 'DEMO-TRACK-' + index : '',
         submittedAt: attemptStatus === 'pending' ? order.createdAt : null,
-        verifiedAt: attemptStatus === 'paid' ? order.updatedAt : null,
-        paidAt: attemptStatus === 'paid' ? order.updatedAt : null,
+        verifiedAt: attemptStatus === 'paid' ? order.createdAt : null,
+        paidAt: attemptStatus === 'paid' ? order.createdAt : null,
       } },
       { upsert: true, new: true, setDefaultsOnInsert: true },
     );
@@ -621,7 +621,7 @@ async function seedPaymentsAndFinance() {
           currency: 'TOMAN', status: 'confirmed', category: 'فروش آزمایشی',
           referenceType: 'order', referenceId: order._id, idempotencyKey: key,
           note: 'دریافت آزمایشی سفارش ' + order.orderNumber,
-          occurredAt: order.updatedAt, confirmedAt: order.updatedAt,
+          occurredAt: order.createdAt, confirmedAt: order.createdAt,
         } },
         { upsert: true, new: true, setDefaultsOnInsert: true },
       );
