@@ -600,8 +600,15 @@ export async function updateShipmentStatus(
           throw new AppError('رزروهای این محموله با اقلام ثبت‌شده مطابقت ندارند', 409);
         }
 
+        const shipmentItems = shipment.items as Array<{
+          orderItemIndex: number;
+          product: mongoose.Types.ObjectId;
+          variant: mongoose.Types.ObjectId | null;
+          quantity: number;
+        }>;
+
         for (const reservation of reservations) {
-          const matchingItem = shipment.items.find((item) =>
+          const matchingItem = shipmentItems.find((item) =>
             item.orderItemIndex === reservation.orderItemIndex &&
             item.product.toString() === reservation.product.toString() &&
             (item.variant?.toString() ?? '') === (reservation.variant?.toString() ?? '') &&
