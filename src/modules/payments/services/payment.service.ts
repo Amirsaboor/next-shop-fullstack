@@ -443,7 +443,7 @@ export async function reviewPaymentAttempt(input: {
         if (order.status !== 'delivered') {
           throw new AppError('بررسی پرداخت در محل پس از تحویل سفارش انجام می‌شود', 409);
         }
-      } else if (attempt.status !== 'processing') {
+      } else if (attempt.methodSnapshot.type !== 'other' && attempt.status !== 'processing') {
         throw new AppError('تا زمانی که مشتری رسید یا شناسه تراکنش را ثبت نکرده باشد، این درخواست قابل بررسی نیست', 409);
       }
 
@@ -471,7 +471,7 @@ export async function reviewPaymentAttempt(input: {
       if (attempt.methodSnapshot.type === 'cod' && order.status !== 'delivered') {
         throw new AppError('وصول وجه پرداخت در محل پس از تحویل سفارش ثبت می‌شود', 409);
       }
-      if (attempt.methodSnapshot.type !== 'cod' && attempt.status !== 'processing') {
+      if (!['cod', 'other'].includes(attempt.methodSnapshot.type) && attempt.status !== 'processing') {
         throw new AppError('ابتدا رسید یا شناسه تراکنش مشتری باید ثبت شود', 409);
       }
       if (!input.accountId || !mongoose.isObjectIdOrHexString(input.accountId)) {
