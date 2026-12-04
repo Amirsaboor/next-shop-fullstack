@@ -164,7 +164,38 @@ async function seedCategories() {
   return ids;
 }
 
-async function seedProducts(categoryIds) {
+
+async function seedBrandsAndAttributes() {
+  const brands = new Map();
+  for (const [index, name] of [...new Set(productRows.map((row) => row.brand))].entries()) {
+    const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    const brand = await Brand.findOneAndUpdate(
+      { name },
+      { $setOnInsert: { name, slug, isActive: true, sortOrder: index + 1 } },
+      { upsert: true, new: true, setDefaultsOnInsert: true },
+    );
+    brands.set(name, brand._id);
+  }
+
+  const attributeNames = [...new Set(productRows.flatMap((row) => row.specs.map(([name]) => name)))];
+  const attributes = new Map();
+  for (const [index, name] of attributeNames.entries()) {
+    const values = [...new Set(productRows.flatMap((row) =>
+      row.specs.filter(([specName]) => specName === name).map(([, value]) => value),
+    ))];
+    const attribute = await Attribute.findOneAndUpdate(
+      { name },
+      { $set: { values, isActive: true }, $setOnInsert: { name, slug: 'demo-spec-' + (index + 1), sortOrder: index + 1 } },
+      { upsert: true, new: true, setDefaultsOnInsert: true },
+    );
+    attributes.set(name, attribute._id);
+  }
+
+  console.log('Brands:', brands.size, '| Attributes:', attributes.size);
+  return { brands, attributes };
+}
+
+async function seedProducts(categoryIds, brandIds, attributeIds) {
   const products = [];
   for (let index = 0; index < productRows.length; index += 1) {
     const row = productRows[index];
@@ -178,11 +209,12 @@ async function seedProducts(categoryIds) {
     const imageUrl = 'https://placehold.co/600x600/png?text=' + encodeURIComponent(row.brand + ' ' + row.code);
     const product = await Product.findOneAndUpdate(
       { productCode: row.code },
-      { $setOnInsert: {
+      { $set: { brandId: brandIds.get(row.brand), attributes: row.specs.map(([name, value]) => ({ attribute: attributeIds.get(name), values: [value] })) }, $setOnInsert: {
         name: row.name, productCode: row.code, slug: row.slug,
         description: row.name + '؛ مناسب استفاده روزمره و حرفه‌ای. این رکورد نمونه برای آزمایش فروشگاه است.',
         summary: row.name + ' با مشخصات متنوع و ضمانت اصالت کالا',
-        category, categories: [category], brand: row.brand,
+        category, categories: [category], brand: row.brand, brandId: brandIds.get(row.brand),
+        attributes: row.specs.map(([name, value]) => ({ attribute: attributeIds.get(name), values: [value] })),
         images: [{ url: imageUrl, alt: row.name, isPrimary: true }],
         specifications: row.specs.map(([name, value]) => ({ name, value })),
         price: row.price, compareAtPrice: row.old, stock: row.stock,
