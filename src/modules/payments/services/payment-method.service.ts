@@ -41,6 +41,11 @@ export async function updatePaymentMethod(id: string, input: PaymentMethodInput)
   }
 
   Object.assign(method, input, { code: input.code.toLowerCase() });
+  // A method can change type; remove the previous type's private/configuration fields.
+  method.bankTransfer = input.type === 'bank_transfer' ? input.bankTransfer : undefined;
+  method.cod = input.type === 'cod' ? input.cod : undefined;
+  method.online = input.type === 'online' ? input.online : undefined;
+  method.crypto = input.type === 'crypto' ? input.crypto : undefined;
   await method.save();
   return method;
 }
