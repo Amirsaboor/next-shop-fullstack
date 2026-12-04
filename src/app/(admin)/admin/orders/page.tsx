@@ -398,7 +398,7 @@ export default function OrdersPage() {
           warehouseId: String(allocation.warehouse),
           quantity: String(allocation.quantity),
         })),
-      ])));
+      ])) as Record<number, Array<{ warehouseId: string; quantity: string }>>);
       setIsEditingOrder(true);
     } catch (requestError) {
       setEditError(requestError instanceof Error ? requestError.message : 'دریافت اطلاعات ویرایش سفارش ناموفق بود.');
@@ -418,7 +418,10 @@ export default function OrdersPage() {
           .filter((row) => row.warehouseId && Number.isInteger(Number(row.quantity)) && Number(row.quantity) > 0)
           .map((row) => ({ warehouseId: row.warehouseId, quantity: Number(row.quantity) }));
         const total = normalized.reduce((sum, row) => sum + row.quantity, 0);
-        if (total !== item.quantity || normalized.length !== rows.length || new Set(normalized.map((row) => row.warehouseId)).size !== normalized.length) {
+        if (new Set(normalized.map((row) => row.warehouseId)).size !== normalized.length) {
+          throw new Error('برای هر قلم سفارش، یک انبار را فقط یک‌بار انتخاب کنید.');
+        }
+        if (total !== item.quantity || normalized.length !== rows.length) {
           throw new Error('مجموع تخصیص انبارها برای «' + item.name + '» باید دقیقاً ' + item.quantity + ' عدد باشد.');
         }
         return { orderItemIndex, items: normalized };
