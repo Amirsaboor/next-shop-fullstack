@@ -29,8 +29,19 @@ export async function listWarehouses() {
   return Warehouse.find().sort({ priority: 1, createdAt: 1, name: 1 }).lean();
 }
 
+function normalizeWarehouseLocation(value: string) {
+  return value.trim().replace(/\s+/g, ' ').toLocaleLowerCase('fa-IR');
+}
+
 export async function createWarehouse(input: CreateWarehouseInput) {
   const code = input.code.toUpperCase();
+  const existingLocation = await Warehouse.findOne({ isActive: true }).select('city province').lean();
+  if (existingLocation && (
+    normalizeWarehouseLocation(existingLocation.city) !== normalizeWarehouseLocation(input.city) ||
+    normalizeWarehouseLocation(existingLocation.province) !== normalizeWarehouseLocation(input.province)
+  )) {
+    throw new AppError('تمام انبارها باید در یک شهر و استان باشند', 400);
+  }
   const nextPriority = input.priority && input.priority > 0
     ? input.priority
     : ((await Warehouse.find().sort({ priority: -1 }).select('priority').limit(1).lean())[0]?.priority ?? 0) + 1;
@@ -73,6 +84,18 @@ export async function updateWarehouse(warehouseId: string, input: UpdateWarehous
           : 'انبار دیگری با این نام وجود دارد',
         409,
       );
+    }
+  }
+
+  if (input.city !== undefined || input.province !== undefined) {
+    const nextCity = input.city ?? warehouse.city;
+    const nextProvince = input.province ?? warehouse.province;
+    const otherActiveWarehouses = await Warehouse.find({ _id: { $ne: warehouseId }, isActive: true }).select('city province').lean();
+    if (otherActiveWarehouses.some((item) =>
+      normalizeWarehouseLocation(item.city) !== normalizeWarehouseLocation(nextCity) ||
+      normalizeWarehouseLocation(item.province) !== normalizeWarehouseLocation(nextProvince)
+    )) {
+      throw new AppError('تمام انبارها باید در یک شهر و استان باشند', 400);
     }
   }
 
