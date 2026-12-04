@@ -12,7 +12,6 @@ import InventoryMovement from '@/modules/inventory/models/inventory-movement.mod
 import InventoryReservation from '@/modules/inventory/models/inventory-reservation.model';
 import Shipment from '@/modules/orders/models/shipment.model';
 import PaymentAttempt from '@/modules/payments/models/payment-attempt.model';
-import PaymentAttempt from '@/modules/payments/models/payment-attempt.model';
 import '@/modules/inventory/models/warehouse.model';
 import Product from '@/modules/products/models/product.model';
 import User from '@/modules/users/models/user.model';
