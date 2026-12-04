@@ -78,7 +78,8 @@ export default function FinancePage() {
       setAccounts(accountResponse?.data ?? []);
       setBalances(balanceResponse?.data ?? []);
       setTransactions(transactionResponse?.data ?? []);
-      setTotalPages(Number(transactionResponse?.pagination?.totalPages ?? 1));
+      const pagination = transactionResponse?.pagination as { totalPages?: number } | undefined;
+      setTotalPages(Number(pagination?.totalPages ?? 1));
       setObligations(obligationResponse?.data ?? { receivables: [], payables: [] });
     } catch (reason) {
       const message = reason instanceof Error ? reason.message : 'دریافت اطلاعات مالی ناموفق بود.';
@@ -106,8 +107,8 @@ export default function FinancePage() {
     return matchesCurrency && matchesSearch && matchesTab;
   }), [transactions, currencyFilter, search, activeTab]);
 
-  const receivableTotal = obligations.receivables.reduce((sum, item) => sum + (item.currency === 'TOMAN' ? Number(item.amount) : 0), 0);
-  const payableTotal = obligations.payables.reduce((sum, item) => sum + (item.currency === 'TOMAN' ? Number(item.amount) : 0), 0);
+  const receivableTotal = obligations.receivables.reduce((sum, item) => sum + (item.currency === 'TOMAN' ? BigInt(item.amount) : 0n), 0n);
+  const payableTotal = obligations.payables.reduce((sum, item) => sum + (item.currency === 'TOMAN' ? BigInt(item.amount) : 0n), 0n);
 
   function openAccount() { setAccountForm(accountEmpty); setError(''); setDialog('account'); }
   function openTransaction() {
