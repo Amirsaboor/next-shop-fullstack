@@ -383,7 +383,7 @@ export async function getUserOrderById(userId: string, orderId: string) {
 
 
 
-const adminOrderStatuses = ['processing', 'shipped', 'delivered', 'cancelled'] as const;
+const adminOrderStatuses = ['pending_payment', 'paid', 'processing', 'shipped', 'delivered', 'cancelled', 'refunded'] as const;
 export type AdminOrderStatus = (typeof adminOrderStatuses)[number];
 
 export type AdminOrderFilters = {
