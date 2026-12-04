@@ -352,8 +352,8 @@ export default function OrdersPage() {
 
   const statsCards = [
     { label: 'کل سفارش‌ها', value: formatNumber(stats.totalOrders), note: 'تمام سفارش‌های ثبت‌شده', icon: 'file', tone: 'bg-[#fff0e9] text-[#ff5a1f]' },
-    { label: 'نیازمند بررسی', value: formatNumber(stats.pendingReview), note: 'پرداخت‌شده و آماده پردازش', icon: 'clock', tone: 'bg-amber-50 text-amber-600' },
-    { label: 'در جریان ارسال', value: formatNumber(stats.inProgress), note: 'در حال پردازش یا ارسال', icon: 'truck', tone: 'bg-blue-50 text-blue-600' },
+    { label: 'در حال آماده‌سازی', value: formatNumber(stats.pendingReview), note: 'سفارش‌های تأییدشده برای آماده‌سازی', icon: 'clock', tone: 'bg-amber-50 text-amber-600' },
+    { label: 'در مسیر ارسال', value: formatNumber(stats.inProgress), note: 'محموله‌های ارسال‌شده و تحویل‌نشده', icon: 'truck', tone: 'bg-blue-50 text-blue-600' },
     { label: 'فروش ماه جاری', value: formatMoney(stats.monthlySales), note: 'سفارش‌های دارای پرداخت موفق', icon: 'trending-up', tone: 'bg-emerald-50 text-emerald-600' },
   ];
 
