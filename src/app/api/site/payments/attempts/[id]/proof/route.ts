@@ -1,6 +1,7 @@
 import { mkdir, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
+import mongoose from 'mongoose';
 import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/db/connect';
 import { handleApiError } from '@/lib/api/handle-api-error';
@@ -14,12 +15,19 @@ export async function POST(request: Request, context: RouteContext) {
   try {
     const { userId } = await requireUser();
     const { id } = await context.params;
+    if (!mongoose.isObjectIdOrHexString(id)) return NextResponse.json({ success: false, message: 'شناسه درخواست پرداخت معتبر نیست' }, { status: 400 });
     await connectToDatabase();
-    const attempt = await PaymentAttempt.findById(id);
+    const attempt = await PaymentAttempt.findById(id).select('order methodSnapshot.type status');
     if (!attempt) return NextResponse.json({ success: false, message: 'درخواست پرداخت پیدا نشد' }, { status: 404 });
-    if (attempt.methodSnapshot.type !== 'bank_transfer' || attempt.status !== 'pending') return NextResponse.json({ success: false, message: 'این درخواست امکان دریافت رسید جدید ندارد' }, { status: 409 });
-    const order = await Order.findOne({ _id: attempt.order, user: userId }).select('_id');
+
+    const order = await Order.findOne({ _id: attempt.order, user: userId }).select('_id status payment.status');
     if (!order) return NextResponse.json({ success: false, message: 'سفارش متعلق به این حساب نیست' }, { status: 404 });
+    if (order.status !== 'pending_payment' || order.payment.status !== 'pending') {
+      return NextResponse.json({ success: false, message: 'این سفارش در وضعیت قابل پرداخت قرار ندارد' }, { status: 409 });
+    }
+    if (attempt.methodSnapshot.type !== 'bank_transfer' || attempt.status !== 'pending') {
+      return NextResponse.json({ success: false, message: 'این درخواست امکان دریافت رسید جدید ندارد' }, { status: 409 });
+    }
     const formData = await request.formData();
     const file = formData.get('file');
     if (!(file instanceof File)) return NextResponse.json({ success: false, message: 'فایل رسید را انتخاب کنید' }, { status: 400 });
@@ -36,11 +44,24 @@ export async function POST(request: Request, context: RouteContext) {
     const fileKey = randomUUID() + '.' + extension;
     savedPath = join(directory, fileKey);
     await writeFile(savedPath, bytes);
-    attempt.proofUrl = fileKey;
-    attempt.status = 'processing';
-    attempt.submittedAt = new Date();
-    await attempt.save();
-    return NextResponse.json({ success: true, data: { paymentAttemptId: attempt._id.toString(), status: attempt.status } });
+    const updatedAttempt = await PaymentAttempt.findOneAndUpdate(
+      {
+        _id: attempt._id,
+        order: order._id,
+        status: 'pending',
+        'methodSnapshot.type': 'bank_transfer',
+      },
+      {
+        $set: { proofUrl: fileKey, status: 'processing', submittedAt: new Date() },
+      },
+      { new: true, runValidators: true },
+    );
+    if (!updatedAttempt) {
+      await unlink(savedPath).catch(() => undefined);
+      savedPath = '';
+      return NextResponse.json({ success: false, message: 'درخواست پرداخت هم‌زمان تغییر کرده است؛ صفحه را تازه‌سازی کنید' }, { status: 409 });
+    }
+    return NextResponse.json({ success: true, data: { paymentAttemptId: updatedAttempt._id.toString(), status: updatedAttempt.status } });
   } catch (error) {
     if (savedPath) await unlink(savedPath).catch(() => undefined);
     return handleApiError(error, 'POST /api/site/payments/attempts/[id]/proof error:', 'خطا در بارگذاری رسید پرداخت');
