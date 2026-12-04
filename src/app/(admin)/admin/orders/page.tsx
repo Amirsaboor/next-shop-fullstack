@@ -752,8 +752,7 @@ export default function OrdersPage() {
                     </div>
                   </div>
 
-                  <div className="rounded-2xl bg-white p-4 dark:bg-white/[0.045]">
-                    <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="grid gap-3 sm:grid-cols-2">
                     <div className="rounded-2xl bg-white p-4 dark:bg-white/[0.045]">
                       <h3 className="text-xs font-bold">نشانی تحویل</h3>
                       <p className="mt-3 text-[10px] font-semibold">{selectedOrder.shippingAddress.recipientName}</p>
@@ -791,7 +790,8 @@ export default function OrdersPage() {
                       <p className="mt-2 whitespace-pre-wrap text-[10px] leading-6 text-[#737c88] dark:text-white/65">{selectedOrder.customerNote}</p>
                     </div>
                   )}</div>}
-                  {detailTab==='workflow'&&<div className="space-y-4">                  <div className="flex flex-wrap items-center justify-between gap-3">
+                  {detailTab==='workflow'&&<div className="space-y-4">                  <div className="rounded-2xl bg-white p-4 dark:bg-white/[0.045]">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
                       <div>
                         <h3 className="text-xs font-bold">تغییر وضعیت سفارش</h3>
                         <p className="mt-1 text-[9px] text-[#9299a3]">تغییر دستی وضعیت ثبت می‌شود؛ پرداخت و ارسال مستقل باقی می‌مانند.</p>
@@ -811,9 +811,9 @@ export default function OrdersPage() {
                     {(selectedOrder.statusHistory ?? []).length === 0 ? <p className="mt-4 rounded-xl border border-dashed border-[#e5e2dc] p-4 text-center text-[10px] text-[#9299a3] dark:border-white/10">برای این سفارش هنوز تاریخچه‌ای ثبت نشده است.</p> : <ol className="mt-4 space-y-4">{[...(selectedOrder.statusHistory ?? [])].reverse().map((entry,index)=><li key={entry.changedAt+index} className="relative border-r-2 border-[#ffb18f] pr-4"><span className="absolute -right-[5px] top-1 h-2 w-2 rounded-full bg-[#ff5a1f]"/><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-[10px] font-bold">{entry.from ? statusLabels[entry.from]+' ← '+statusLabels[entry.to] : 'ثبت سفارش'}</p><time className="text-[9px] text-[#9299a3]">{formatDate(entry.changedAt)}</time></div><p className="mt-2 whitespace-pre-wrap text-[10px] leading-6 text-[#68717d] dark:text-white/65">{entry.note}</p><p className="mt-1 text-[9px] text-[#a0a6af]">{entry.source==='system'?'سیستم':'مدیر'}{entry.changedBy ? ' · '+(entry.changedBy.firstName+' '+entry.changedBy.lastName).trim() : ''}</p></li>)}</ol>}
                   </section>
 
-                  <div className="rounded-2xl bg-white p-4 dark:bg-white/[0.045]">
-  </div>}
-                  {detailTab==='items'&&<div className="space-y-4">                  <div className="flex flex-wrap items-center justify-between gap-3">
+</div>}
+                  {detailTab==='items'&&<div className="space-y-4">                  <div className="rounded-2xl bg-white p-4 dark:bg-white/[0.045]">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
                       <div>
                         <h3 className="text-xs font-bold">اطلاعات قابل ویرایش سفارش</h3>
                         <p className="mt-1 text-[9px] text-[#9299a3]">اطلاعات گیرنده و تخصیص انبارها تا پیش از شروع ارسال قابل اصلاح است.</p>
