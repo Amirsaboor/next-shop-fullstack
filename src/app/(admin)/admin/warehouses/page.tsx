@@ -86,7 +86,6 @@ export default function WarehousesPage() {
         successMessage: editing ? 'اطلاعات انبار ویرایش شد' : 'انبار جدید ثبت شد',
       });
       setModalOpen(false);
-      showToast('success', editing ? 'اطلاعات انبار ویرایش شد' : 'انبار جدید ثبت شد');
       await loadWarehouses();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'ذخیره اطلاعات انبار ناموفق بود');
@@ -103,7 +102,6 @@ export default function WarehousesPage() {
       } else {
         await request({ method: 'patch', url: '/api/admin/warehouses/' + warehouse._id, data: { isActive: true }, errorTitle: 'فعال‌سازی انبار', successMessage: 'انبار فعال شد' });
       }
-      showToast('success', warehouse.isActive ? 'انبار غیرفعال شد' : 'انبار فعال شد');
       await loadWarehouses();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'تغییر وضعیت انبار ناموفق بود');
