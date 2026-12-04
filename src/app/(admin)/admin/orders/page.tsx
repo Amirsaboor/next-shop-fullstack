@@ -40,7 +40,7 @@ type WarehouseOption = {
 };
 type OrderPaymentAttempt = {
   _id: string;
-  methodSnapshot: { name: string; type: 'bank_transfer' | 'cod' | 'online' | 'crypto' };
+  methodSnapshot: { name: string; type: 'bank_transfer' | 'cod' | 'online' | 'crypto' | 'other' };
   amount: string;
   currency: 'TOMAN' | 'USDT';
   status: 'pending' | 'processing' | 'paid' | 'failed' | 'rejected' | 'refunded';
