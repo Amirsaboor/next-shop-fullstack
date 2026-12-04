@@ -84,7 +84,7 @@ export default function FinancePage() {
     } catch (reason) {
       const message = reason instanceof Error ? reason.message : 'دریافت اطلاعات مالی ناموفق بود.';
       setError(message);
-      showToast('error', 'دریافت اطلاعات مالی ناموفق بود', message);
+      
     } finally {
       setLoading(false);
     }
@@ -131,7 +131,7 @@ export default function FinancePage() {
       setViewingOrder(response.data);
     } catch (reason) {
       const message = reason instanceof Error ? reason.message : 'نمایش سفارش ناموفق بود.';
-      showToast('error', 'سفارش باز نشد', message);
+      
     } finally {
       setOrderLoading(false);
     }
@@ -147,7 +147,7 @@ export default function FinancePage() {
       await load();
     } catch (reason) {
       const message = reason instanceof Error ? reason.message : 'ثبت تسویه هزینه ناموفق بود.';
-      showToast('error', 'ثبت تسویه ناموفق بود', message);
+      
     } finally {
       setSaving(false);
     }
@@ -166,7 +166,7 @@ export default function FinancePage() {
     } catch (reason) {
       const message = reason instanceof Error ? reason.message : 'ثبت حساب مالی ناموفق بود.';
       setError(message);
-      showToast('error', 'ثبت حساب مالی ناموفق بود', message);
+      
     } finally {
       setSaving(false);
     }
@@ -190,7 +190,7 @@ export default function FinancePage() {
     } catch (reason) {
       const message = reason instanceof Error ? reason.message : 'ثبت تراکنش مالی ناموفق بود.';
       setError(message);
-      showToast('error', 'ثبت تراکنش ناموفق بود', message);
+      
     } finally {
       setSaving(false);
     }
