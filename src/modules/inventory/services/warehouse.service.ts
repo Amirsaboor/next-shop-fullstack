@@ -35,12 +35,12 @@ export async function createWarehouse(input: CreateWarehouseInput) {
     ? input.priority
     : ((await Warehouse.find().sort({ priority: -1 }).select('priority').limit(1).lean())[0]?.priority ?? 0) + 1;
   const duplicate = await Warehouse.findOne({
-    $or: [{ code }, { name: input.name }],
+    $or: [{ code }, { name: input.name }, ...(input.priority && input.priority > 0 ? [{ priority: input.priority }] : [])],
   }).lean();
 
   if (duplicate) {
     throw new AppError(
-      duplicate.code === code ? 'کد این انبار قبلاً ثبت شده است' : 'انبار دیگری با این نام وجود دارد',
+      duplicate.code === code ? 'کد این انبار قبلاً ثبت شده است' : duplicate.name === input.name ? 'انبار دیگری با این نام وجود دارد' : 'این اولویت قبلاً به انبار دیگری اختصاص داده شده است',
       409,
     );
   }
@@ -74,6 +74,11 @@ export async function updateWarehouse(warehouseId: string, input: UpdateWarehous
         409,
       );
     }
+  }
+
+  if (input.priority !== undefined && input.priority !== warehouse.priority) {
+    const priorityOwner = await Warehouse.findOne({ _id: { $ne: warehouseId }, priority: input.priority, isActive: true }).lean();
+    if (priorityOwner) throw new AppError('این اولویت قبلاً به انبار فعال دیگری اختصاص داده شده است', 409);
   }
 
   if (input.isActive === false && warehouse.isActive) {
