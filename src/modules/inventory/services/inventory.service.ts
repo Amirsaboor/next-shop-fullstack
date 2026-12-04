@@ -35,11 +35,13 @@ export async function getInventory(options: {
   page: number;
   limit: number;
   warehouseId?: string;
+  productId?: string;
   search?: string;
   stockStatus: 'all' | 'in_stock' | 'low_stock' | 'out_of_stock';
 }) {
   const filter: Record<string, unknown> = {};
   if (options.warehouseId) filter.warehouse = options.warehouseId;
+  if (options.productId) filter.product = options.productId;
 
   if (options.search?.trim()) {
     const searchTerm = options.search.trim();
