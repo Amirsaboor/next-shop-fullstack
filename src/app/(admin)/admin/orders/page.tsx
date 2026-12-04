@@ -344,6 +344,7 @@ export default function OrdersPage() {
       });
       if (!response?.data) {
         setStatusError('تغییر وضعیت سفارش انجام نشد.');
+        showToast('error', 'تغییر وضعیت انجام نشد', 'سرور نتیجه تغییر وضعیت را تأیید نکرد.');
         return;
       }
       setSelectedOrder((current) => current ? { ...current, ...response.data } : current);
@@ -376,6 +377,7 @@ export default function OrdersPage() {
       });
       if (!response?.data) {
         setStatusError('بروزرسانی محموله انجام نشد.');
+        showToast('error', 'بروزرسانی محموله انجام نشد', 'سرور نتیجه تغییر محموله را تأیید نکرد.');
         return;
       }
       setSelectedOrder(response.data);
@@ -403,6 +405,7 @@ export default function OrdersPage() {
       });
       if (!response?.data) {
         setEditError('فهرست انبارها دریافت نشد.');
+        showToast('error', 'فهرست انبارها دریافت نشد', 'پاسخ معتبری از سرور دریافت نشد.');
         return;
       }
       setWarehouses(response.data);
@@ -478,6 +481,7 @@ export default function OrdersPage() {
       });
       if (!response?.data) {
         setEditError('ویرایش سفارش انجام نشد.');
+        showToast('error', 'ویرایش سفارش انجام نشد', 'سرور نتیجه ذخیره تغییرات را تأیید نکرد.');
         return;
       }
       setSelectedOrder(response.data);
