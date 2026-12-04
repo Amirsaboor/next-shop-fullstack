@@ -951,12 +951,22 @@ export async function updateShipmentStatus(
       await shipment.save({ session });
 
       const allShipments = await Shipment.find({ order: order._id }).session(session);
-      if (allShipments.length > 0 && allShipments.every((item) => item.status === 'delivered')) {
-        order.status = 'delivered';
-      } else if (allShipments.length > 0 && allShipments.every((item) => ['shipped', 'delivered'].includes(item.status))) {
-        order.status = 'shipped';
-      } else {
-        order.status = 'processing';
+      const previousStatus = order.status;
+      const nextStatus = allShipments.length > 0 && allShipments.every((item) => item.status === 'delivered')
+        ? 'delivered'
+        : allShipments.length > 0 && allShipments.every((item) => ['shipped', 'delivered'].includes(item.status))
+          ? 'shipped'
+          : 'processing';
+      if (previousStatus !== nextStatus) {
+        order.status = nextStatus;
+        order.statusHistory.push({
+          from: previousStatus,
+          to: nextStatus,
+          note: 'وضعیت سفارش بر اساس تغییر وضعیت محموله ' + shipment.shipmentNumber + ' به‌روزرسانی شد',
+          changedBy: new mongoose.Types.ObjectId(handledBy),
+          changedAt: now,
+          source: 'admin',
+        });
       }
       await order.save({ session });
     });
