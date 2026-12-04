@@ -7,6 +7,7 @@ import Order from '@/modules/orders/models/order.model';
 import Product from '@/modules/products/models/product.model';
 import InventoryReservation from '@/modules/inventory/models/inventory-reservation.model';
 import PaymentMethod from '@/modules/payments/models/payment-method.model';
+import Shipment from '@/modules/orders/models/shipment.model';
 import PaymentAttempt from '@/modules/payments/models/payment-attempt.model';
 import FinancialAccount from '@/modules/finance/models/financial-account.model';
 import FinancialTransaction from '@/modules/finance/models/financial-transaction.model';
@@ -449,10 +450,14 @@ export async function reviewPaymentAttempt(input: {
         throw new AppError('سفارش لغو شده یا قبلاً پرداخت شده است؛ این پرداخت قابل تأیید نیست', 409);
       }
 
+      const codShipments = attempt.methodSnapshot.type === 'cod'
+        ? await Shipment.find({ order: order._id }).select('status').session(session)
+        : [];
+      const codDeliveryComplete = codShipments.length > 0
+        ? codShipments.every((shipment) => shipment.status === 'delivered')
+        : order.status === 'delivered';
       if (attempt.methodSnapshot.type === 'cod') {
-        if (order.status !== 'delivered') {
-          throw new AppError('بررسی پرداخت در محل پس از تحویل سفارش انجام می‌شود', 409);
-        }
+        if (!codDeliveryComplete) throw new AppError('بررسی پرداخت در محل پس از تحویل تمام محموله‌ها انجام می‌شود', 409);
       } else if (attempt.methodSnapshot.type !== 'other' && attempt.status !== 'processing') {
         throw new AppError('تا زمانی که مشتری رسید یا شناسه تراکنش را ثبت نکرده باشد، این درخواست قابل بررسی نیست', 409);
       }
@@ -478,8 +483,8 @@ export async function reviewPaymentAttempt(input: {
       }
 
       if (attempt.methodSnapshot.type === 'online') throw new AppError('پرداخت درگاه فقط پس از تأیید سرور به سرور درگاه قابل ثبت است', 409);
-      if (attempt.methodSnapshot.type === 'cod' && order.status !== 'delivered') {
-        throw new AppError('وصول وجه پرداخت در محل پس از تحویل سفارش ثبت می‌شود', 409);
+      if (attempt.methodSnapshot.type === 'cod' && !codDeliveryComplete) {
+        throw new AppError('وصول وجه پرداخت در محل پس از تحویل تمام محموله‌ها ثبت می‌شود', 409);
       }
       if (!['cod', 'other'].includes(attempt.methodSnapshot.type) && attempt.status !== 'processing') {
         throw new AppError('ابتدا رسید یا شناسه تراکنش مشتری باید ثبت شود', 409);
