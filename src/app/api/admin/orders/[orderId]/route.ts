@@ -31,7 +31,7 @@ export async function GET(request: Request, { params }: RouteContext) {
 
 export async function PATCH(request: Request, { params }: RouteContext) {
   try {
-    await requireAdmin();
+    const admin = await requireAdmin();
     const { orderId } = await params;
     const body: unknown = await request.json();
     const validation = updateSchema.safeParse(body);
@@ -40,7 +40,7 @@ export async function PATCH(request: Request, { params }: RouteContext) {
     }
 
     await connectToDatabase();
-    const order = await updateAdminOrderStatus(orderId, validation.data.status);
+    const order = await updateAdminOrderStatus(orderId, validation.data.status, admin.userId);
     return NextResponse.json({ success: true, data: order });
   } catch (error) {
     return handleApiError(error, 'PATCH /api/admin/orders/[orderId] error:', 'خطا در تغییر وضعیت سفارش');
