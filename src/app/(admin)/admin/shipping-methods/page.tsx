@@ -37,7 +37,7 @@ export default function ShippingMethodsPage() {
     } catch (reason) {
       const message = reason instanceof Error ? reason.message : 'دریافت روش‌های ارسال ناموفق بود.';
       setError(message);
-      showToast('error', 'دریافت روش‌های ارسال ناموفق بود', message);
+      
     } finally { setLoading(false); }
   }, [request, showToast]);
   useEffect(() => { void load(); }, [load]);
@@ -71,7 +71,7 @@ export default function ShippingMethodsPage() {
     } catch (reason) {
       const message = reason instanceof Error ? reason.message : 'ذخیره روش ارسال ناموفق بود.';
       setError(message);
-      showToast('error', 'ذخیره روش ارسال ناموفق بود', message);
+      
     } finally { setSaving(false); }
   }
 
@@ -85,7 +85,7 @@ export default function ShippingMethodsPage() {
       await load();
     } catch (reason) {
       const message = reason instanceof Error ? reason.message : 'تغییر وضعیت روش ارسال ناموفق بود.';
-      showToast('error', 'تغییر وضعیت ناموفق بود', message);
+      
     } finally { setBusyId(null); }
   }
 
