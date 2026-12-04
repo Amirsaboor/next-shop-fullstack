@@ -429,6 +429,42 @@ export async function expireInventoryReservations(batchSize = 200) {
 
       if (affectedOrderIds.size > 0) {
         const affectedIds = Array.from(affectedOrderIds);
+        // Release every remaining active allocation for an order once one of its reservations expires.
+        const remainingReservations = await InventoryReservation.find({
+          order: { $in: affectedIds },
+          status: 'active',
+        }).session(session);
+        for (const reservation of remainingReservations) {
+          const balance = await InventoryBalance.findOneAndUpdate(
+            {
+              warehouse: reservation.warehouse,
+              product: reservation.product,
+              variant: reservation.variant,
+              reserved: { $gte: reservation.quantity },
+            },
+            { $inc: { reserved: -reservation.quantity } },
+            { new: true, session },
+          );
+          if (!balance) throw new AppError('آزادسازی رزروهای باقی‌مانده سفارش منقضی‌شده ممکن نشد', 409);
+          await InventoryMovement.create([{
+            warehouse: reservation.warehouse,
+            product: reservation.product,
+            variant: reservation.variant,
+            type: 'reservation_release',
+            quantity: reservation.quantity,
+            balanceBefore: balance.quantity,
+            balanceAfter: balance.quantity,
+            referenceType: 'order',
+            referenceId: reservation.order,
+            note: 'آزادسازی سایر رزروهای سفارش منقضی‌شده',
+          }], { session });
+          reservation.status = 'expired';
+          reservation.releasedAt = now;
+          reservation.expiredAt = now;
+          await reservation.save({ session });
+          expiredCount += 1;
+        }
+
         await Order.updateMany(
           {
             _id: { $in: affectedIds },
