@@ -5,7 +5,7 @@ import { useRequestClient } from '@/hooks/use-request-client';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 
-type Warehouse = { _id: string; name: string; code: string; isActive: boolean };
+type Warehouse = { _id: string; name: string; code: string; city: string; isActive: boolean };
 type Product = {
   _id: string;
   name: string;
