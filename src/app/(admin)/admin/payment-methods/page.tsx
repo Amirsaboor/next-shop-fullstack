@@ -5,7 +5,7 @@ import { useRequestClient } from '@/hooks/use-request-client';
 import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 
-type MethodType = 'bank_transfer' | 'cod' | 'online' | 'crypto';
+type MethodType = 'bank_transfer' | 'cod' | 'online' | 'crypto' | 'other';
 type PaymentMethod = {
   _id: string; name: string; code: string; type: MethodType; description: string;
   isActive: boolean; sortOrder: number;
@@ -32,6 +32,7 @@ const typeLabels: Record<MethodType,string> = {
   cod:'پرداخت در محل',
   online:'درگاه آنلاین',
   crypto:'پرداخت با تتر',
+  other:'متفرقه · تأیید دستی مدیر',
 };
 
 export default function PaymentMethodsPage() {
@@ -136,7 +137,7 @@ export default function PaymentMethodsPage() {
         <div className="grid gap-4 px-5 py-6 sm:grid-cols-2 sm:px-7">
           <label className={field}>نام روش <span className="text-rose-500">*</span><input required value={form.name} onChange={(e)=>setForm(v=>({...v,name:e.target.value}))} className={input}/></label>
           <label className={field}>کد یکتا <span className="text-rose-500">*</span><input required pattern="[a-z0-9_-]+" value={form.code} onChange={(e)=>setForm(v=>({...v,code:e.target.value.toLowerCase()}))} className={input} dir="ltr" placeholder="bank-transfer"/></label>
-          <label className={field}>نوع روش پرداخت<select value={form.type} onChange={(e)=>setForm(v=>({...v,type:e.target.value as MethodType}))} className={input}><option value="bank_transfer">کارت‌به‌کارت / واریز بانکی</option><option value="cod">پرداخت در محل</option><option value="online">درگاه آنلاین</option><option value="crypto">تتر (USDT)</option></select></label>
+          <label className={field}>نوع روش پرداخت<select value={form.type} onChange={(e)=>setForm(v=>({...v,type:e.target.value as MethodType}))} className={input}><option value="bank_transfer">کارت‌به‌کارت / واریز بانکی</option><option value="cod">پرداخت در محل</option><option value="online">درگاه آنلاین</option><option value="crypto">تتر (USDT)</option><option value="other">متفرقه (تأیید دستی)</option></select></label>
           <label className={field}>اولویت نمایش<input type="number" min={0} value={form.sortOrder} onChange={(e)=>setForm(v=>({...v,sortOrder:Number(e.target.value)}))} className={input}/></label>
           <label className={field+' sm:col-span-2'}>توضیحات<textarea rows={2} maxLength={500} value={form.description} onChange={(e)=>setForm(v=>({...v,description:e.target.value}))} className={input+' h-auto py-3'}/></label>
           {form.type==='bank_transfer'&&<>
