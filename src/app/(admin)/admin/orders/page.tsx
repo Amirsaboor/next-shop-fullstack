@@ -1034,6 +1034,7 @@ export default function OrdersPage() {
                     </div>
                   )}
 
+                  {(!selectedOrder.shipments || selectedOrder.shipments.length===0) && <div className="rounded-2xl border border-dashed border-[#e5e2dc] p-8 text-center text-[10px] text-[#9299a3] dark:border-white/10">برای این سفارش هنوز محموله‌ای ایجاد نشده است.</div>}
 </div>}
                   {detailTab==='payment'&&<div className="space-y-4">                  {selectedOrder.paymentAttempts && selectedOrder.paymentAttempts.length > 0 && (
                     <section className="rounded-2xl bg-white p-4 dark:bg-white/[0.045]">
@@ -1072,6 +1073,7 @@ export default function OrdersPage() {
                     </section>
                   )}
 
+                  {(!selectedOrder.paymentAttempts || selectedOrder.paymentAttempts.length===0) && <div className="rounded-2xl border border-dashed border-[#e5e2dc] p-8 text-center text-[10px] text-[#9299a3] dark:border-white/10">برای این سفارش هنوز درخواست پرداختی ثبت نشده است.</div>}
 </div>}
                 </div>
               )}
