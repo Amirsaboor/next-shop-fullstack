@@ -1,7 +1,6 @@
 'use client';
 
 import AppIcon from '@/components/ui/AppIcon';
-import { useToast } from '@/components/admin/toast-provider';
 import { useRequestClient } from '@/hooks/use-request-client';
 import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -24,7 +23,6 @@ const uniqueValues = (values: string[]) => [
 
 export default function AttributesPage() {
   const request = useRequestClient();
-  const showToast = useToast();
   const [attributes, setAttributes] = useState<Attribute[]>([]);
   const [form, setForm] = useState<AttributeForm>(empty);
   const [editing, setEditing] = useState<Attribute | null>(null);
