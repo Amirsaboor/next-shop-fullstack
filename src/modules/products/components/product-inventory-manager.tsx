@@ -110,6 +110,7 @@ export default function ProductInventoryManager({
           note: adjust.note,
         },
         errorTitle: 'اصلاح موجودی محصول',
+        successMessage: 'موجودی محصول اصلاح شد',
       });
       setDialog(null);
       await load();
@@ -141,6 +142,7 @@ export default function ProductInventoryManager({
           note: transfer.note,
         },
         errorTitle: 'انتقال موجودی محصول',
+        successMessage: 'انتقال موجودی با موفقیت ثبت شد',
       });
       setDialog(null);
       await load();
