@@ -228,7 +228,7 @@ export default function OrdersPage() {
     } finally {
       if (requestId === listRequestId.current) setIsLoading(false);
     }
-  }, [requestClient, page, appliedFilters]);
+  }, [requestClient, page, appliedFilters, showToast]);
 
   useEffect(() => {
     void loadOrders();
@@ -279,7 +279,7 @@ export default function OrdersPage() {
 
     void loadDetails();
     return () => { isCurrent = false; };
-  }, [requestClient, selectedId]);
+  }, [requestClient, selectedId, showToast]);
 
   useEffect(() => {
     if (!selectedId) return;
