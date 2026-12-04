@@ -67,7 +67,6 @@ export default function BrandsPage() {
       });
       setEditing(null);
       setForm(empty);
-      showToast('success', editing ? 'برند ویرایش شد' : 'برند جدید ثبت شد');
       await load();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'ذخیره برند ناموفق بود');
@@ -92,7 +91,6 @@ export default function BrandsPage() {
           errorTitle: 'فعال‌سازی برند',
           successMessage: 'برند فعال شد',
         });
-      showToast('success', brand.isActive ? 'برند غیرفعال شد' : 'برند فعال شد');
       await load();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'تغییر وضعیت برند ناموفق بود');
