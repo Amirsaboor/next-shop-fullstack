@@ -405,6 +405,21 @@ export async function reviewPaymentAttempt(input: {
         throw new AppError('سفارش لغو شده یا قبلاً پرداخت شده است؛ این پرداخت قابل تأیید نیست', 409);
       }
 
+      if (attempt.methodSnapshot.type === 'cod') {
+        if (order.status !== 'delivered') {
+          throw new AppError('بررسی پرداخت در محل پس از تحویل سفارش انجام می‌شود', 409);
+        }
+      } else if (attempt.status !== 'processing') {
+        throw new AppError('تا زمانی که مشتری رسید یا شناسه تراکنش را ثبت نکرده باشد، این درخواست قابل بررسی نیست', 409);
+      }
+
+      if (attempt.methodSnapshot.type === 'bank_transfer' && !attempt.proofUrl) {
+        throw new AppError('رسید بانکی برای این درخواست ثبت نشده است', 409);
+      }
+      if (attempt.methodSnapshot.type === 'crypto' && !attempt.txid) {
+        throw new AppError('شناسه تراکنش رمزارز برای این درخواست ثبت نشده است', 409);
+      }
+
       const now = new Date();
       if (attempt.methodSnapshot.type === 'cod' && order.status !== 'delivered') {
         throw new AppError('بررسی وصول وجه پرداخت در محل پس از تحویل سفارش انجام می‌شود', 409);
