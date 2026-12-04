@@ -304,10 +304,12 @@ export default function OrdersPage() {
   const applyFilters = () => {
     if (filters.dateFrom && filters.dateTo && filters.dateFrom > filters.dateTo) {
       setError('تاریخ شروع نمی‌تواند بعد از تاریخ پایان باشد.');
+      showToast('error', 'فیلتر تاریخ معتبر نیست', 'تاریخ شروع باید قبل از تاریخ پایان باشد.');
       return;
     }
     if (filters.minTotal && filters.maxTotal && Number(filters.minTotal) > Number(filters.maxTotal)) {
       setError('حداکثر مبلغ باید بیشتر از حداقل مبلغ باشد.');
+      showToast('error', 'محدوده مبلغ معتبر نیست', 'حداکثر مبلغ باید بیشتر از حداقل مبلغ باشد.');
       return;
     }
     setError('');
