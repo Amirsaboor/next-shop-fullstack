@@ -63,6 +63,7 @@ export default function BrandsPage() {
         url: editing ? '/api/admin/brands/' + editing._id : '/api/admin/brands',
         data: editing ? form : { ...form, sortOrder: brands.length + 1 },
         errorTitle: editing ? 'ویرایش برند' : 'ثبت برند',
+        successMessage: editing ? 'برند ویرایش شد' : 'برند جدید ثبت شد',
       });
       setEditing(null);
       setForm(empty);
@@ -81,6 +82,7 @@ export default function BrandsPage() {
           method: 'delete',
           url: '/api/admin/brands/' + brand._id,
           errorTitle: 'غیرفعال‌سازی برند',
+          successMessage: 'برند غیرفعال شد',
         });
       else
         await request({
@@ -88,6 +90,7 @@ export default function BrandsPage() {
           url: '/api/admin/brands/' + brand._id,
           data: { isActive: true },
           errorTitle: 'فعال‌سازی برند',
+          successMessage: 'برند فعال شد',
         });
       showToast('success', brand.isActive ? 'برند غیرفعال شد' : 'برند فعال شد');
       await load();
