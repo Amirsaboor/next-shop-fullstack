@@ -110,7 +110,7 @@ export default function FinancePage() {
   }), [transactions, currencyFilter, search, activeTab]);
 
   const receivableTotal = obligations.receivables.reduce((sum, item) => sum + (item.currency === 'TOMAN' ? BigInt(item.amount) : BigInt(0)), BigInt(0));
-  const payableTotal = obligations.payables.reduce((sum, item) => sum + (item.currency === 'TOMAN' ? BigInt(item.amount) : 0n), 0n);
+  const payableTotal = obligations.payables.reduce((sum, item) => sum + (item.currency === 'TOMAN' ? BigInt(item.amount) : BigInt(0)), BigInt(0));
   const receivableUsdt = obligations.receivables.filter((item) => item.currency === 'USDT').reduce((sum, item) => sum + Number(item.amount), 0);
   const payableUsdt = obligations.payables.filter((item) => item.currency === 'USDT').reduce((sum, item) => sum + Number(item.amount), 0);
 
