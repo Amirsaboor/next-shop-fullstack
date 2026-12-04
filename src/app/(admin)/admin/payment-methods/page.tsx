@@ -88,11 +88,12 @@ export default function PaymentMethodsPage() {
       ...(form.type==='cod'?{cod:{maxOrderAmount:form.maxOrderAmount?Number(form.maxOrderAmount):null,instructions:form.instructions}}:{}),
     };
     try{
-      await request<PaymentMethod>({
+      const response = await request<PaymentMethod>({
         method:editing?'put':'post',
         url:editing?'/api/admin/payment-methods/'+editing._id:'/api/admin/payment-methods',
         data:payload,errorTitle:editing?'ویرایش روش پرداخت':'ثبت روش پرداخت',
       });
+      if (!response?.success) throw new Error('سرور ذخیره روش پرداخت را تأیید نکرد.');
       setModalOpen(false);showToast('success',editing?'روش پرداخت ویرایش شد':'روش پرداخت اضافه شد');await load();
     }catch(reason){const message=reason instanceof Error?reason.message:'ذخیره روش پرداخت ناموفق بود';setError(message);showToast('error','ذخیره روش پرداخت ناموفق بود',message);}
     finally{setSaving(false);}
@@ -102,7 +103,8 @@ export default function PaymentMethodsPage() {
     if(busyMethodId)return;
     setBusyMethodId(method._id);setError('');
     try{
-      await request({method:'patch',url:'/api/admin/payment-methods/'+method._id,data:{isActive:!method.isActive},errorTitle:'تغییر وضعیت روش پرداخت'});
+      const response = await request({method:'patch',url:'/api/admin/payment-methods/'+method._id,data:{isActive:!method.isActive},errorTitle:'تغییر وضعیت روش پرداخت'});
+      if (!response?.success) throw new Error('سرور تغییر وضعیت روش پرداخت را تأیید نکرد.');
       showToast('success',method.isActive?'روش پرداخت غیرفعال شد':'روش پرداخت فعال شد');
       await load();
     }catch(reason){const message=reason instanceof Error?reason.message:'تغییر وضعیت ناموفق بود';setError(message);showToast('error','تغییر وضعیت روش پرداخت ناموفق بود',message);}
