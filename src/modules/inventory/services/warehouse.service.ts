@@ -81,6 +81,11 @@ export async function updateWarehouse(warehouseId: string, input: UpdateWarehous
     if (priorityOwner) throw new AppError('این اولویت قبلاً به انبار فعال دیگری اختصاص داده شده است', 409);
   }
 
+  if (input.isActive === true && !warehouse.isActive && input.priority === undefined) {
+    const highestPriority = await Warehouse.find({ isActive: true }).sort({ priority: -1 }).select('priority').limit(1).lean();
+    warehouse.priority = (highestPriority[0]?.priority ?? 0) + 1;
+  }
+
   if (input.isActive === false && warehouse.isActive) {
     await assertWarehouseCanBeDeactivated(warehouseId);
   }
