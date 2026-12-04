@@ -419,7 +419,7 @@ export default function OrdersPage() {
           .filter((row) => row.warehouseId && Number.isInteger(Number(row.quantity)) && Number(row.quantity) > 0)
           .map((row) => ({ warehouseId: row.warehouseId, quantity: Number(row.quantity) }));
         const total = normalized.reduce((sum, row) => sum + row.quantity, 0);
-        if (total !== item.quantity || normalized.length !== rows.length) {
+        if (total !== item.quantity || normalized.length !== rows.length || new Set(normalized.map((row) => row.warehouseId)).size !== normalized.length) {
           throw new Error('مجموع تخصیص انبارها برای «' + item.name + '» باید دقیقاً ' + item.quantity + ' عدد باشد.');
         }
         return { orderItemIndex, items: normalized };
@@ -769,7 +769,7 @@ export default function OrdersPage() {
                         <button
                           type="button"
                           onClick={() => void startOrderEditing()}
-                          disabled={editLoading || selectedOrder.status === 'cancelled' || selectedOrder.status === 'refunded' || selectedOrder.status === 'delivered' || (selectedOrder.shipments ?? []).some((shipment) => shipment.status !== 'pending')}
+                          disabled={editLoading || selectedOrder.status === 'cancelled' || selectedOrder.status === 'refunded' || selectedOrder.status === 'delivered' || selectedOrder.status === 'shipped' || (selectedOrder.shipments ?? []).some((shipment) => shipment.status !== 'pending')}
                           className="h-9 rounded-lg border border-[#ffb69c] px-4 text-[10px] font-bold text-[#ff5a1f] disabled:cursor-not-allowed disabled:opacity-40"
                         >
                           {editLoading ? 'در حال دریافت...' : 'ویرایش سفارش'}
