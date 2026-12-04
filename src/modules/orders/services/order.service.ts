@@ -146,7 +146,7 @@ export async function createOrder(userId: string, input: CreateOrderInput) {
         const eligibleBalances = balances
           .filter((balance) => balance.warehouse?.isActive && balance.quantity - balance.reserved > 0)
           .sort((a, b) =>
-            a.warehouse.priority - b.warehouse.priority ||
+            (a.warehouse.priority ?? 0) - (b.warehouse.priority ?? 0) ||
             a.warehouse._id.toString().localeCompare(b.warehouse._id.toString()),
           );
 
