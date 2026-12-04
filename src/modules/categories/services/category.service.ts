@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 import { AppError } from '@/lib/errors/app-error';
 
 import Category from '../models/category.model';
+import Product from '@/modules/products/models/product.model';
 
 export type CreateCategoryInput = {
   name: string;
@@ -121,6 +122,19 @@ export async function updateCategory(id: string, input: UpdateCategoryInput) {
     await validateParent(input.parent, id);
   }
 
+  if (input.isActive === false) {
+    const [activeChildren, activeProducts] = await Promise.all([
+      Category.countDocuments({ parent: id, isActive: true }),
+      Product.countDocuments({
+        isActive: true,
+        $or: [{ category: id }, { categories: id }],
+      }),
+    ]);
+    if (activeChildren > 0 || activeProducts > 0) {
+      throw new AppError('ابتدا زیرگروه‌ها و محصولات فعال این دسته‌بندی را تعیین تکلیف کنید', 409);
+    }
+  }
+
   const updateData = {
     ...input,
     ...(input.slug ? { slug: input.slug.toLowerCase() } : {}),
@@ -148,10 +162,16 @@ export async function deleteCategory(id: string) {
     throw new AppError('دسته‌بندی پیدا نشد', 404);
   }
 
-  const hasChildren = await Category.exists({ parent: id });
+  const [hasChildren, hasProducts] = await Promise.all([
+    Category.exists({ parent: id }),
+    Product.exists({ $or: [{ category: id }, { categories: id }] }),
+  ]);
 
   if (hasChildren) {
     throw new AppError('ابتدا زیردسته‌های این دسته‌بندی را حذف یا منتقل کنید', 409);
+  }
+  if (hasProducts) {
+    throw new AppError('ابتدا محصولات وابسته را به دسته‌بندی دیگری منتقل یا حذف کنید', 409);
   }
 
   await Category.findByIdAndDelete(id);
