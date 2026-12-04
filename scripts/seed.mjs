@@ -391,7 +391,7 @@ async function seedCarts(users, products) {
 async function seedInventoryOperations(products) {
   const warehouseRows = [
     { code: 'DEMO-THR', name: 'انبار آزمایشی تهران', province: 'تهران', city: 'تهران', address: 'تهران، خیابان نمونه', priority: 1 },
-    { code: 'DEMO-MHD', name: 'انبار آزمایشی مشهد', province: 'خراسان رضوی', city: 'مشهد', address: 'مشهد، بلوار نمونه', priority: 2 },
+    { code: 'DEMO-THR-2', name: 'انبار آزمایشی تهران - ۲', province: 'تهران', city: 'تهران', address: 'تهران، خیابان نمونه، انبار دوم', priority: 2 },
   ];
   const warehouses = [];
   for (const row of warehouseRows) {
@@ -401,7 +401,7 @@ async function seedInventoryOperations(products) {
       { upsert: true, new: true, setDefaultsOnInsert: true },
     ));
   }
-  const [tehran, mashhad] = warehouses;
+  const [warehouseOne, warehouseTwo] = warehouses;
 
   for (const product of products) {
     const variants = product.hasVariants ? product.variants.map((variant) => variant._id) : [null];
@@ -421,7 +421,7 @@ async function seedInventoryOperations(products) {
   const consumed = new Map();
 
   for (const order of orders) {
-    const warehouse = order.shippingAddress.city === 'مشهد' ? mashhad : tehran;
+    const warehouse = warehouseOne;
     const shipmentItems = [];
     for (const [index, item] of order.items.entries()) {
       const variant = item.variant?.id ? new mongoose.Types.ObjectId(item.variant.id) : null;
@@ -486,15 +486,15 @@ async function seedInventoryOperations(products) {
   const transfer = await InventoryTransfer.findOneAndUpdate(
     { transferNumber: 'DEMO-TRF-0001' },
     { $setOnInsert: {
-      transferNumber: 'DEMO-TRF-0001', fromWarehouse: tehran._id, toWarehouse: mashhad._id,
+      transferNumber: 'DEMO-TRF-0001', fromWarehouse: warehouseOne._id, toWarehouse: warehouseTwo._id,
       items: [{ product: sampleProduct._id, variant: sampleVariant, quantity: 5 }],
       note: 'انتقال آزمایشی برای بررسی گردش بین انبارها',
     } },
     { upsert: true, new: true, setDefaultsOnInsert: true },
   );
   for (const [index, movement] of [
-    { warehouse: tehran._id, type: 'transfer_out', balanceBefore: 100, balanceAfter: 95, relatedWarehouse: mashhad._id },
-    { warehouse: mashhad._id, type: 'transfer_in', balanceBefore: 100, balanceAfter: 105, relatedWarehouse: tehran._id },
+    { warehouse: warehouseOne._id, type: 'transfer_out', balanceBefore: 100, balanceAfter: 95, relatedWarehouse: warehouseTwo._id },
+    { warehouse: warehouseTwo._id, type: 'transfer_in', balanceBefore: 100, balanceAfter: 105, relatedWarehouse: warehouseOne._id },
   ].entries()) {
     await InventoryMovement.findOneAndUpdate(
       { idempotencyKey: 'seed:transfer:' + transfer._id + ':' + index },
@@ -515,7 +515,7 @@ async function seedInventoryOperations(products) {
         const key = warehouse._id + ':' + product._id + ':' + (variant ?? 'base');
         const transferDelta = product._id.equals(sampleProduct._id) &&
           String(variant ?? '') === String(sampleVariant ?? '')
-          ? (warehouse._id.equals(tehran._id) ? -5 : 5) : 0;
+          ? (warehouse._id.equals(warehouseOne._id) ? -5 : 5) : 0;
         await InventoryBalance.updateOne(
           { warehouse: warehouse._id, product: product._id, variant },
           { $set: {
