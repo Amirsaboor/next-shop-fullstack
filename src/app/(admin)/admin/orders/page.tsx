@@ -18,6 +18,7 @@ type OrderItem = {
   unitPrice: number;
   lineTotal: number;
   variant: { name: string | null; sku: string | null; attributes: { name: string; value: string }[] };
+  allocations?: Array<{ warehouse: string; quantity: number }>;
 };
 type Shipment = {
   _id: string;
@@ -28,6 +29,14 @@ type Shipment = {
   trackingCode: string;
   shippedAt: string | null;
   deliveredAt: string | null;
+};
+type WarehouseOption = {
+  _id: string;
+  name: string;
+  code: string;
+  city: string;
+  province: string;
+  isActive: boolean;
 };
 type OrderPaymentAttempt = {
   _id: string;
@@ -157,6 +166,16 @@ export default function OrdersPage() {
   const [statusError, setStatusError] = useState('');
   const [statusSuccess, setStatusSuccess] = useState('');
   const [shipmentTrackingCodes, setShipmentTrackingCodes] = useState<Record<string, string>>({});
+  const [isEditingOrder, setIsEditingOrder] = useState(false);
+  const [editLoading, setEditLoading] = useState(false);
+  const [editSaving, setEditSaving] = useState(false);
+  const [editError, setEditError] = useState('');
+  const [warehouses, setWarehouses] = useState<WarehouseOption[]>([]);
+  const [editForm, setEditForm] = useState({
+    label: '', recipientName: '', mobile: '', province: '', city: '',
+    postalCode: '', address: '', plaque: '', unit: '', customerNote: '',
+  });
+  const [allocationDraft, setAllocationDraft] = useState<Record<number, Array<{ warehouseId: string; quantity: string }>>>({});
   const [isMounted, setIsMounted] = useState(false);
 
   useEffect(() => setIsMounted(true), []);
@@ -343,6 +362,101 @@ export default function OrdersPage() {
       setStatusError(requestError instanceof Error ? requestError.message : 'بروزرسانی محموله با خطا مواجه شد.');
     } finally {
       setStatusSaving(false);
+    }
+  };
+
+
+  const startOrderEditing = async () => {
+    if (!selectedOrder) return;
+    setEditLoading(true);
+    setEditError('');
+    try {
+      const response = await requestClient<WarehouseOption[]>({
+        url: '/api/admin/warehouses',
+        errorTitle: 'دریافت انبارها',
+      });
+      if (!response?.data) {
+        setEditError('فهرست انبارها دریافت نشد.');
+        return;
+      }
+      const activeWarehouses = response.data.filter((warehouse) => warehouse.isActive);
+      setWarehouses(activeWarehouses);
+      setEditForm({
+        label: selectedOrder.shippingAddress.label,
+        recipientName: selectedOrder.shippingAddress.recipientName,
+        mobile: selectedOrder.shippingAddress.mobile,
+        province: selectedOrder.shippingAddress.province,
+        city: selectedOrder.shippingAddress.city,
+        postalCode: selectedOrder.shippingAddress.postalCode,
+        address: selectedOrder.shippingAddress.address,
+        plaque: selectedOrder.shippingAddress.plaque ?? '',
+        unit: selectedOrder.shippingAddress.unit ?? '',
+        customerNote: selectedOrder.customerNote ?? '',
+      });
+      setAllocationDraft(Object.fromEntries(selectedOrder.items.map((item, index) => [
+        index,
+        (item.allocations ?? []).map((allocation) => ({
+          warehouseId: String(allocation.warehouse),
+          quantity: String(allocation.quantity),
+        })),
+      ])));
+      setIsEditingOrder(true);
+    } catch (requestError) {
+      setEditError(requestError instanceof Error ? requestError.message : 'دریافت اطلاعات ویرایش سفارش ناموفق بود.');
+    } finally {
+      setEditLoading(false);
+    }
+  };
+
+  const saveOrderEdits = async () => {
+    if (!selectedOrder) return;
+    setEditSaving(true);
+    setEditError('');
+    try {
+      const allocations = selectedOrder.items.map((item, orderItemIndex) => {
+        const rows = allocationDraft[orderItemIndex] ?? [];
+        const normalized = rows
+          .filter((row) => row.warehouseId && Number.isInteger(Number(row.quantity)) && Number(row.quantity) > 0)
+          .map((row) => ({ warehouseId: row.warehouseId, quantity: Number(row.quantity) }));
+        const total = normalized.reduce((sum, row) => sum + row.quantity, 0);
+        if (total !== item.quantity || normalized.length !== rows.length) {
+          throw new Error('مجموع تخصیص انبارها برای «' + item.name + '» باید دقیقاً ' + item.quantity + ' عدد باشد.');
+        }
+        return { orderItemIndex, items: normalized };
+      });
+
+      const response = await requestClient<Order>({
+        method: 'put',
+        url: '/api/admin/orders/' + selectedOrder._id,
+        data: {
+          shippingAddress: {
+            label: editForm.label,
+            recipientName: editForm.recipientName,
+            mobile: editForm.mobile,
+            province: editForm.province,
+            city: editForm.city,
+            postalCode: editForm.postalCode,
+            address: editForm.address,
+            plaque: editForm.plaque,
+            unit: editForm.unit,
+          },
+          customerNote: editForm.customerNote,
+          allocations,
+        },
+        errorTitle: 'ویرایش سفارش',
+      });
+      if (!response?.data) {
+        setEditError('ویرایش سفارش انجام نشد.');
+        return;
+      }
+      setSelectedOrder(response.data);
+      setIsEditingOrder(false);
+      setStatusSuccess('اطلاعات سفارش و تخصیص انبارها ذخیره شد.');
+      setReloadKey((current) => current + 1);
+    } catch (requestError) {
+      setEditError(requestError instanceof Error ? requestError.message : 'ذخیره تغییرات سفارش ناموفق بود.');
+    } finally {
+      setEditSaving(false);
     }
   };
 
@@ -643,6 +757,144 @@ export default function OrdersPage() {
                     {statusSaving && <p className="mt-3 text-[10px] text-[#9299a3]">در حال ذخیره وضعیت...</p>}
                     {statusError && <p className="mt-3 text-[10px] text-rose-500">{statusError}</p>}
                     {statusSuccess && <p className="mt-3 text-[10px] text-emerald-600 dark:text-emerald-400">{statusSuccess}</p>}
+                  </div>
+
+                  <div className="rounded-2xl bg-white p-4 dark:bg-white/[0.045]">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <h3 className="text-xs font-bold">اطلاعات قابل ویرایش سفارش</h3>
+                        <p className="mt-1 text-[9px] text-[#9299a3]">اطلاعات گیرنده و تخصیص انبارها تا پیش از شروع ارسال قابل اصلاح است.</p>
+                      </div>
+                      {!isEditingOrder && (
+                        <button
+                          type="button"
+                          onClick={() => void startOrderEditing()}
+                          disabled={editLoading || selectedOrder.status === 'cancelled' || selectedOrder.status === 'refunded' || selectedOrder.status === 'delivered' || (selectedOrder.shipments ?? []).some((shipment) => shipment.status !== 'pending')}
+                          className="h-9 rounded-lg border border-[#ffb69c] px-4 text-[10px] font-bold text-[#ff5a1f] disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                          {editLoading ? 'در حال دریافت...' : 'ویرایش سفارش'}
+                        </button>
+                      )}
+                    </div>
+                    {editError && <p className="mt-3 rounded-lg bg-rose-50 p-3 text-[10px] text-rose-600 dark:bg-rose-500/10 dark:text-rose-300">{editError}</p>}
+                    {isEditingOrder && (
+                      <div className="mt-4 space-y-4">
+                        <div>
+                          <h4 className="mb-3 text-[10px] font-bold">اطلاعات گیرنده و نشانی</h4>
+                          <div className="grid gap-3 sm:grid-cols-2">
+                            {([
+                              ['recipientName', 'نام گیرنده'],
+                              ['mobile', 'شماره موبایل'],
+                              ['province', 'استان'],
+                              ['city', 'شهر'],
+                              ['postalCode', 'کد پستی'],
+                              ['label', 'عنوان آدرس'],
+                              ['plaque', 'پلاک'],
+                              ['unit', 'واحد'],
+                            ] as const).map(([field, label]) => (
+                              <label key={field} className="space-y-1 text-[9px] text-[#9299a3]">
+                                <span>{label}</span>
+                                <input
+                                  value={editForm[field]}
+                                  onChange={(event) => setEditForm((current) => ({ ...current, [field]: event.target.value }))}
+                                  className={inputClass}
+                                />
+                              </label>
+                            ))}
+                            <label className="space-y-1 text-[9px] text-[#9299a3] sm:col-span-2">
+                              <span>نشانی کامل</span>
+                              <textarea
+                                value={editForm.address}
+                                onChange={(event) => setEditForm((current) => ({ ...current, address: event.target.value }))}
+                                rows={2}
+                                className="w-full rounded-xl border border-[#e5e8ed] bg-white p-3 text-[10px] text-[#343a43] outline-none focus:border-[#ff9b78] dark:border-white/10 dark:bg-[#1c2028] dark:text-white"
+                              />
+                            </label>
+                            <label className="space-y-1 text-[9px] text-[#9299a3] sm:col-span-2">
+                              <span>یادداشت سفارش</span>
+                              <textarea
+                                value={editForm.customerNote}
+                                onChange={(event) => setEditForm((current) => ({ ...current, customerNote: event.target.value }))}
+                                rows={2}
+                                maxLength={500}
+                                className="w-full rounded-xl border border-[#e5e8ed] bg-white p-3 text-[10px] text-[#343a43] outline-none focus:border-[#ff9b78] dark:border-white/10 dark:bg-[#1c2028] dark:text-white"
+                              />
+                            </label>
+                          </div>
+                        </div>
+
+                        <div className="border-t border-[#edf0f3] pt-4 dark:border-white/10">
+                          <h4 className="mb-1 text-[10px] font-bold">تخصیص اقلام به انبارها</h4>
+                          <p className="mb-3 text-[9px] text-[#9299a3]">مجموع تعدادهای تخصیص‌یافته باید با تعداد سفارش هر محصول برابر باشد.</p>
+                          <div className="space-y-4">
+                            {selectedOrder.items.map((item, itemIndex) => {
+                              const rows = allocationDraft[itemIndex] ?? [];
+                              const allocatedTotal = rows.reduce((sum, row) => sum + (Number(row.quantity) || 0), 0);
+                              return (
+                                <div key={itemIndex} className="rounded-xl border border-[#e9ebef] p-3 dark:border-white/10">
+                                  <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <p className="text-[10px] font-bold">{item.name}</p>
+                                    <span className={'text-[9px] font-semibold ' + (allocatedTotal === item.quantity ? 'text-emerald-600' : 'text-rose-500')}>
+                                      تخصیص {formatNumber(allocatedTotal)} از {formatNumber(item.quantity)}
+                                    </span>
+                                  </div>
+                                  <div className="mt-3 space-y-2">
+                                    {rows.map((row, rowIndex) => (
+                                      <div key={rowIndex} className="flex flex-wrap gap-2">
+                                        <select
+                                          value={row.warehouseId}
+                                          onChange={(event) => setAllocationDraft((current) => ({
+                                            ...current,
+                                            [itemIndex]: (current[itemIndex] ?? []).map((entry, index) => index === rowIndex ? { ...entry, warehouseId: event.target.value } : entry),
+                                          }))}
+                                          className="h-10 min-w-0 flex-1 rounded-lg border border-[#e5e8ed] bg-white px-2 text-[9px] dark:border-white/10 dark:bg-[#1c2028] dark:text-white"
+                                        >
+                                          <option value="">انتخاب انبار</option>
+                                          {warehouses.map((warehouse) => (
+                                            <option key={warehouse._id} value={warehouse._id}>{warehouse.name} · {warehouse.city}</option>
+                                          ))}
+                                        </select>
+                                        <input
+                                          type="number"
+                                          min="1"
+                                          step="1"
+                                          value={row.quantity}
+                                          onChange={(event) => setAllocationDraft((current) => ({
+                                            ...current,
+                                            [itemIndex]: (current[itemIndex] ?? []).map((entry, index) => index === rowIndex ? { ...entry, quantity: event.target.value } : entry),
+                                          }))}
+                                          className="h-10 w-24 rounded-lg border border-[#e5e8ed] bg-white px-2 text-center text-[10px] dark:border-white/10 dark:bg-[#1c2028] dark:text-white"
+                                        />
+                                        <button
+                                          type="button"
+                                          onClick={() => setAllocationDraft((current) => ({
+                                            ...current,
+                                            [itemIndex]: (current[itemIndex] ?? []).filter((_, index) => index !== rowIndex),
+                                          }))}
+                                          className="h-10 rounded-lg px-3 text-[9px] text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10"
+                                        >حذف</button>
+                                      </div>
+                                    ))}
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={() => setAllocationDraft((current) => ({
+                                      ...current,
+                                      [itemIndex]: [...(current[itemIndex] ?? []), { warehouseId: '', quantity: '1' }],
+                                    }))}
+                                    className="mt-3 text-[9px] font-bold text-[#ff5a1f]"
+                                  >+ افزودن انبار</button>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap justify-end gap-2 border-t border-[#edf0f3] pt-3 dark:border-white/10">
+                          <button type="button" disabled={editSaving} onClick={() => { setIsEditingOrder(false); setEditError(''); }} className="h-10 rounded-lg border border-[#e5e8ed] px-4 text-[10px] font-semibold dark:border-white/10">انصراف</button>
+                          <button type="button" disabled={editSaving} onClick={() => void saveOrderEdits()} className="h-10 rounded-lg bg-[#ff5a1f] px-5 text-[10px] font-bold text-white disabled:opacity-50">{editSaving ? 'در حال ذخیره...' : 'ذخیره تغییرات'}</button>
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   {selectedOrder.shipments && selectedOrder.shipments.length > 0 && (
