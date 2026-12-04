@@ -233,6 +233,7 @@ export default function OrdersPage() {
       setDetailsError('');
       setStatusError('');
       setStatusSuccess('');
+      setStatusNote('');
       return;
     }
     let isCurrent = true;
