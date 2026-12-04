@@ -1,6 +1,7 @@
 'use client';
 
 import AppIcon from '@/components/ui/AppIcon';
+import AdminToastProvider from '@/components/admin/toast-provider';
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -422,6 +423,7 @@ export default function AdminShell({ children }: { children: ReactNode }) {
 
         <main className="mx-auto w-full max-w-[1600px] p-4 sm:p-6 lg:p-7">{children}</main>
       </div>
-    </div>
+      </div>
+    </AdminToastProvider>
   );
 }
