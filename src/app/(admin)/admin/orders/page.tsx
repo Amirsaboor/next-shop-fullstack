@@ -331,7 +331,7 @@ export default function OrdersPage() {
 
   const updateOrderStatus = async (status: OrderStatus) => {
     if (!selectedOrder || statusSaving) return;
-    if (statusNote.trim().length < 3) { setStatusError('برای تغییر وضعیت، توضیح حداقل ۳ کاراکتری وارد کنید.'); return; }
+    if (statusNote.trim().length < 3) { setStatusError('برای تغییر وضعیت، توضیح حداقل ۳ کاراکتری وارد کنید.'); showToast('warning', 'توضیح تغییر وضعیت الزامی است', 'حداقل ۳ کاراکتر برای دلیل تغییر وارد کنید.'); return; }
     setStatusSaving(true);
     setStatusError('');
     setStatusSuccess('');
@@ -341,10 +341,11 @@ export default function OrdersPage() {
         url: '/api/admin/orders/' + selectedOrder._id,
         data: { status, note: statusNote.trim() },
         errorTitle: 'تغییر وضعیت سفارش',
+        successMessage: 'وضعیت سفارش به‌روزرسانی شد',
       });
       if (!response?.data) {
         setStatusError('تغییر وضعیت سفارش انجام نشد.');
-        
+        showToast('error', 'تغییر وضعیت سفارش انجام نشد', 'پاسخ معتبری از سرور دریافت نشد.');
         return;
       }
       setSelectedOrder((current) => current ? { ...current, ...response.data } : current);
@@ -374,15 +375,15 @@ export default function OrdersPage() {
           trackingCode: shipmentTrackingCodes[shipment._id] ?? shipment.trackingCode ?? '',
         },
         errorTitle: status === 'shipped' ? 'ثبت ارسال محموله' : 'ثبت تحویل محموله',
+        successMessage: status === 'shipped' ? 'ارسال محموله ثبت شد' : 'تحویل محموله ثبت شد',
       });
       if (!response?.data) {
         setStatusError('بروزرسانی محموله انجام نشد.');
-        
+        showToast('error', 'بروزرسانی محموله انجام نشد', 'پاسخ معتبری از سرور دریافت نشد.');
         return;
       }
       setSelectedOrder(response.data);
       setStatusSuccess(status === 'shipped' ? 'ارسال محموله ثبت شد.' : 'تحویل محموله ثبت شد.');
-      showToast('success', status === 'shipped' ? 'ارسال محموله ثبت شد' : 'تحویل محموله ثبت شد');
       setReloadKey((current) => current + 1);
     } catch (requestError) {
       const message = requestError instanceof Error ? requestError.message : 'بروزرسانی محموله با خطا مواجه شد.';
