@@ -41,7 +41,7 @@ export const paymentMethodSchema = new Schema(
     code: { type: String, required: true, trim: true, lowercase: true, maxlength: 50 },
     type: {
       type: String,
-      enum: ['bank_transfer', 'cod', 'online', 'crypto'],
+      enum: ['bank_transfer', 'cod', 'online', 'crypto', 'other'],
       required: true,
     },
     description: { type: String, trim: true, default: '', maxlength: 500 },
