@@ -23,6 +23,10 @@ export const inventoryReservationSchema = new Schema(
   { timestamps: true },
 );
 
+inventoryReservationSchema.index(
+  { order: 1, orderItemIndex: 1, warehouse: 1, product: 1, variant: 1 },
+  { unique: true },
+);
 inventoryReservationSchema.index({ order: 1, status: 1 });
 inventoryReservationSchema.index({ status: 1, expiresAt: 1 });
 inventoryReservationSchema.index({ warehouse: 1, product: 1, variant: 1, status: 1 });
