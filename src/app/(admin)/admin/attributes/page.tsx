@@ -91,7 +91,6 @@ export default function AttributesPage() {
       });
       setEditing(null);
       setForm(empty);
-      showToast('success', editing ? 'ویژگی ویرایش شد' : 'ویژگی جدید ثبت شد');
       await load();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'ذخیره ویژگی ناموفق بود');
@@ -116,7 +115,6 @@ export default function AttributesPage() {
           errorTitle: 'فعال‌سازی ویژگی',
           successMessage: 'ویژگی فعال شد',
         });
-      showToast('success', attribute.isActive ? 'ویژگی غیرفعال شد' : 'ویژگی فعال شد');
       await load();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'تغییر وضعیت ویژگی ناموفق بود');
