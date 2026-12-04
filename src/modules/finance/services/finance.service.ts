@@ -70,23 +70,27 @@ export async function listFinancialTransactions(options: {
     FinancialTransaction.countDocuments(filter),
   ]);
 
-  const paymentIds = items
-    .filter((item) => item.referenceType === 'payment' && item.referenceId)
-    .map((item) => item.referenceId);
+  const paymentIds = items.filter((item) => item.referenceType === 'payment' && item.referenceId).map((item) => item.referenceId);
+  const orderIds = items.filter((item) => item.referenceType === 'order' && item.referenceId).map((item) => item.referenceId);
   const paymentAttempts = paymentIds.length
     ? await PaymentAttempt.find({ _id: { $in: paymentIds } })
         .populate({ path: 'order', select: 'orderNumber user', populate: { path: 'user', select: 'firstName lastName mobile' } })
         .lean()
     : [];
   const paymentById = new Map(paymentAttempts.map((attempt) => [attempt._id.toString(), attempt]));
+  const relatedOrders = orderIds.length
+    ? await Order.find({ _id: { $in: orderIds } }).populate('user', 'firstName lastName mobile').lean()
+    : [];
+  const orderById = new Map(relatedOrders.map((order) => [order._id.toString(), order]));
 
   return {
     items: items.map((item) => {
       const attempt = item.referenceId ? paymentById.get(item.referenceId.toString()) : undefined;
-      const relatedOrder = attempt?.order as unknown as {
+      const relatedOrder = (attempt?.order as unknown as {
         orderNumber?: string;
+        payment?: { provider?: string };
         user?: { firstName?: string; lastName?: string; mobile?: string } | null;
-      } | undefined;
+      } | undefined) ?? (item.referenceId ? orderById.get(item.referenceId.toString()) : undefined);
       return {
         ...item,
         amount: item.amount.toString(),
@@ -95,7 +99,7 @@ export async function listFinancialTransactions(options: {
           ? [relatedOrder.user.firstName, relatedOrder.user.lastName].filter(Boolean).join(' ')
           : '',
         customerMobile: relatedOrder?.user?.mobile ?? '',
-        paymentMethodName: attempt?.methodSnapshot?.name ?? '',
+        paymentMethodName: attempt?.methodSnapshot?.name ?? (relatedOrder?.payment?.provider || (item.referenceType === 'order' ? 'پرداخت آنلاین' : '')),
         paymentMethodType: attempt?.methodSnapshot?.type ?? '',
       };
     }),
