@@ -79,7 +79,7 @@ export default function PaymentMethodsPage() {
   }
 
   async function submit(event:React.FormEvent<HTMLFormElement>){
-    event.preventDefault();setSaving(true);setError('');
+    event.preventDefault();if(saving)return;setSaving(true);setError('');
     const payload={
       name:form.name,code:form.code.toLowerCase(),type:form.type,description:form.description,sortOrder:form.sortOrder,
       ...(form.type==='bank_transfer'?{bankTransfer:{bankName:form.bankName,accountHolder:form.accountHolder,cardNumber:form.cardNumber,iban:form.iban,accountNumber:form.accountNumber}}:{}),
