@@ -31,7 +31,7 @@ export async function GET(request: Request, { params }: RouteContext) {
 
 export async function PATCH(request: Request, { params }: RouteContext) {
   try {
-    const admin = await requireAdmin();
+    await requireAdmin();
     const { orderId } = await params;
     const body: unknown = await request.json();
     const validation = updateSchema.safeParse(body);
