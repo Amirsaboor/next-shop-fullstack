@@ -8,7 +8,8 @@ import { getAdminOrderById, updateAdminOrderDetails, updateAdminOrderStatus } fr
 
 type RouteContext = { params: Promise<{ orderId: string }> };
 const updateSchema = z.object({
-  status: z.enum(['processing', 'shipped', 'delivered', 'cancelled']),
+  status: z.enum(['pending_payment', 'paid', 'processing', 'shipped', 'delivered', 'cancelled', 'refunded']),
+  note: z.string().trim().min(3, 'توضیح تغییر وضعیت حداقل باید ۳ کاراکتر باشد').max(500),
 }).strict();
 
 export async function GET(request: Request, { params }: RouteContext) {
@@ -40,7 +41,7 @@ export async function PATCH(request: Request, { params }: RouteContext) {
     }
 
     await connectToDatabase();
-    const order = await updateAdminOrderStatus(orderId, validation.data.status, admin.userId);
+    const order = await updateAdminOrderStatus(orderId, validation.data.status, validation.data.note, admin.userId);
     return NextResponse.json({ success: true, data: order });
   } catch (error) {
     return handleApiError(error, 'PATCH /api/admin/orders/[orderId] error:', 'خطا در تغییر وضعیت سفارش');
