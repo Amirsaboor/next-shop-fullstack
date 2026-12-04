@@ -218,6 +218,7 @@ export async function createOrder(userId: string, input: CreateOrderInput) {
           total,
           currency: 'TOMAN',
           status: 'pending_payment',
+          statusHistory: [{ from: 'pending_payment', to: 'pending_payment', note: 'سفارش توسط مشتری ثبت شد', changedBy: null, changedAt: new Date(), source: 'system' }],
           payment: { provider: 'unconfigured', status: 'pending' },
           customerNote: input.customerNote ?? '',
         }],
