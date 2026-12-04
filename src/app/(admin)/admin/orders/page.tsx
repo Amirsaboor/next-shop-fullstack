@@ -272,11 +272,11 @@ export default function OrdersPage() {
   useEffect(() => {
     if (!selectedId) return;
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !statusSaving) setSelectedId(null);
+      if (event.key === 'Escape' && !statusSaving && !editSaving) setSelectedId(null);
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [selectedId, statusSaving]);
+  }, [selectedId, statusSaving, editSaving]);
 
   const activeFilterCount = useMemo(() => [
     appliedFilters.search,
@@ -379,8 +379,7 @@ export default function OrdersPage() {
         setEditError('فهرست انبارها دریافت نشد.');
         return;
       }
-      const activeWarehouses = response.data.filter((warehouse) => warehouse.isActive);
-      setWarehouses(activeWarehouses);
+      setWarehouses(response.data);
       setEditForm({
         label: selectedOrder.shippingAddress.label,
         recipientName: selectedOrder.shippingAddress.recipientName,
@@ -461,7 +460,7 @@ export default function OrdersPage() {
   };
 
   const closeModal = () => {
-    if (!statusSaving) setSelectedId(null);
+    if (!statusSaving && !editSaving) setSelectedId(null);
   };
 
   const availableOrderStatuses: OrderStatus[] = selectedOrder
@@ -702,7 +701,7 @@ export default function OrdersPage() {
                 <h2 id="order-modal-title" className="mt-2 break-all text-base font-extrabold sm:text-lg">{selectedOrder?.orderNumber ?? 'در حال دریافت سفارش...'}</h2>
                 {selectedOrder && <p className="mt-1 text-[10px] text-[#9299a3]">{formatDate(selectedOrder.createdAt)}</p>}
               </div>
-              <button type="button" onClick={closeModal} disabled={statusSaving} aria-label="بستن پنجره" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-2xl leading-none text-[#7d8591] transition hover:bg-black/[0.05] hover:text-[#ff5a1f] disabled:opacity-40 dark:hover:bg-white/[0.07]">×</button>
+              <button type="button" onClick={closeModal} disabled={statusSaving || editSaving} aria-label="بستن پنجره" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-2xl leading-none text-[#7d8591] transition hover:bg-black/[0.05] hover:text-[#ff5a1f] disabled:opacity-40 dark:hover:bg-white/[0.07]">×</button>
             </header>
 
             <div className="order-modal-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain p-5 sm:p-7">
@@ -851,7 +850,7 @@ export default function OrdersPage() {
                                         >
                                           <option value="">انتخاب انبار</option>
                                           {warehouses.map((warehouse) => (
-                                            <option key={warehouse._id} value={warehouse._id}>{warehouse.name} · {warehouse.city}</option>
+                                            <option key={warehouse._id} value={warehouse._id} disabled={!warehouse.isActive && row.warehouseId !== warehouse._id}>{warehouse.name} · {warehouse.city}{warehouse.isActive ? '' : ' (غیرفعال)'}</option>
                                           ))}
                                         </select>
                                         <input
@@ -1045,7 +1044,7 @@ export default function OrdersPage() {
             </div>
 
             <footer className="flex shrink-0 justify-end border-t border-[#e9ebef] px-5 py-3 dark:border-white/10 sm:px-7">
-              <button type="button" onClick={closeModal} disabled={statusSaving} className="h-10 rounded-xl bg-[#252a31] px-6 text-[10px] font-semibold text-white transition hover:bg-[#11151c] disabled:opacity-50 dark:bg-white/10 dark:hover:bg-white/15">بستن</button>
+              <button type="button" onClick={closeModal} disabled={statusSaving || editSaving} className="h-10 rounded-xl bg-[#252a31] px-6 text-[10px] font-semibold text-white transition hover:bg-[#11151c] disabled:opacity-50 dark:bg-white/10 dark:hover:bg-white/15">بستن</button>
             </footer>
           </section>
         </div>,
