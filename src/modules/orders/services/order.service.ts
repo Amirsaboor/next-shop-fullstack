@@ -676,7 +676,7 @@ export async function updateAdminOrderDetails(orderId: string, input: AdminOrder
           }
         }
 
-        const targetStatus = order.payment.status === 'paid' ? 'confirmed' : 'active';
+        const targetStatus = order.status === 'pending_payment' && order.payment.status !== 'paid' ? 'active' : 'confirmed';
         const now = new Date();
 
         for (let itemIndex = 0; itemIndex < order.items.length; itemIndex += 1) {
