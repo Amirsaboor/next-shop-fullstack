@@ -230,7 +230,7 @@ export async function settleFinancialPayable(transactionId: string, settledBy?: 
   if (!mongoose.isObjectIdOrHexString(transactionId)) throw new AppError('شناسه هزینه معتبر نیست', 400);
   const transaction = await FinancialTransaction.findOneAndUpdate(
     { _id: transactionId, type: 'expense', status: 'pending' },
-    { $set: { status: 'confirmed', confirmedAt: new Date(), ...(settledBy && mongoose.isObjectIdOrHexString(settledBy) ? { createdBy: settledBy } : {}) } },
+    { $set: { status: 'confirmed', confirmedAt: new Date(), ...(settledBy && mongoose.isObjectIdOrHexString(settledBy) ? { settledBy } : {}) } },
     { new: true, runValidators: true },
   );
   if (!transaction) throw new AppError('هزینه پرداخت‌نشده پیدا نشد یا قبلاً تسویه شده است', 409);
