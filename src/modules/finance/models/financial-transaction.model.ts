@@ -2,7 +2,7 @@ import mongoose, { Schema } from 'mongoose';
 
 export const financialTransactionSchema = new Schema(
   {
-    account: { type: Schema.Types.ObjectId, ref: 'FinancialAccount', required: true },
+    account: { type: Schema.Types.ObjectId, ref: 'FinancialAccount', default: null },
     type: {
       type: String,
       enum: ['income', 'expense', 'refund', 'transfer_in', 'transfer_out', 'adjustment'],
