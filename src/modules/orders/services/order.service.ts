@@ -506,10 +506,10 @@ export async function getAdminOrders(options: AdminOrderFilters) {
           _id: null,
           totalOrders: { $sum: 1 },
           pendingReview: {
-            $sum: { $cond: [{ $eq: ['$status', 'paid'] }, 1, 0] },
+            $sum: { $cond: [{ $eq: ['$status', 'processing'] }, 1, 0] },
           },
           inProgress: {
-            $sum: { $cond: [{ $in: ['$status', ['processing', 'shipped']] }, 1, 0] },
+            $sum: { $cond: [{ $eq: ['$status', 'shipped'] }, 1, 0] },
           },
           monthlySales: {
             $sum: {
