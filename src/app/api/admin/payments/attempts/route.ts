@@ -11,7 +11,7 @@ export async function GET() {
     await connectToDatabase();
     const attempts = await PaymentAttempt.find({ status: { $in: ['pending','processing'] } })
       .sort({ createdAt: -1 }).limit(100).populate('order','orderNumber total currency status').lean();
-    const orderIds = attempts.map((attempt) => attempt.order._id);
+    const orderIds = attempts.map((attempt) => (attempt.order as unknown as { _id: { toString(): string } })._id);
     const shipments = orderIds.length ? await Shipment.find({ order: { $in: orderIds } }).select('order status').lean() : [];
     const shipmentsByOrder = new Map<string, Array<{ status: string }>>();
     for (const shipment of shipments) {
@@ -20,11 +20,10 @@ export async function GET() {
       current.push({ status: shipment.status });
       shipmentsByOrder.set(key, current);
     }
-    return NextResponse.json({ success: true, data: attempts.map((attempt)=>({
-      ...attempt,
-      amount:attempt.amount.toString(),
-      order: { ...attempt.order, shipments: shipmentsByOrder.get(attempt.order._id.toString()) ?? [] },
-    })) });
+    return NextResponse.json({ success: true, data: attempts.map((attempt)=>{
+      const order = attempt.order as unknown as { _id: { toString(): string }; orderNumber: string; total: number; currency: string; status: string };
+      return { ...attempt, amount:attempt.amount.toString(), order: { ...order, shipments: shipmentsByOrder.get(order._id.toString()) ?? [] } };
+    }) });
   } catch (error) {
     return handleApiError(error, 'GET /api/admin/payments/attempts error:', 'خطا در دریافت درخواست‌های پرداخت');
   }
