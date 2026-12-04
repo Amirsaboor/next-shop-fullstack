@@ -22,6 +22,7 @@ function getPageTitle(pathname: string) {
   if (pathname.startsWith('/admin/orders')) return 'سفارش‌ها';
   if (pathname.startsWith('/admin/warehouses')) return 'مدیریت انبارها';
   if (pathname.startsWith('/admin/payment-methods')) return 'روش‌های پرداخت';
+  if (pathname.startsWith('/admin/shipping-methods')) return 'روش‌های ارسال';
   if (pathname.startsWith('/admin/finance')) return 'مدیریت مالی';
   if (pathname.startsWith('/admin/payments')) return 'بررسی پرداخت‌ها';
   if (pathname.startsWith('/admin/users')) return 'کاربران';
@@ -43,9 +44,16 @@ const menuItems: MenuItem[] = [
   },
   { label: 'سفارش‌ها', href: '/admin/orders', icon: 'receipt' },
   { label: 'انبارها', href: '/admin/warehouses', icon: 'box' },
-  { label: 'روش‌های پرداخت', href: '/admin/payment-methods', icon: 'layers' },
-  { label: 'مدیریت مالی', href: '/admin/finance', icon: 'activity' },
-  { label: 'بررسی پرداخت‌ها', href: '/admin/payments', icon: 'layers' },
+  {
+    label: 'مالی و حسابداری',
+    icon: 'activity',
+    children: [
+      { label: 'مدیریت مالی', href: '/admin/finance', icon: 'activity' },
+      { label: 'بررسی پرداخت‌ها', href: '/admin/payments', icon: 'layers' },
+      { label: 'روش‌های پرداخت', href: '/admin/payment-methods', icon: 'layers' },
+    ],
+  },
+  { label: 'روش‌های ارسال', href: '/admin/shipping-methods', icon: 'truck' },
   { label: 'کاربران', href: '/admin/users', icon: 'users' },
 ];
 
@@ -58,6 +66,7 @@ export default function AdminShell({ children }: { children: ReactNode }) {
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [productsMenuOpen, setProductsMenuOpen] = useState(false);
+  const [financeMenuOpen, setFinanceMenuOpen] = useState(false);
   const [logoutLoading, setLogoutLoading] = useState(false);
   const [logoutError, setLogoutError] = useState('');
 
@@ -83,6 +92,9 @@ export default function AdminShell({ children }: { children: ReactNode }) {
       pathname.startsWith('/admin/attributes')
     ) {
       setProductsMenuOpen(true);
+    }
+    if (pathname.startsWith('/admin/finance') || pathname.startsWith('/admin/payments') || pathname.startsWith('/admin/payment-methods')) {
+      setFinanceMenuOpen(true);
     }
   }, [pathname]);
 
@@ -159,7 +171,9 @@ export default function AdminShell({ children }: { children: ReactNode }) {
                 const sectionActive = item.children.some(
                   (child) => pathname === child.href || pathname.startsWith(child.href + '/'),
                 );
-                const expanded = productsMenuOpen && (!collapsed || mobileOpen);
+                const isFinanceGroup = item.label === 'مالی و حسابداری';
+                const groupOpen = isFinanceGroup ? financeMenuOpen : productsMenuOpen;
+                const expanded = groupOpen && (!collapsed || mobileOpen);
                 return (
                   <div key={item.label}>
                     <button
@@ -167,7 +181,10 @@ export default function AdminShell({ children }: { children: ReactNode }) {
                       onClick={() => {
                         if (collapsed && !mobileOpen) {
                           setCollapsed(false);
-                          setProductsMenuOpen(true);
+                          if (isFinanceGroup) setFinanceMenuOpen(true);
+                          else setProductsMenuOpen(true);
+                        } else if (isFinanceGroup) {
+                          setFinanceMenuOpen((value) => !value);
                         } else {
                           setProductsMenuOpen((value) => !value);
                         }
