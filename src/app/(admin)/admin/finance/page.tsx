@@ -1,7 +1,7 @@
 'use client';
 
 import AppIcon from '@/components/ui/AppIcon';
-import { useAdminToast } from '@/components/admin/toast-provider';
+import { useToast } from '@/components/admin/toast-provider';
 import { useRequestClient } from '@/hooks/use-request-client';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
@@ -43,7 +43,7 @@ const orderStatusLabels: Record<string, string> = { pending_payment: 'در ان�
 
 export default function FinancePage() {
   const request = useRequestClient();
-  const showToast = useAdminToast();
+  const showToast = useToast();
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [balances, setBalances] = useState<Balance[]>([]);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
