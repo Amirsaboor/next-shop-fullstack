@@ -69,7 +69,6 @@ export default function AdminShell({ children }: { children: ReactNode }) {
   const [productsMenuOpen, setProductsMenuOpen] = useState(false);
   const [financeMenuOpen, setFinanceMenuOpen] = useState(false);
   const [logoutLoading, setLogoutLoading] = useState(false);
-  const [logoutError, setLogoutError] = useState('');
 
   useEffect(() => {
     const savedTheme = window.localStorage.getItem('admin-theme');
@@ -101,7 +100,6 @@ export default function AdminShell({ children }: { children: ReactNode }) {
 
   async function logout() {
     setLogoutLoading(true);
-    setLogoutError('');
     try {
       const response = await fetch('/api/auth/logout', { method: 'POST' });
       if (!response.ok) throw new Error('خروج از حساب انجام نشد؛ دوباره تلاش کنید.');
@@ -109,7 +107,6 @@ export default function AdminShell({ children }: { children: ReactNode }) {
       router.refresh();
     } catch (error) {
       const message = error instanceof Error ? error.message : 'خروج از حساب ناموفق بود.';
-      setLogoutError(message);
       showToast('error', 'خروج از حساب ناموفق بود', message);
     } finally {
       setLogoutLoading(false);
@@ -425,7 +422,6 @@ export default function AdminShell({ children }: { children: ReactNode }) {
                     <AppIcon name="settings" size={16} /> تنظیمات
                   </button>
                   <div className="mt-1 border-t border-[#eef0f2] pt-1 dark:border-white/10">
-                    {logoutError && <p role="alert" className="px-3 py-2 text-[10px] text-rose-600">{logoutError}</p>}
                     <button
                       type="button"
                       disabled={logoutLoading}
