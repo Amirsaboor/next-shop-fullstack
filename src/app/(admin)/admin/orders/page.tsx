@@ -213,6 +213,7 @@ export default function OrdersPage() {
       if (!response) {
         setOrders([]);
         setError('دریافت سفارش‌ها با مشکل مواجه شد.');
+        showToast('error', 'دریافت سفارش‌ها ناموفق بود', 'پاسخ معتبری از سرور دریافت نشد.');
         return;
       }
       setOrders(response.data ?? []);
@@ -221,7 +222,9 @@ export default function OrdersPage() {
     } catch (requestError) {
       if (requestId !== listRequestId.current) return;
       setOrders([]);
-      setError(requestError instanceof Error ? requestError.message : 'ارتباط با سرور برقرار نشد. دوباره تلاش کنید.');
+      const message = requestError instanceof Error ? requestError.message : 'ارتباط با سرور برقرار نشد. دوباره تلاش کنید.';
+      setError(message);
+      showToast('error', 'دریافت سفارش‌ها ناموفق بود', message);
     } finally {
       if (requestId === listRequestId.current) setIsLoading(false);
     }
@@ -264,7 +267,11 @@ export default function OrdersPage() {
         }
         setSelectedOrder(response.data);
       } catch (requestError) {
-        if (isCurrent) setDetailsError(requestError instanceof Error ? requestError.message : 'در دریافت جزئیات سفارش خطایی رخ داد.');
+        if (isCurrent) {
+          const message = requestError instanceof Error ? requestError.message : 'در دریافت جزئیات سفارش خطایی رخ داد.';
+          setDetailsError(message);
+          showToast('error', 'دریافت جزئیات سفارش ناموفق بود', message);
+        }
       } finally {
         if (isCurrent) setDetailsLoading(false);
       }
@@ -508,10 +515,11 @@ export default function OrdersPage() {
         </div>
         <button
           type="button"
+          disabled={isLoading}
           onClick={() => setReloadKey((current) => current + 1)}
           className="inline-flex h-10 items-center justify-center gap-2 self-start rounded-xl border border-[#e8eaee] bg-white/70 px-4 text-[11px] font-semibold text-[#657080] transition hover:border-[#ffb69c] dark:border-white/10 dark:bg-white/[0.04] dark:text-white/65"
         >
-          <AppIcon name="activity" size={14} /> بروزرسانی
+          <AppIcon name="activity" size={14} /> {isLoading ? 'در حال بروزرسانی...' : 'بروزرسانی'}
         </button>
       </div>
 
@@ -822,7 +830,7 @@ export default function OrdersPage() {
                         <button
                           type="button"
                           onClick={() => void startOrderEditing()}
-                          disabled={editLoading || selectedOrder.status === 'cancelled' || selectedOrder.status === 'refunded' || selectedOrder.status === 'delivered' || selectedOrder.status === 'shipped' || (selectedOrder.shipments ?? []).some((shipment) => shipment.status !== 'pending')}
+                          disabled={editLoading || statusSaving || selectedOrder.status === 'cancelled' || selectedOrder.status === 'refunded' || selectedOrder.status === 'delivered' || selectedOrder.status === 'shipped' || (selectedOrder.shipments ?? []).some((shipment) => shipment.status !== 'pending')}
                           className="h-9 rounded-lg border border-[#ffb69c] px-4 text-[10px] font-bold text-[#ff5a1f] disabled:cursor-not-allowed disabled:opacity-40"
                         >
                           {editLoading ? 'در حال دریافت...' : 'ویرایش سفارش'}
@@ -944,7 +952,7 @@ export default function OrdersPage() {
                         </div>
                         <div className="flex flex-wrap justify-end gap-2 border-t border-[#edf0f3] pt-3 dark:border-white/10">
                           <button type="button" disabled={editSaving} onClick={() => { setIsEditingOrder(false); setEditError(''); }} className="h-10 rounded-lg border border-[#e5e8ed] px-4 text-[10px] font-semibold dark:border-white/10">انصراف</button>
-                          <button type="button" disabled={editSaving} onClick={() => void saveOrderEdits()} className="h-10 rounded-lg bg-[#ff5a1f] px-5 text-[10px] font-bold text-white disabled:opacity-50">{editSaving ? 'در حال ذخیره...' : 'ذخیره تغییرات'}</button>
+                          <button type="button" disabled={editSaving || statusSaving} onClick={() => void saveOrderEdits()} className="h-10 rounded-lg bg-[#ff5a1f] px-5 text-[10px] font-bold text-white disabled:opacity-50">{editSaving ? 'در حال ذخیره...' : 'ذخیره تغییرات'}</button>
                         </div>
                       </div>
                     )}
@@ -1004,7 +1012,7 @@ export default function OrdersPage() {
                                 />
                                 <button
                                   type="button"
-                                  disabled={statusSaving}
+                                  disabled={statusSaving || editSaving}
                                   onClick={() => void updateShipment(shipment, shipment.status === 'pending' ? 'shipped' : 'delivered')}
                                   className="h-10 shrink-0 rounded-lg bg-[#ff5a1f] px-4 text-[10px] font-bold text-white disabled:opacity-50"
                                 >
