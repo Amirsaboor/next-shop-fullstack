@@ -388,6 +388,149 @@ async function seedCarts(users, products) {
   console.log('Carts: 2 demo customer carts ensured');
 }
 
+
+async function seedInventoryOperations(products) {
+  const warehouseRows = [
+    { code: 'DEMO-THR', name: 'انبار آزمایشی تهران', province: 'تهران', city: 'تهران', address: 'تهران، خیابان نمونه', priority: 1 },
+    { code: 'DEMO-MHD', name: 'انبار آزمایشی مشهد', province: 'خراسان رضوی', city: 'مشهد', address: 'مشهد، بلوار نمونه', priority: 2 },
+  ];
+  const warehouses = [];
+  for (const row of warehouseRows) {
+    warehouses.push(await Warehouse.findOneAndUpdate(
+      { code: row.code },
+      { $set: { ...row, isActive: true } },
+      { upsert: true, new: true, setDefaultsOnInsert: true },
+    ));
+  }
+  const [tehran, mashhad] = warehouses;
+
+  for (const product of products) {
+    const variants = product.hasVariants ? product.variants.map((variant) => variant._id) : [null];
+    for (const variant of variants) {
+      for (const warehouse of warehouses) {
+        await InventoryBalance.findOneAndUpdate(
+          { warehouse: warehouse._id, product: product._id, variant },
+          { $set: { quantity: 100, reserved: 0 } },
+          { upsert: true, new: true, setDefaultsOnInsert: true },
+        );
+      }
+    }
+  }
+
+  const orders = await Order.find({ orderNumber: { $regex: /^DEMO-2026/ } }).sort({ orderNumber: 1 });
+  const reserved = new Map();
+  const consumed = new Map();
+
+  for (const order of orders) {
+    const warehouse = order.shippingAddress.city === 'مشهد' ? mashhad : tehran;
+    const shipmentItems = [];
+    for (const [index, item] of order.items.entries()) {
+      const variant = item.variant?.id ? new mongoose.Types.ObjectId(item.variant.id) : null;
+      item.allocations = [{ warehouse: warehouse._id, quantity: item.quantity }];
+      const key = warehouse._id + ':' + item.product + ':' + (variant ?? 'base');
+      const status = order.status === 'cancelled' ? 'released'
+        : order.status === 'pending_payment' ? 'active'
+        : ['shipped', 'delivered'].includes(order.status) ? 'consumed' : 'confirmed';
+      if (status === 'active' || status === 'confirmed') reserved.set(key, (reserved.get(key) ?? 0) + item.quantity);
+      if (status === 'consumed') consumed.set(key, (consumed.get(key) ?? 0) + item.quantity);
+
+      const expiresAt = status === 'active'
+        ? new Date(Date.now() + 30 * 60 * 1000)
+        : new Date(order.createdAt.getTime() + 30 * 60 * 1000);
+      await InventoryReservation.findOneAndUpdate(
+        { order: order._id, orderItemIndex: index, warehouse: warehouse._id, product: item.product, variant },
+        { $set: {
+          order: order._id, orderItemIndex: index, warehouse: warehouse._id, product: item.product,
+          variant, quantity: item.quantity, status, expiresAt,
+          confirmedAt: status === 'confirmed' ? order.createdAt : null,
+          releasedAt: status === 'released' ? order.updatedAt : null,
+          consumedAt: status === 'consumed' ? order.updatedAt : null,
+        } },
+        { upsert: true, new: true, setDefaultsOnInsert: true },
+      );
+
+      const movementType = status === 'consumed' ? 'sale'
+        : status === 'released' ? 'reservation_release' : 'reservation';
+      const movementKey = 'seed:order:' + order._id + ':item:' + index;
+      await InventoryMovement.findOneAndUpdate(
+        { idempotencyKey: movementKey },
+        { $set: {
+          warehouse: warehouse._id, product: item.product, variant, type: movementType,
+          quantity: item.quantity, balanceBefore: 100, balanceAfter: status === 'consumed' ? 100 - item.quantity : 100,
+          referenceType: 'order', referenceId: order._id, idempotencyKey: movementKey,
+          note: 'گردش موجودی آزمایشی سفارش ' + order.orderNumber,
+        } },
+        { upsert: true, new: true, setDefaultsOnInsert: true },
+      );
+      shipmentItems.push({ orderItemIndex: index, product: item.product, variant, quantity: item.quantity });
+    }
+    await order.save();
+    const shipmentStatus = order.status === 'delivered' ? 'delivered'
+      : order.status === 'shipped' ? 'shipped'
+      : order.status === 'cancelled' ? 'cancelled' : 'pending';
+    await Shipment.findOneAndUpdate(
+      { order: order._id, warehouse: warehouse._id },
+      { $set: {
+        shipmentNumber: 'DEMO-SHP-' + order.orderNumber.slice(-4),
+        order: order._id, warehouse: warehouse._id, items: shipmentItems,
+        status: shipmentStatus,
+        shippedAt: ['shipped', 'delivered'].includes(shipmentStatus) ? order.updatedAt : null,
+        deliveredAt: shipmentStatus === 'delivered' ? order.updatedAt : null,
+      } },
+      { upsert: true, new: true, setDefaultsOnInsert: true },
+    );
+  }
+
+  // One sample transfer between the two warehouses, with paired immutable ledger entries.
+  const sampleProduct = products[0];
+  const sampleVariant = sampleProduct.hasVariants ? sampleProduct.variants[0]._id : null;
+  const transfer = await InventoryTransfer.findOneAndUpdate(
+    { transferNumber: 'DEMO-TRF-0001' },
+    { $setOnInsert: {
+      transferNumber: 'DEMO-TRF-0001', fromWarehouse: tehran._id, toWarehouse: mashhad._id,
+      items: [{ product: sampleProduct._id, variant: sampleVariant, quantity: 5 }],
+      note: 'انتقال آزمایشی برای بررسی گردش بین انبارها',
+    } },
+    { upsert: true, new: true, setDefaultsOnInsert: true },
+  );
+  for (const [index, movement] of [
+    { warehouse: tehran._id, type: 'transfer_out', balanceBefore: 100, balanceAfter: 95, relatedWarehouse: mashhad._id },
+    { warehouse: mashhad._id, type: 'transfer_in', balanceBefore: 100, balanceAfter: 105, relatedWarehouse: tehran._id },
+  ].entries()) {
+    await InventoryMovement.findOneAndUpdate(
+      { idempotencyKey: 'seed:transfer:' + transfer._id + ':' + index },
+      { $set: {
+        ...movement, product: sampleProduct._id, variant: sampleVariant, quantity: 5,
+        referenceType: 'transfer', referenceId: transfer._id,
+        idempotencyKey: 'seed:transfer:' + transfer._id + ':' + index,
+        note: 'انتقال آزمایشی بین انبارها',
+      } },
+      { upsert: true, new: true, setDefaultsOnInsert: true },
+    );
+  }
+
+  for (const product of products) {
+    const variants = product.hasVariants ? product.variants.map((variant) => variant._id) : [null];
+    for (const variant of variants) {
+      for (const warehouse of warehouses) {
+        const key = warehouse._id + ':' + product._id + ':' + (variant ?? 'base');
+        const transferDelta = product._id.equals(sampleProduct._id) &&
+          String(variant ?? '') === String(sampleVariant ?? '')
+          ? (warehouse._id.equals(tehran._id) ? -5 : 5) : 0;
+        await InventoryBalance.updateOne(
+          { warehouse: warehouse._id, product: product._id, variant },
+          { $set: {
+            quantity: Math.max(0, 100 + transferDelta - (consumed.get(key) ?? 0)),
+            reserved: reserved.get(key) ?? 0,
+          } },
+        );
+      }
+    }
+  }
+
+  console.log('Warehouses: 2 | Inventory balances, reservations, movements, shipments and transfer seeded');
+}
+
 async function main() {
   if (!process.env.MONGODB_URI) throw new Error('MONGODB_URI is missing. Check .env.local first.');
   await mongoose.connect(process.env.MONGODB_URI);
