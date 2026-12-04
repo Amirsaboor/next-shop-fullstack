@@ -1,6 +1,7 @@
 'use client';
 
 import AppIcon from '@/components/ui/AppIcon';
+import { useAdminToast } from '@/components/admin/toast-provider';
 import { useRequestClient } from '@/hooks/use-request-client';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -14,6 +15,7 @@ const labels={bank_transfer:'واریز بانکی',cod:'پرداخت در مح�
 
 export default function PaymentReviewPage(){
  const request=useRequestClient();
+ const showToast=useAdminToast();
  const [attempts,setAttempts]=useState<PaymentAttempt[]>([]);
  const [accounts,setAccounts]=useState<Account[]>([]);
  const [loading,setLoading]=useState(true);
@@ -32,9 +34,9 @@ export default function PaymentReviewPage(){
     request<Account[]>({url:'/api/admin/finance/accounts',errorTitle:'دریافت حساب‌های مالی'}),
    ]);
    setAttempts(a?.data??[]);setAccounts((b?.data??[]).filter((x)=>x.isActive));setError('');
-  }catch(reason){setError(reason instanceof Error?reason.message:'دریافت درخواست‌ها ناموفق بود');}
+  }catch(reason){const message=reason instanceof Error?reason.message:'دریافت درخواست‌ها ناموفق بود';setError(message);showToast('error','دریافت درخواست‌های پرداخت ناموفق بود',message);}
   finally{setLoading(false);}
- },[request]);
+ },[request,showToast]);
  useEffect(()=>{void load();},[load]);
  const compatible=useMemo(()=>accounts.filter((a)=>a.currency===selected?.currency),[accounts,selected]);
  function openReview(item:PaymentAttempt,status:'paid'|'rejected'){setSelected(item);setDecision(status);setAccountId(accounts.find((a)=>a.currency===item.currency)?._id??'');setError('');}
@@ -44,8 +46,8 @@ export default function PaymentReviewPage(){
   setSaving(true);setError('');
   try{
    await request({method:'patch',url:'/api/admin/payments/attempts/'+selected._id,data:{status:decision,...(decision==='paid'?{accountId}:{})},errorTitle:'بررسی پرداخت'});
-   setSelected(null);await load();
-  }catch(reason){setError(reason instanceof Error?reason.message:'بررسی پرداخت ناموفق بود');}
+   setSelected(null);showToast('success',decision==='paid'?'دریافت وجه تأیید شد':'درخواست پرداخت رد شد',decision==='paid'?'تراکنش مالی در حساب مقصد ثبت شد.':'درخواستی برای دریافت وجه ثبت نشد.');await load();
+  }catch(reason){const message=reason instanceof Error?reason.message:'بررسی پرداخت ناموفق بود';setError(message);showToast('error','بررسی پرداخت ناموفق بود',message);}
   finally{setSaving(false);}
  }
  return <div dir="rtl" className="space-y-7">
@@ -61,7 +63,7 @@ export default function PaymentReviewPage(){
      {a.methodSnapshot.type==='crypto'&&<div className="mt-3 rounded-lg bg-[#f6f4ef] p-3 text-[10px] dark:bg-white/[0.04]"><p>شبکه: <b dir="ltr">{a.network||'—'}</b></p><p className="mt-1 break-all">TXID: <b dir="ltr">{a.txid||'ثبت نشده'}</b></p></div>}
      {a.methodSnapshot.type==='bank_transfer'&&<div className="mt-3 text-[10px]">{a.proofUrl?<a href={'/api/admin/payments/attempts/'+a._id+'/proof'} target="_blank" rel="noreferrer" className="font-bold text-[#ff5a1f]">مشاهده رسید پرداخت</a>:'رسیدی بارگذاری نشده است'}</div>}
      {a.methodSnapshot.type==='cod'&&<p className="mt-3 text-[10px] text-[#85837c]">{a.order?.status==='delivered'?'سفارش تحویل شده':'وصول وجه پس از تحویل سفارش مجاز است'}</p>}
-    </div><div className="flex shrink-0 gap-2 pr-[60px] sm:pr-0"><button type="button" disabled={a.methodSnapshot.type==='online'||(a.methodSnapshot.type==='cod'?(a.order?.shipments?.length ? !a.order.shipments.every((shipment)=>shipment.status==='delivered') : a.order?.status!=='delivered'):a.methodSnapshot.type==='other'?false:a.status!=='processing'||(a.methodSnapshot.type==='bank_transfer'&&!a.proofUrl)||(a.methodSnapshot.type==='crypto'&&!a.txid))} onClick={()=>openReview(a,'rejected')} className="h-9 rounded-lg border border-[#e7e4dc] px-3 text-[10px] font-semibold text-rose-600 disabled:cursor-not-allowed disabled:opacity-35 dark:border-white/10">رد</button><button type="button" disabled={a.methodSnapshot.type==='online'||(a.methodSnapshot.type==='cod'?a.order?.status!=='delivered':a.methodSnapshot.type==='other'?false:a.status!=='processing'||(a.methodSnapshot.type==='bank_transfer'&&!a.proofUrl)||(a.methodSnapshot.type==='crypto'&&!a.txid))} onClick={()=>openReview(a,'paid')} className="h-9 rounded-lg bg-[#ff5a1f] px-3 text-[10px] font-bold text-white disabled:opacity-35">تأیید دریافت</button></div></article>)}
+    </div><div className="flex shrink-0 gap-2 pr-[60px] sm:pr-0"><button type="button" disabled={saving||a.methodSnapshot.type==='online'||(a.methodSnapshot.type==='cod'?(a.order?.shipments?.length ? !a.order.shipments.every((shipment)=>shipment.status==='delivered') : a.order?.status!=='delivered'):a.methodSnapshot.type==='other'?false:a.status!=='processing'||(a.methodSnapshot.type==='bank_transfer'&&!a.proofUrl)||(a.methodSnapshot.type==='crypto'&&!a.txid))} onClick={()=>openReview(a,'rejected')} className="h-9 rounded-lg border border-[#e7e4dc] px-3 text-[10px] font-semibold text-rose-600 disabled:cursor-not-allowed disabled:opacity-35 dark:border-white/10">رد</button><button type="button" disabled={saving||a.methodSnapshot.type==='online'||(a.methodSnapshot.type==='cod'?(a.order?.shipments?.length ? !a.order.shipments.every((shipment)=>shipment.status==='delivered') : a.order?.status!=='delivered'):a.order?.status!=='delivered':a.methodSnapshot.type==='other'?false:a.status!=='processing'||(a.methodSnapshot.type==='bank_transfer'&&!a.proofUrl)||(a.methodSnapshot.type==='crypto'&&!a.txid))} onClick={()=>openReview(a,'paid')} className="h-9 rounded-lg bg-[#ff5a1f] px-3 text-[10px] font-bold text-white disabled:opacity-35">تأیید دریافت</button></div></article>)}
    </div>}
   </section>
   {mounted&&selected&&createPortal(<div className="fixed inset-0 z-[120] flex items-center justify-center bg-[#111416]/65 p-3 backdrop-blur-[3px]" onMouseDown={(e)=>{if(e.target===e.currentTarget&&!saving)setSelected(null);}}><div dir="rtl" className="w-full max-w-md overflow-hidden rounded-[22px] bg-[#faf9f6] text-[#252a2d] shadow-2xl dark:bg-[#1b2021] dark:text-white"><div className="border-b border-[#e9e5dd] px-5 py-5 dark:border-white/10"><p className="text-[10px] font-semibold text-[#f05a25]">بررسی درخواست پرداخت</p><h2 className="mt-1 text-lg font-black">{decision==='paid'?'تأیید دریافت وجه':'رد درخواست پرداخت'}</h2><p className="mt-1 text-[10px] text-[#96938b]">{selected.order?.orderNumber} · {money(selected.amount,selected.currency)}</p></div><div className="space-y-4 px-5 py-6">
