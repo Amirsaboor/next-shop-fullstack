@@ -10,7 +10,7 @@ const common = {
 
 export const paymentMethodSchema = z.object({
   ...common,
-  type: z.enum(['bank_transfer', 'cod', 'online', 'crypto']),
+  type: z.enum(['bank_transfer', 'cod', 'online', 'crypto', 'other']),
   bankTransfer: z.object({
     bankName: z.string().trim().max(100).optional(),
     accountHolder: z.string().trim().max(120).optional(),
