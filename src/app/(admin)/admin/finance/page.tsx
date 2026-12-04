@@ -109,6 +109,8 @@ export default function FinancePage() {
 
   const receivableTotal = obligations.receivables.reduce((sum, item) => sum + (item.currency === 'TOMAN' ? BigInt(item.amount) : 0n), 0n);
   const payableTotal = obligations.payables.reduce((sum, item) => sum + (item.currency === 'TOMAN' ? BigInt(item.amount) : 0n), 0n);
+  const receivableUsdt = obligations.receivables.filter((item) => item.currency === 'USDT').reduce((sum, item) => sum + Number(item.amount), 0);
+  const payableUsdt = obligations.payables.filter((item) => item.currency === 'USDT').reduce((sum, item) => sum + Number(item.amount), 0);
 
   function openAccount() { setAccountForm(accountEmpty); setError(''); setDialog('account'); }
   function openTransaction() {
@@ -252,9 +254,14 @@ export default function FinancePage() {
       {error && !dialog && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-700 dark:border-rose-500/20 dark:bg-rose-500/10 dark:text-rose-300">{error}</div>}
 
       <section className="grid gap-3 sm:grid-cols-3">
-        <article className="rounded-2xl border border-[#e7e2d9] bg-white p-4 dark:border-white/10 dark:bg-[#1b2021]"><p className="text-[10px] text-[#85877f]">دریافتنی از مشتریان</p><strong className="mt-2 block text-xl font-black text-emerald-600">{money(String(receivableTotal), 'TOMAN')}</strong><p className="mt-1 text-[9px] text-[#92938b]">{nf.format(obligations.receivables.length)} سفارش پرداخت‌نشده</p></article>
-        <article className="rounded-2xl border border-[#e7e2d9] bg-white p-4 dark:border-white/10 dark:bg-[#1b2021]"><p className="text-[10px] text-[#85877f]">پرداختنی به طرف حساب‌ها</p><strong className="mt-2 block text-xl font-black text-[#d65a35]">{money(String(payableTotal), 'TOMAN')}</strong><p className="mt-1 text-[9px] text-[#92938b]">{nf.format(obligations.payables.length)} هزینه تسویه‌نشده</p></article>
+        <article className="rounded-2xl border border-[#e7e2d9] bg-white p-4 dark:border-white/10 dark:bg-[#1b2021]"><p className="text-[10px] text-[#85877f]">دریافتنی از مشتریان</p><strong className="mt-2 block text-xl font-black text-emerald-600">{money(String(receivableTotal), 'TOMAN')}</strong><p className="mt-1 text-[9px] text-[#92938b]">{nf.format(obligations.receivables.length)} سفارش پرداخت‌نشده</p>{receivableUsdt > 0 && <p className="mt-1 text-[10px] font-bold text-emerald-600">{money(String(receivableUsdt), 'USDT')}</p>}</article>
+        <article className="rounded-2xl border border-[#e7e2d9] bg-white p-4 dark:border-white/10 dark:bg-[#1b2021]"><p className="text-[10px] text-[#85877f]">پرداختنی به طرف حساب‌ها</p><strong className="mt-2 block text-xl font-black text-[#d65a35]">{money(String(payableTotal), 'TOMAN')}</strong><p className="mt-1 text-[9px] text-[#92938b]">{nf.format(obligations.payables.length)} هزینه تسویه‌نشده</p>{payableUsdt > 0 && <p className="mt-1 text-[10px] font-bold text-[#d65a35]">{money(String(payableUsdt), 'USDT')}</p>}</article>
         <article className="rounded-2xl border border-[#e7e2d9] bg-white p-4 dark:border-white/10 dark:bg-[#1b2021]"><p className="text-[10px] text-[#85877f]">حساب‌های فعال</p><strong className="mt-2 block text-xl font-black">{nf.format(activeAccounts.length)}</strong><p className="mt-1 text-[9px] text-[#92938b]">حساب بانکی، صندوق و کیف پول</p></article>
+      </section>
+
+      <section className="space-y-3">
+        <div><h2 className="text-sm font-extrabold">مانده حساب‌های فعال</h2><p className="mt-1 text-[10px] text-[#92938b]">موجودی افتتاحیه به‌علاوه دریافت‌های قطعی، منهای هزینه‌ها و بازپرداخت‌ها.</p></div>
+        {loading ? <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{[1,2,3].map((item) => <div key={item} className="h-24 animate-pulse rounded-2xl bg-[#eeece6] dark:bg-white/[0.04]"/>)}</div> : balances.length === 0 ? <p className="rounded-xl border border-dashed border-[#ded9cf] p-6 text-center text-[10px] text-[#92938b] dark:border-white/10">حساب مالی فعالی برای نمایش وجود ندارد.</p> : <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{balances.map((balance) => <article key={balance._id} className="rounded-2xl border border-[#e7e2d9] bg-white p-4 dark:border-white/10 dark:bg-[#1b2021]"><p className="text-[9px] text-[#92938b]">{accountTypes[balance.type]}</p><h3 className="mt-1 text-xs font-bold">{balance.name}</h3><strong className="mt-3 block text-lg font-black tabular-nums">{money(balance.balance, balance.currency)}</strong></article>)}</div>}
       </section>
 
       <section className="space-y-4">
