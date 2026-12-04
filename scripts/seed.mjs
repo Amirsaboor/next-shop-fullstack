@@ -8,6 +8,18 @@ import User from '../src/modules/users/models/user.model.ts';
 import Address from '../src/modules/addresses/models/address.model.ts';
 import Order from '../src/modules/orders/models/order.model.ts';
 import Cart from '../src/modules/cart/models/cart.model.ts';
+import Brand from '../src/modules/brands/models/brand.model.ts';
+import Attribute from '../src/modules/attributes/models/attribute.model.ts';
+import Warehouse from '../src/modules/inventory/models/warehouse.model.ts';
+import InventoryBalance from '../src/modules/inventory/models/inventory-balance.model.ts';
+import InventoryReservation from '../src/modules/inventory/models/inventory-reservation.model.ts';
+import InventoryMovement from '../src/modules/inventory/models/inventory-movement.model.ts';
+import InventoryTransfer from '../src/modules/inventory/models/inventory-transfer.model.ts';
+import Shipment from '../src/modules/orders/models/shipment.model.ts';
+import PaymentMethod from '../src/modules/payments/models/payment-method.model.ts';
+import PaymentAttempt from '../src/modules/payments/models/payment-attempt.model.ts';
+import FinancialAccount from '../src/modules/finance/models/financial-account.model.ts';
+import FinancialTransaction from '../src/modules/finance/models/financial-transaction.model.ts';
 
 const scrypt = promisify(scryptCallback);
 const DEMO_PASSWORD = 'Demo@12345';
