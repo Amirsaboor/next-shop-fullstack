@@ -28,7 +28,7 @@ export async function GET(request: Request, { params }: RouteContext) {
     }
 
     const { id } = await params;
-    const result = await getAdminUserOrders(id, validation.data.page, validation.data.limit);
+    const result = await getAdminUserOrders(id, validation.data.page, validation.data.limit, admin.user.role);
 
     return NextResponse.json({
       success: true,
