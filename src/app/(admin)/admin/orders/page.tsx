@@ -350,6 +350,20 @@ export default function OrdersPage() {
     if (!statusSaving) setSelectedId(null);
   };
 
+  const availableOrderStatuses: OrderStatus[] = selectedOrder
+    ? selectedOrder.shipments?.length
+      ? selectedOrder.shipments.some((shipment) => ['shipped', 'delivered'].includes(shipment.status))
+        ? []
+        : selectedOrder.status === 'paid'
+          ? ['processing']
+          : selectedOrder.status === 'pending_payment' || (selectedOrder.status === 'processing' && selectedOrder.payment.status !== 'paid')
+            ? ['cancelled']
+            : []
+      : (allowedNextStatuses[selectedOrder.status] ?? []).filter(
+          (status) => status !== 'cancelled' || selectedOrder.payment.status !== 'paid',
+        )
+    : [];
+
   const statsCards = [
     { label: 'کل سفارش‌ها', value: formatNumber(stats.totalOrders), note: 'تمام سفارش‌های ثبت‌شده', icon: 'file', tone: 'bg-[#fff0e9] text-[#ff5a1f]' },
     { label: 'در حال آماده‌سازی', value: formatNumber(stats.pendingReview), note: 'سفارش‌های تأییدشده برای آماده‌سازی', icon: 'clock', tone: 'bg-amber-50 text-amber-600' },
@@ -618,19 +632,12 @@ export default function OrdersPage() {
                       </div>
                       <select
                         value=""
-                        disabled={statusSaving || !(
-                          selectedOrder.shipments?.length
-                            ? selectedOrder.status === 'processing' && !selectedOrder.shipments.some((shipment) => ['shipped', 'delivered'].includes(shipment.status))
-                            : (allowedNextStatuses[selectedOrder.status]?.length ?? 0) > 0
-                        )}
+                        disabled={statusSaving || availableOrderStatuses.length === 0}
                         onChange={(event) => { if (event.target.value) void updateOrderStatus(event.target.value as OrderStatus); }}
                         className="h-10 min-w-44 rounded-xl border border-[#e5e8ed] bg-white px-3 text-[10px] outline-none focus:border-[#ff9b78] disabled:opacity-50 dark:border-white/10 dark:bg-[#1c2028] dark:text-white"
                       >
                         <option value="">{selectedOrder.shipments?.length ? 'مدیریت ارسال از محموله‌ها' : (allowedNextStatuses[selectedOrder.status]?.length ? 'انتخاب وضعیت جدید' : 'تغییر وضعیت مجاز نیست')}</option>
-                        {(selectedOrder.shipments?.length
-                          ? (selectedOrder.status === 'processing' && !selectedOrder.shipments.some((shipment) => ['shipped', 'delivered'].includes(shipment.status)) ? ['cancelled'] as OrderStatus[] : [])
-                          : (allowedNextStatuses[selectedOrder.status] ?? [])
-                        ).map((status) => <option key={status} value={status}>{statusLabels[status]}</option>)}
+                        {availableOrderStatuses.map((status) => <option key={status} value={status}>{statusLabels[status]}</option>)}
                       </select>
                     </div>
                     {statusSaving && <p className="mt-3 text-[10px] text-[#9299a3]">در حال ذخیره وضعیت...</p>}
