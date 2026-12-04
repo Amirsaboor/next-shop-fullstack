@@ -39,6 +39,7 @@ export async function createFinancialTransaction(input: FinancialTransactionInpu
     referenceType: 'manual',
     note: input.note,
     occurredAt: input.occurredAt ? new Date(input.occurredAt) : new Date(),
+    dueAt: input.dueAt ? new Date(input.dueAt) : null,
     confirmedAt: input.status === 'confirmed' ? new Date() : null,
     createdBy: createdBy && mongoose.isObjectIdOrHexString(createdBy) ? createdBy : null,
   });
@@ -228,7 +229,7 @@ export async function getFinanceObligations() {
       amount: item.amount.toString(),
       currency: item.currency,
       note: item.note,
-      dueAt: item.occurredAt,
+      dueAt: item.dueAt ?? item.occurredAt,
       account: item.account,
     })),
   };
