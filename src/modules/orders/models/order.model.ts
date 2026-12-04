@@ -77,6 +77,18 @@ const paymentSchema = new Schema(
   { _id: false },
 );
 
+const orderShippingMethodSchema = new Schema(
+  {
+    methodId: { type: Schema.Types.ObjectId, ref: 'ShippingMethod', required: true },
+    name: { type: String, required: true },
+    code: { type: String, required: true },
+    price: { type: Number, required: true, min: 0 },
+    estimatedMinDays: { type: Number, required: true, min: 1 },
+    estimatedMaxDays: { type: Number, required: true, min: 1 },
+  },
+  { _id: false },
+);
+
 const orderStatusHistorySchema = new Schema(
   {
     from: { type: String, enum: ['pending_payment', 'paid', 'processing', 'shipped', 'delivered', 'cancelled', 'refunded'], default: null },
@@ -117,14 +129,7 @@ const orderSchema = new Schema(
     },
     subtotal: { type: Number, required: true, min: 0 },
     shippingCost: { type: Number, default: 0, min: 0 },
-    shippingMethod: {
-      methodId: { type: Schema.Types.ObjectId, ref: 'ShippingMethod', default: null },
-      name: { type: String, default: '' },
-      code: { type: String, default: '' },
-      price: { type: Number, default: 0, min: 0 },
-      estimatedMinDays: { type: Number, default: null, min: 1 },
-      estimatedMaxDays: { type: Number, default: null, min: 1 },
-    },
+    shippingMethod: { type: orderShippingMethodSchema, default: null },
     discount: { type: Number, default: 0, min: 0 },
     total: { type: Number, required: true, min: 0 },
     currency: { type: String, default: 'TOMAN', required: true },
