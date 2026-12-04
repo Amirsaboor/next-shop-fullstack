@@ -3,19 +3,19 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import AppIcon from '@/components/ui/AppIcon';
 
-type ToastKind = 'success' | 'error' | 'info';
+export type ToastKind = 'success' | 'error' | 'warning' | 'info';
 type ToastItem = { id: number; kind: ToastKind; title: string; message: string };
 type ToastContextValue = { showToast: (kind: ToastKind, title: string, message?: string) => void };
 
 const ToastContext = createContext<ToastContextValue | null>(null);
 
-export function useAdminToast() {
+export function useToast() {
   const context = useContext(ToastContext);
-  if (!context) throw new Error('useAdminToast must be used inside AdminToastProvider');
+  if (!context) throw new Error('useToast must be used inside ToastProvider');
   return context.showToast;
 }
 
-export default function AdminToastProvider({ children }: { children: ReactNode }) {
+export default function ToastProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([]);
   const nextId = useRef(0);
   const timers = useRef(new Map<number, ReturnType<typeof setTimeout>>());
@@ -26,7 +26,7 @@ export default function AdminToastProvider({ children }: { children: ReactNode }
     const timer = setTimeout(() => {
       setItems((current) => current.filter((item) => item.id !== id));
       timers.current.delete(id);
-    }, kind === 'error' ? 6500 : 4000);
+    }, kind === 'error' || kind === 'warning' ? 6500 : 4000);
     timers.current.set(id, timer);
   }, []);
 
@@ -40,9 +40,9 @@ export default function AdminToastProvider({ children }: { children: ReactNode }
       {children}
       <div dir="rtl" className="pointer-events-none fixed left-4 top-4 z-[200] flex w-[min(92vw,380px)] flex-col gap-2" aria-live="polite" aria-atomic="false">
         {items.map((item) => (
-          <div key={item.id} role={item.kind === 'error' ? 'alert' : 'status'} className="pointer-events-auto flex items-start gap-3 rounded-2xl border border-[#e7e2d9] bg-white p-4 text-[#202326] shadow-[0_12px_40px_rgba(20,24,28,.16)] dark:border-white/10 dark:bg-[#202526] dark:text-white">
-            <span className={'mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full ' + (item.kind === 'success' ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10' : item.kind === 'error' ? 'bg-rose-50 text-rose-600 dark:bg-rose-500/10' : 'bg-[#fff0e9] text-[#ff5a1f]')}>
-              <AppIcon name={item.kind === 'success' ? 'check-circle' : item.kind === 'error' ? 'close' : 'activity'} size={15} />
+          <div key={item.id} role={item.kind === 'error' || item.kind === 'warning' ? 'alert' : 'status'} className="pointer-events-auto flex items-start gap-3 rounded-2xl border border-[#e7e2d9] bg-white p-4 text-[#202326] shadow-[0_12px_40px_rgba(20,24,28,.16)] dark:border-white/10 dark:bg-[#202526] dark:text-white">
+            <span className={'mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full ' + (item.kind === 'success' ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10' : item.kind === 'error' ? 'bg-rose-50 text-rose-600 dark:bg-rose-500/10' : item.kind === 'warning' ? 'bg-amber-50 text-amber-700 dark:bg-amber-500/10' : 'bg-[#fff0e9] text-[#ff5a1f]')}>
+              <AppIcon name={item.kind === 'success' ? 'check-circle' : item.kind === 'error' ? 'close' : item.kind === 'warning' ? 'alert-triangle' : 'activity'} size={15} />
             </span>
             <div className="min-w-0 flex-1">
               <p className="text-xs font-bold">{item.title}</p>
