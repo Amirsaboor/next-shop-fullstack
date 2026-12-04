@@ -160,7 +160,7 @@ export default function ProductInventoryManager({
       <div className="flex flex-col gap-4 border-b border-[#edf0f3] p-5 dark:border-white/10 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2">
-            <AppIcon name="warehouse" size={17} className="text-[#ff5a1f]" />
+            <AppIcon name="box" size={17} className="text-[#ff5a1f]" />
             <h2 className="text-sm font-extrabold text-[#202326] dark:text-white">مدیریت موجودی</h2>
           </div>
           <p className="mt-1 text-[10px] text-[#9299a3]">موجودی این محصول در تمام انبارها؛ اصلاح و انتقال بدون خروج از صفحه محصول</p>
