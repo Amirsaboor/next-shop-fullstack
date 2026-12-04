@@ -636,8 +636,8 @@ export default function OrdersPage() {
         )}
 
         <div className="mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-[#edf0f3] pt-4 dark:border-white/10">
-          <button type="button" onClick={clearFilters} className="h-10 rounded-xl px-4 text-[10px] font-semibold text-[#737c88] transition hover:bg-black/[0.04] dark:text-white/60 dark:hover:bg-white/[0.06]">پاک‌سازی فیلترها</button>
-          <button type="button" onClick={applyFilters} className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#ff5a1f] px-5 text-[10px] font-bold text-white transition hover:bg-[#ed4d16]">
+          <button type="button" disabled={isLoading} onClick={clearFilters className="h-10 rounded-xl px-4 text-[10px] font-semibold text-[#737c88] transition hover:bg-black/[0.04] dark:text-white/60 dark:hover:bg-white/[0.06]">پاک‌سازی فیلترها</button>
+          <button type="button" disabled={isLoading} onClick={applyFilters className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#ff5a1f] px-5 text-[10px] font-bold text-white transition hover:bg-[#ed4d16]">
             <AppIcon name="settings" size={14} /> اعمال فیلترها
           </button>
         </div>
@@ -645,7 +645,7 @@ export default function OrdersPage() {
         {error && (
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-rose-50 p-3 text-[10px] text-rose-600 dark:bg-rose-500/10 dark:text-rose-400">
             <span>{error}</span>
-            <button type="button" onClick={() => setReloadKey((current) => current + 1)} className="font-bold underline">تلاش مجدد</button>
+            <button type="button" disabled={isLoading} onClick={() => setReloadKey((current) => current + 1)} className="font-bold underline disabled:opacity-40">تلاش مجدد</button>
           </div>
         )}
 
@@ -688,7 +688,7 @@ export default function OrdersPage() {
                       <span className={'rounded-full px-2.5 py-1 text-[9px] font-semibold ' + statusStyles[order.status]}>{statusLabels[order.status]}</span>
                     </td>
                     <td className="border-b border-[#f0f1f3] px-4 py-4 dark:border-white/[0.06]">
-                      <button type="button" onClick={() => setSelectedId(order._id)} className="rounded-lg border border-[#e8eaee] px-3 py-2 text-[9px] font-semibold text-[#68717d] transition hover:border-[#ffb69c] hover:text-[#ff5a1f] dark:border-white/10 dark:text-white/60">مشاهده جزئیات</button>
+                      <button type="button" disabled={detailsLoading} onClick={() => setSelectedId(order._id) className="rounded-lg border border-[#e8eaee] px-3 py-2 text-[9px] font-semibold text-[#68717d] transition hover:border-[#ffb69c] hover:text-[#ff5a1f] dark:border-white/10 dark:text-white/60">مشاهده جزئیات</button>
                     </td>
                   </tr>
                 );
