@@ -67,7 +67,7 @@ type Order = {
     label: string; recipientName: string; mobile: string; province: string; city: string;
     postalCode: string; address: string; plaque: string; unit: string;
   };
-  subtotal: number; shippingCost: number; discount: number; total: number; currency: string;
+  subtotal: number; shippingCost: number; shippingMethod?: { name: string; price: number; estimatedMinDays: number | null; estimatedMaxDays: number | null } | null; discount: number; total: number; currency: string;
   status: OrderStatus;
   payment: { provider: string; status: PaymentStatus; transactionId: string; paidAt: string | null };
   customerNote: string;
@@ -786,7 +786,7 @@ export default function OrdersPage() {
                     <h3 className="text-xs font-bold">خلاصه مبالغ</h3>
                     <div className="mt-3 space-y-2 text-[10px]">
                       <div className="flex justify-between gap-2"><span className="text-[#9299a3]">جمع محصولات</span><span>{formatMoney(selectedOrder.subtotal)}</span></div>
-                      <div className="flex justify-between gap-2"><span className="text-[#9299a3]">هزینه ارسال</span><span>{formatMoney(selectedOrder.shippingCost)}</span></div>
+                      <div className="flex justify-between gap-2"><span className="text-[#9299a3]">روش ارسال</span><span>{selectedOrder.shippingMethod?.name ?? 'ثبت نشده'}</span></div><div className="flex justify-between gap-2"><span className="text-[#9299a3]">زمان تخمینی</span><span>{selectedOrder.shippingMethod?.estimatedMinDays && selectedOrder.shippingMethod.estimatedMaxDays ? `${selectedOrder.shippingMethod.estimatedMinDays} تا ${selectedOrder.shippingMethod.estimatedMaxDays} روز` : '—'}</span></div><div className="flex justify-between gap-2"><span className="text-[#9299a3]">هزینه ارسال</span><span>{formatMoney(selectedOrder.shippingCost)}</span></div>
                       <div className="flex justify-between gap-2"><span className="text-[#9299a3]">تخفیف</span><span>{formatMoney(selectedOrder.discount)}</span></div>
                       <div className="flex justify-between gap-2 border-t border-[#edf0f3] pt-3 text-xs font-extrabold dark:border-white/10"><span>مبلغ نهایی</span><span className="text-[#ff5a1f]">{formatMoney(selectedOrder.total)}</span></div>
                     </div>
