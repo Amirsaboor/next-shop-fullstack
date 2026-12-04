@@ -121,13 +121,6 @@ const paymentStyles: Record<PaymentStatus, string> = {
   cancelled: 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-white/60',
   refunded: 'bg-violet-50 text-violet-700 dark:bg-violet-500/10 dark:text-violet-400',
 };
-const allowedNextStatuses: Partial<Record<OrderStatus, OrderStatus[]>> = {
-  pending_payment: ['cancelled'],
-  paid: ['processing', 'cancelled'],
-  processing: ['shipped', 'cancelled'],
-  shipped: ['delivered'],
-};
-
 const formatNumber = (value: number) => new Intl.NumberFormat('fa-IR').format(value);
 const formatMoney = (value: number) => formatNumber(value) + ' تومان';
 const formatDate = (value: string) => new Intl.DateTimeFormat('fa-IR', {
