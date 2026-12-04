@@ -35,6 +35,8 @@ export const financialTransactionSchema = z.object({
   amount: z.string().regex(/^(0|[1-9]\d*)(\.\d{1,6})?$/, 'مبلغ معتبر نیست'),
   currency: z.enum(['TOMAN', 'USDT']),
   category: z.string().trim().min(2).max(80),
+  counterpartyName: z.string().trim().max(120).optional(),
+  status: z.enum(['pending', 'confirmed']).default('confirmed'),
   note: z.string().trim().min(3).max(500),
   occurredAt: z.string().datetime().optional(),
 }).strict().superRefine((value, context) => {
