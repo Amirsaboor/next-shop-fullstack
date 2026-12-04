@@ -6,6 +6,7 @@ export const inventoryQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
   warehouseId: objectId.optional(),
+  productId: objectId.optional(),
   search: z.string().trim().max(100).optional(),
   stockStatus: z.enum(['all', 'in_stock', 'low_stock', 'out_of_stock']).default('all'),
 }).strict();
