@@ -107,6 +107,7 @@ export async function listFinancialTransactions(options: {
         : undefined;
       const relatedOrder = item.referenceType === 'payment'
         ? attempt?.order as unknown as {
+            _id?: mongoose.Types.ObjectId;
             orderNumber?: string;
             payment?: { provider?: string };
             user?: { firstName?: string; lastName?: string; mobile?: string } | null;
@@ -115,6 +116,7 @@ export async function listFinancialTransactions(options: {
       return {
         ...item,
         amount: item.amount.toString(),
+        orderId: relatedOrder?._id?.toString() ?? (item.referenceType === 'order' ? item.referenceId?.toString() : ''),
         orderNumber: relatedOrder?.orderNumber ?? '',
         customerName: relatedOrder?.user
           ? [relatedOrder.user.firstName, relatedOrder.user.lastName].filter(Boolean).join(' ')
