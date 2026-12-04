@@ -1,7 +1,7 @@
 'use client';
 
 import AppIcon from '@/components/ui/AppIcon';
-import { useAdminToast } from '@/components/admin/toast-provider';
+import { useToast } from '@/components/admin/toast-provider';
 import { useRequestClient } from '@/hooks/use-request-client';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -141,7 +141,7 @@ const inputClass = 'h-10 w-full rounded-xl border border-[#e5e8ed] bg-white px-3
 
 export default function OrdersPage() {
   const requestClient = useRequestClient();
-  const showToast = useAdminToast();
+  const showToast = useToast();
   const [orders, setOrders] = useState<Order[]>([]);
   const listRequestId = useRef(0);
   const [pagination, setPagination] = useState<Pagination>({
