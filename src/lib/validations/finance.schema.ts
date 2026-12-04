@@ -40,6 +40,9 @@ export const financialTransactionSchema = z.object({
   note: z.string().trim().min(3).max(500),
   occurredAt: z.string().datetime().optional(),
 }).strict().superRefine((value, context) => {
+  if (value.status === 'pending' && value.type !== 'expense') {
+    context.addIssue({ code: 'custom', path: ['status'], message: 'فقط هزینه‌ها می‌توانند در وضعیت پرداخت‌نشده ثبت شوند' });
+  }
   if (value.amount === '0' || /^0\.0+$/.test(value.amount)) {
     context.addIssue({ code: 'custom', path: ['amount'], message: 'مبلغ باید بیشتر از صفر باشد' });
   }
