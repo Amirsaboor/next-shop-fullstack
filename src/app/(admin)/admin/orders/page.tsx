@@ -737,7 +737,7 @@ export default function OrdersPage() {
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <div>
                                 <p className="text-[10px] font-bold">{attempt.methodSnapshot.name}</p>
-                                <p className="mt-1 text-[9px] text-[#9299a3]">{formatMoney(Number(attempt.amount))} · {formatDate(attempt.createdAt)}</p>
+                                <p className="mt-1 text-[9px] text-[#9299a3]">{attempt.currency === 'TOMAN' ? formatMoney(Number(attempt.amount)) : attempt.amount + ' USDT'} · {formatDate(attempt.createdAt)}</p>
                               </div>
                               <span className="rounded-full bg-[#f3f0e9] px-2.5 py-1 text-[9px] dark:bg-white/[0.06]">
                                 {attempt.status === 'paid' ? 'پرداخت تأییدشده' : attempt.status === 'processing' ? 'منتظر بررسی مدیر' : attempt.status === 'pending' ? 'منتظر اقدام مشتری' : attempt.status === 'rejected' ? 'ردشده' : attempt.status === 'refunded' ? 'مستردشده' : 'ناموفق'}
