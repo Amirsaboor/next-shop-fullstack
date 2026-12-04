@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { NextResponse } from 'next/server';
+import mongoose from 'mongoose';
 import { connectToDatabase } from '@/lib/db/connect';
 import { handleApiError } from '@/lib/api/handle-api-error';
 import { requireAdmin } from '@/lib/auth/require-admin';
@@ -10,6 +11,7 @@ export async function GET(_request: Request, context: RouteContext) {
   try {
     await requireAdmin();
     const { id } = await context.params;
+    if (!mongoose.isObjectIdOrHexString(id)) return NextResponse.json({ success: false, message: 'شناسه درخواست پرداخت معتبر نیست' }, { status: 400 });
     await connectToDatabase();
     const attempt = await PaymentAttempt.findById(id).select('proofUrl');
     if (!attempt?.proofUrl) return NextResponse.json({ success:false, message:'فایل رسید برای این پرداخت ثبت نشده است' },{status:404});
