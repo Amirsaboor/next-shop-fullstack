@@ -1,7 +1,6 @@
 'use client';
 
 import AppIcon from '@/components/ui/AppIcon';
-import { useToast } from '@/components/admin/toast-provider';
 import { useRequestClient } from '@/hooks/use-request-client';
 import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -28,7 +27,6 @@ const inputClass = 'h-11 w-full rounded-xl border border-[#e4e1da] bg-white px-3
 
 export default function WarehousesPage() {
   const request = useRequestClient();
-  const showToast = useToast();
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
   const [form, setForm] = useState<WarehouseForm>(emptyForm);
   const [editing, setEditing] = useState<Warehouse | null>(null);
