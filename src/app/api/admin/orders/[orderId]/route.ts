@@ -77,7 +77,7 @@ const editSchema = z.object({
 
 export async function PUT(request: Request, { params }: RouteContext) {
   try {
-    const admin = await requireAdmin();
+    await requireAdmin();
     const { orderId } = await params;
     const body: unknown = await request.json();
     const validation = editSchema.safeParse(body);
