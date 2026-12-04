@@ -1,6 +1,7 @@
 'use client';
 
 import AppIcon from '@/components/ui/AppIcon';
+import { useToast } from '@/components/admin/toast-provider';
 import { useRequestClient } from '@/hooks/use-request-client';
 import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -13,6 +14,7 @@ const input =
 
 export default function BrandsPage() {
   const request = useRequestClient();
+  const showToast = useToast();
   const [brands, setBrands] = useState<Brand[]>([]);
   const [form, setForm] = useState<BrandForm>(empty);
   const [editing, setEditing] = useState<Brand | null>(null);
@@ -64,6 +66,7 @@ export default function BrandsPage() {
       });
       setEditing(null);
       setForm(empty);
+      showToast('success', editing ? 'برند ویرایش شد' : 'برند جدید ثبت شد');
       await load();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'ذخیره برند ناموفق بود');
@@ -86,6 +89,7 @@ export default function BrandsPage() {
           data: { isActive: true },
           errorTitle: 'فعال‌سازی برند',
         });
+      showToast('success', brand.isActive ? 'برند غیرفعال شد' : 'برند فعال شد');
       await load();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'تغییر وضعیت برند ناموفق بود');
