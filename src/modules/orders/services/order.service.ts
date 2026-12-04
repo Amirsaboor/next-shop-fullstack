@@ -533,7 +533,9 @@ export async function getAdminOrders(options: AdminOrderFilters) {
 export async function getAdminOrderById(orderId: string) {
   if (!mongoose.isObjectIdOrHexString(orderId)) throw new AppError('شناسه سفارش معتبر نیست', 400);
   const [order, shipments, paymentAttempts] = await Promise.all([
-    Order.findById(orderId).populate('user', 'firstName lastName mobile email').lean(),
+    Order.findById(orderId).populate('user', 'firstName lastName mobile email')
+      .populate('statusHistory.changedBy', 'firstName lastName')
+      .lean(),
     Shipment.find({ order: orderId })
       .sort({ createdAt: 1 })
       .populate('warehouse', 'name code city province')
