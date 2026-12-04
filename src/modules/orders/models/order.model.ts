@@ -79,7 +79,7 @@ const paymentSchema = new Schema(
 
 const orderStatusHistorySchema = new Schema(
   {
-    from: { type: String, enum: ['pending_payment', 'paid', 'processing', 'shipped', 'delivered', 'cancelled', 'refunded'], required: true },
+    from: { type: String, enum: ['pending_payment', 'paid', 'processing', 'shipped', 'delivered', 'cancelled', 'refunded'], default: null },
     to: { type: String, enum: ['pending_payment', 'paid', 'processing', 'shipped', 'delivered', 'cancelled', 'refunded'], required: true },
     note: { type: String, required: true, trim: true, maxlength: 500 },
     changedBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
