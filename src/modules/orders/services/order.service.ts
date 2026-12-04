@@ -11,6 +11,7 @@ import InventoryBalance from '@/modules/inventory/models/inventory-balance.model
 import InventoryMovement from '@/modules/inventory/models/inventory-movement.model';
 import InventoryReservation from '@/modules/inventory/models/inventory-reservation.model';
 import Shipment from '@/modules/orders/models/shipment.model';
+import PaymentAttempt from '@/modules/payments/models/payment-attempt.model';
 import '@/modules/inventory/models/warehouse.model';
 import Product from '@/modules/products/models/product.model';
 import User from '@/modules/users/models/user.model';
@@ -545,16 +546,27 @@ export async function getAdminOrders(options: AdminOrderFilters) {
 
 export async function getAdminOrderById(orderId: string) {
   if (!mongoose.isObjectIdOrHexString(orderId)) throw new AppError('شناسه سفارش معتبر نیست', 400);
-  const [order, shipments] = await Promise.all([
+  const [order, shipments, paymentAttempts] = await Promise.all([
     Order.findById(orderId).populate('user', 'firstName lastName mobile email').lean(),
     Shipment.find({ order: orderId })
       .sort({ createdAt: 1 })
       .populate('warehouse', 'name code city province')
       .populate('items.product', 'name productCode')
       .lean(),
+    PaymentAttempt.find({ order: orderId })
+      .sort({ createdAt: -1 })
+      .select('methodSnapshot amount currency status proofUrl txid network trackingCode createdAt submittedAt verifiedAt paidAt')
+      .lean(),
   ]);
   if (!order) throw new AppError('سفارش موردنظر پیدا نشد', 404);
-  return { ...order, shipments };
+  return {
+    ...order,
+    shipments,
+    paymentAttempts: paymentAttempts.map((attempt) => ({
+      ...attempt,
+      amount: attempt.amount.toString(),
+    })),
+  };
 }
 
 export type AdminShipmentStatus = 'shipped' | 'delivered';
