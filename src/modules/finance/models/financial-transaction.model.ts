@@ -19,6 +19,7 @@ export const financialTransactionSchema = new Schema(
     note: { type: String, default: '', trim: true, maxlength: 500 },
     occurredAt: { type: Date, required: true, default: Date.now },
     confirmedAt: { type: Date, default: null },
+    settledBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
     createdBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
     reversalOf: { type: Schema.Types.ObjectId, ref: 'FinancialTransaction', default: null },
   },
