@@ -53,6 +53,7 @@ type OrderPaymentAttempt = {
   verifiedAt: string | null;
   paidAt: string | null;
 };
+type OrderStatusHistory = { from: OrderStatus; to: OrderStatus; note: string; changedBy: { firstName: string; lastName: string } | null; changedAt: string; source: 'admin' | 'system' };
 type Order = {
   _id: string;
   orderNumber: string;
@@ -60,6 +61,7 @@ type Order = {
   items: OrderItem[];
   shipments?: Shipment[];
   paymentAttempts?: OrderPaymentAttempt[];
+  statusHistory?: OrderStatusHistory[];
   shippingAddress: {
     label: string; recipientName: string; mobile: string; province: string; city: string;
     postalCode: string; address: string; plaque: string; unit: string;
@@ -165,6 +167,7 @@ export default function OrdersPage() {
   const [statusSaving, setStatusSaving] = useState(false);
   const [statusError, setStatusError] = useState('');
   const [statusSuccess, setStatusSuccess] = useState('');
+  const [statusNote, setStatusNote] = useState('');
   const [shipmentTrackingCodes, setShipmentTrackingCodes] = useState<Record<string, string>>({});
   const [isEditingOrder, setIsEditingOrder] = useState(false);
   const [editLoading, setEditLoading] = useState(false);
@@ -312,6 +315,7 @@ export default function OrdersPage() {
 
   const updateOrderStatus = async (status: OrderStatus) => {
     if (!selectedOrder) return;
+    if (statusNote.trim().length < 3) { setStatusError('برای تغییر وضعیت، توضیح حداقل ۳ کاراکتری وارد کنید.'); return; }
     setStatusSaving(true);
     setStatusError('');
     setStatusSuccess('');
@@ -319,7 +323,7 @@ export default function OrdersPage() {
       const response = await requestClient<Order>({
         method: 'patch',
         url: '/api/admin/orders/' + selectedOrder._id,
-        data: { status },
+        data: { status, note: statusNote.trim() },
         errorTitle: 'تغییر وضعیت سفارش',
       });
       if (!response?.data) {
@@ -328,6 +332,7 @@ export default function OrdersPage() {
       }
       setSelectedOrder((current) => current ? { ...current, ...response.data } : current);
       setStatusSuccess('وضعیت سفارش با موفقیت به‌روزرسانی شد.');
+      setStatusNote('');
       setReloadKey((current) => current + 1);
     } catch (requestError) {
       setStatusError(requestError instanceof Error ? requestError.message : 'تغییر وضعیت سفارش با خطا مواجه شد.');
@@ -467,17 +472,7 @@ export default function OrdersPage() {
   };
 
   const availableOrderStatuses: OrderStatus[] = selectedOrder
-    ? selectedOrder.shipments?.length
-      ? selectedOrder.shipments.some((shipment) => ['shipped', 'delivered'].includes(shipment.status))
-        ? []
-        : selectedOrder.status === 'paid'
-          ? ['processing']
-          : selectedOrder.status === 'pending_payment' || (selectedOrder.status === 'processing' && selectedOrder.payment.status !== 'paid')
-            ? ['cancelled']
-            : []
-      : (allowedNextStatuses[selectedOrder.status] ?? []).filter(
-          (status) => status !== 'cancelled' || selectedOrder.payment.status !== 'paid',
-        )
+    ? (Object.keys(statusLabels) as OrderStatus[]).filter((status) => status !== selectedOrder.status)
     : [];
 
   const statsCards = [
@@ -744,22 +739,28 @@ export default function OrdersPage() {
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div>
                         <h3 className="text-xs font-bold">تغییر وضعیت سفارش</h3>
-                        <p className="mt-1 text-[9px] text-[#9299a3]">فقط وضعیت‌های مجاز در مرحله فعلی قابل انتخاب هستند.</p>
+                        <p className="mt-1 text-[9px] text-[#9299a3]">تغییر دستی وضعیت ثبت می‌شود؛ پرداخت و ارسال مستقل باقی می‌مانند.</p>
                       </div>
                       <select
                         value=""
-                        disabled={statusSaving || availableOrderStatuses.length === 0}
+                        disabled={statusSaving || availableOrderStatuses.length === 0 || statusNote.trim().length < 3}
                         onChange={(event) => { if (event.target.value) void updateOrderStatus(event.target.value as OrderStatus); }}
                         className="h-10 min-w-44 rounded-xl border border-[#e5e8ed] bg-white px-3 text-[10px] outline-none focus:border-[#ff9b78] disabled:opacity-50 dark:border-white/10 dark:bg-[#1c2028] dark:text-white"
                       >
-                        <option value="">{selectedOrder.shipments?.length ? 'مدیریت ارسال از محموله‌ها' : (allowedNextStatuses[selectedOrder.status]?.length ? 'انتخاب وضعیت جدید' : 'تغییر وضعیت مجاز نیست')}</option>
+                        <option value="">انتخاب وضعیت جدید</option>
                         {availableOrderStatuses.map((status) => <option key={status} value={status}>{statusLabels[status]}</option>)}
                       </select>
                     </div>
+                    <label className="mt-3 block space-y-2 text-[10px] font-semibold text-[#737c88] dark:text-white/60">دلیل تغییر وضعیت<textarea value={statusNote} onChange={(event) => setStatusNote(event.target.value)} rows={2} maxLength={500} placeholder="علت تغییر وضعیت را توضیح دهید..." className="w-full resize-y rounded-xl border border-[#e5e8ed] bg-white p-3 text-[11px] outline-none focus:border-[#ff9b78] dark:border-white/10 dark:bg-[#1c2028] dark:text-white" /></label>
                     {statusSaving && <p className="mt-3 text-[10px] text-[#9299a3]">در حال ذخیره وضعیت...</p>}
                     {statusError && <p className="mt-3 text-[10px] text-rose-500">{statusError}</p>}
                     {statusSuccess && <p className="mt-3 text-[10px] text-emerald-600 dark:text-emerald-400">{statusSuccess}</p>}
                   </div>
+
+                  <section className="rounded-2xl bg-white p-4 dark:bg-white/[0.045]">
+                    <div className="flex items-center justify-between gap-3"><div><h3 className="text-xs font-bold">تاریخچه تغییر وضعیت</h3><p className="mt-1 text-[9px] text-[#9299a3]">تمام تغییرات، دلیل آن‌ها و مدیر ثبت‌کننده</p></div><span className="rounded-lg bg-[#f4f2ed] px-2 py-1 text-[9px] dark:bg-white/[0.06]">{formatNumber(selectedOrder.statusHistory?.length ?? 0)} رویداد</span></div>
+                    {(selectedOrder.statusHistory ?? []).length === 0 ? <p className="mt-4 rounded-xl border border-dashed border-[#e5e2dc] p-4 text-center text-[10px] text-[#9299a3] dark:border-white/10">برای این سفارش هنوز تاریخچه‌ای ثبت نشده است.</p> : <ol className="mt-4 space-y-4">{[...(selectedOrder.statusHistory ?? [])].reverse().map((entry,index)=><li key={entry.changedAt+index} className="relative border-r-2 border-[#ffb18f] pr-4"><span className="absolute -right-[5px] top-1 h-2 w-2 rounded-full bg-[#ff5a1f]"/><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-[10px] font-bold">{statusLabels[entry.from]} <span className="px-1 text-[#ff5a1f]">←</span> {statusLabels[entry.to]}</p><time className="text-[9px] text-[#9299a3]">{formatDate(entry.changedAt)}</time></div><p className="mt-2 whitespace-pre-wrap text-[10px] leading-6 text-[#68717d] dark:text-white/65">{entry.note}</p><p className="mt-1 text-[9px] text-[#a0a6af]">{entry.source==='system'?'سیستم':'مدیر'}{entry.changedBy ? ' · '+(entry.changedBy.firstName+' '+entry.changedBy.lastName).trim() : ''}</p></li>)}</ol>}
+                  </section>
 
                   <div className="rounded-2xl bg-white p-4 dark:bg-white/[0.045]">
                     <div className="flex flex-wrap items-center justify-between gap-3">
