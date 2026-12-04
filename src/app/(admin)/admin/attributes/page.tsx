@@ -78,7 +78,6 @@ export default function AttributesPage() {
     if (!values.length) {
       setError('حداقل یک مقدار مستقل برای ویژگی وارد کنید.');
       showToast('warning', 'مقادیر ویژگی معتبر نیست', 'حداقل یک مقدار مستقل برای ویژگی وارد کنید.');
-      showToast('warning', 'مقادیر ویژگی معتبر نیست', 'حداقل یک مقدار مستقل وارد کنید.');
       setSaving(false);
       return;
     }
