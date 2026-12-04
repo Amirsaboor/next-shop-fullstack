@@ -17,7 +17,7 @@ export async function GET(request: Request, { params }: RouteContext) {
   const { searchParams } = new URL(request.url);
 
   try {
-    await requireAdmin();
+    const admin = await requireAdmin();
 
     const validation = querySchema.safeParse(Object.fromEntries(searchParams.entries()));
     if (!validation.success) {
