@@ -12,6 +12,7 @@ export const financialTransactionSchema = new Schema(
     currency: { type: String, enum: ['TOMAN', 'USDT'], required: true },
     status: { type: String, enum: ['pending', 'confirmed', 'cancelled'], default: 'confirmed' },
     category: { type: String, default: '', trim: true, maxlength: 80 },
+    counterpartyName: { type: String, default: '', trim: true, maxlength: 120 },
     referenceType: { type: String, enum: ['payment', 'order', 'manual', 'transfer'], default: 'manual' },
     referenceId: { type: Schema.Types.ObjectId, default: null },
     idempotencyKey: { type: String, default: null, trim: true },
