@@ -27,7 +27,7 @@ export async function getAdminDashboardStats() {
     Order.countDocuments(),
     Order.countDocuments({ status: 'pending_payment' }),
     Order.aggregate([
-      { $match: { 'payment.status': 'paid' } },
+      { $match: { 'payment.status': 'paid', status: { $nin: ['cancelled', 'refunded'] } } },
       { $group: { _id: null, total: { $sum: '$total' } } },
     ]),
     Order.find()
