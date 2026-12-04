@@ -34,7 +34,7 @@ export default function PaymentReviewPage(){
     request<Account[]>({url:'/api/admin/finance/accounts',errorTitle:'دریافت حساب‌های مالی'}),
    ]);
    setAttempts(a?.data??[]);setAccounts((b?.data??[]).filter((x)=>x.isActive));setError('');
-  }catch(reason){const message=reason instanceof Error?reason.message:'دریافت درخواست‌ها ناموفق بود';setError(message);showToast('error','دریافت درخواست‌های پرداخت ناموفق بود',message);}
+  }catch(reason){const message=reason instanceof Error?reason.message:'دریافت درخواست‌ها ناموفق بود';setError(message);}
   finally{setLoading(false);}
  },[request,showToast]);
  useEffect(()=>{void load();},[load]);
@@ -48,7 +48,7 @@ export default function PaymentReviewPage(){
    const response=await request({method:'patch',url:'/api/admin/payments/attempts/'+selected._id,data:{status:decision,...(decision==='paid'?{accountId}:{})},errorTitle:'بررسی پرداخت'});
    if(!response?.success)throw new Error('سرور نتیجه بررسی پرداخت را تأیید نکرد.');
    setSelected(null);showToast('success',decision==='paid'?'دریافت وجه تأیید شد':'درخواست پرداخت رد شد',decision==='paid'?'تراکنش مالی در حساب مقصد ثبت شد.':'درخواستی برای دریافت وجه ثبت نشد.');await load();
-  }catch(reason){const message=reason instanceof Error?reason.message:'بررسی پرداخت ناموفق بود';setError(message);showToast('error','بررسی پرداخت ناموفق بود',message);}
+  }catch(reason){const message=reason instanceof Error?reason.message:'بررسی پرداخت ناموفق بود';setError(message);}
   finally{setSaving(false);}
  }
  return <div dir="rtl" className="space-y-7">
