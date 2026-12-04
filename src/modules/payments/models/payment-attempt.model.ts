@@ -4,7 +4,7 @@ const methodSnapshotSchema = new Schema(
   {
     name: { type: String, required: true },
     code: { type: String, required: true },
-    type: { type: String, enum: ['bank_transfer', 'cod', 'online', 'crypto'], required: true },
+    type: { type: String, enum: ['bank_transfer', 'cod', 'online', 'crypto', 'other'], required: true },
     config: { type: Schema.Types.Mixed, default: {} },
   },
   { _id: false },
