@@ -29,12 +29,28 @@ type Shipment = {
   shippedAt: string | null;
   deliveredAt: string | null;
 };
+type OrderPaymentAttempt = {
+  _id: string;
+  methodSnapshot: { name: string; type: 'bank_transfer' | 'cod' | 'online' | 'crypto' };
+  amount: string;
+  currency: 'TOMAN' | 'USDT';
+  status: 'pending' | 'processing' | 'paid' | 'failed' | 'rejected' | 'refunded';
+  proofUrl: string;
+  txid: string;
+  network: string;
+  trackingCode: string;
+  createdAt: string;
+  submittedAt: string | null;
+  verifiedAt: string | null;
+  paidAt: string | null;
+};
 type Order = {
   _id: string;
   orderNumber: string;
   user: OrderUser;
   items: OrderItem[];
   shipments?: Shipment[];
+  paymentAttempts?: OrderPaymentAttempt[];
   shippingAddress: {
     label: string; recipientName: string; mobile: string; province: string; city: string;
     postalCode: string; address: string; plaque: string; unit: string;
@@ -711,6 +727,43 @@ export default function OrdersPage() {
                       </div>
                     </div>
                   </div>
+
+                  {selectedOrder.paymentAttempts && selectedOrder.paymentAttempts.length > 0 && (
+                    <section className="rounded-2xl bg-white p-4 dark:bg-white/[0.045]">
+                      <h3 className="text-xs font-bold">سوابق درخواست‌های پرداخت</h3>
+                      <div className="mt-3 space-y-3">
+                        {selectedOrder.paymentAttempts.map((attempt) => (
+                          <article key={attempt._id} className="rounded-xl border border-[#edf0f3] p-3 dark:border-white/10">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div>
+                                <p className="text-[10px] font-bold">{attempt.methodSnapshot.name}</p>
+                                <p className="mt-1 text-[9px] text-[#9299a3]">{formatMoney(Number(attempt.amount))} · {formatDate(attempt.createdAt)}</p>
+                              </div>
+                              <span className="rounded-full bg-[#f3f0e9] px-2.5 py-1 text-[9px] dark:bg-white/[0.06]">
+                                {attempt.status === 'paid' ? 'پرداخت تأییدشده' : attempt.status === 'processing' ? 'منتظر بررسی مدیر' : attempt.status === 'pending' ? 'منتظر اقدام مشتری' : attempt.status === 'rejected' ? 'ردشده' : attempt.status === 'refunded' ? 'مستردشده' : 'ناموفق'}
+                              </span>
+                            </div>
+                            {attempt.methodSnapshot.type === 'bank_transfer' && (
+                              attempt.proofUrl ? (
+                                <div className="mt-3 overflow-hidden rounded-lg border border-[#e9ebef] dark:border-white/10">
+                                  <div className="flex items-center justify-between gap-2 bg-[#f7f8fa] px-3 py-2 text-[9px] dark:bg-white/[0.04]">
+                                    <span className="font-semibold">رسید بارگذاری‌شده</span>
+                                    <a href={'/api/admin/payments/attempts/' + attempt._id + '/proof'} target="_blank" rel="noreferrer" className="font-bold text-[#ff5a1f]">باز کردن در پنجره جدید</a>
+                                  </div>
+                                  <iframe title={'رسید پرداخت ' + attempt._id} src={'/api/admin/payments/attempts/' + attempt._id + '/proof'} className="h-72 w-full bg-white" />
+                                </div>
+                              ) : (
+                                <p className="mt-3 rounded-lg bg-amber-50 p-2 text-[9px] text-amber-700 dark:bg-amber-500/10 dark:text-amber-300">مشتری هنوز رسید پرداخت را بارگذاری نکرده است؛ این درخواست قابل تأیید نیست.</p>
+                              )
+                            )}
+                            {attempt.methodSnapshot.type === 'crypto' && (
+                              <p className="mt-2 break-all text-[9px] text-[#777] dark:text-white/55" dir="ltr">شبکه: {attempt.network || '—'} · TXID: {attempt.txid || 'ثبت نشده'}</p>
+                            )}
+                          </article>
+                        ))}
+                      </div>
+                    </section>
+                  )}
 
                   <div className="rounded-2xl bg-white p-4 dark:bg-white/[0.045]">
                     <h3 className="text-xs font-bold">خلاصه مبالغ</h3>
