@@ -29,7 +29,7 @@ export async function GET(request: Request) {
     }
 
     await connectToDatabase();
-    const result = await getAdminUsers(validation.data);
+    const result = await getAdminUsers({ ...validation.data, currentAdminRole: admin.user.role });
     return NextResponse.json({
       success: true,
       data: result.items,
