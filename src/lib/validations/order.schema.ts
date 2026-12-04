@@ -4,6 +4,7 @@ export const createOrderSchema = z
   .object({
     addressId: z.string().regex(/^[a-f\d]{24}$/i, 'شناسه آدرس معتبر نیست'),
     customerNote: z.string().trim().max(500).optional(),
+    shippingMethodId: z.string().regex(/^[a-f\\d]{24}$/i, 'شناسه روش ارسال معتبر نیست').optional(),
   })
   .strict();
 
