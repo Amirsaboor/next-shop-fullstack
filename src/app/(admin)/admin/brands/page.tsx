@@ -1,7 +1,6 @@
 'use client';
 
 import AppIcon from '@/components/ui/AppIcon';
-import { useToast } from '@/components/admin/toast-provider';
 import { useRequestClient } from '@/hooks/use-request-client';
 import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -14,7 +13,6 @@ const input =
 
 export default function BrandsPage() {
   const request = useRequestClient();
-  const showToast = useToast();
   const [brands, setBrands] = useState<Brand[]>([]);
   const [form, setForm] = useState<BrandForm>(empty);
   const [editing, setEditing] = useState<Brand | null>(null);
