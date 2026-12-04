@@ -1,7 +1,7 @@
 'use client';
 
 import AppIcon from '@/components/ui/AppIcon';
-import { useAdminToast } from '@/components/admin/toast-provider';
+import { useToast } from '@/components/admin/toast-provider';
 import { useRequestClient } from '@/hooks/use-request-client';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
@@ -16,7 +16,7 @@ const money = (value: number) => nf.format(value) + ' تومان';
 
 export default function ShippingMethodsPage() {
   const request = useRequestClient();
-  const showToast = useAdminToast();
+  const showToast = useToast();
   const [methods, setMethods] = useState<ShippingMethod[]>([]);
   const [form, setForm] = useState<ShippingForm>(empty);
   const [editing, setEditing] = useState<ShippingMethod | null>(null);
