@@ -82,7 +82,7 @@ const orderStatusHistorySchema = new Schema(
     from: { type: String, enum: ['pending_payment', 'paid', 'processing', 'shipped', 'delivered', 'cancelled', 'refunded'], required: true },
     to: { type: String, enum: ['pending_payment', 'paid', 'processing', 'shipped', 'delivered', 'cancelled', 'refunded'], required: true },
     note: { type: String, required: true, trim: true, maxlength: 500 },
-    changedBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    changedBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
     changedAt: { type: Date, required: true, default: Date.now },
     source: { type: String, enum: ['admin', 'system'], default: 'admin', required: true },
   },
