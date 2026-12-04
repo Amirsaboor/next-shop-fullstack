@@ -753,8 +753,29 @@ export default function OrdersPage() {
                   </div>
 
                   <div className="rounded-2xl bg-white p-4 dark:bg-white/[0.045]">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div className="rounded-2xl bg-white p-4 dark:bg-white/[0.045]">
+                    <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="rounded-2xl bg-white p-4 dark:bg-white/[0.045]">
+                      <h3 className="text-xs font-bold">نشانی تحویل</h3>
+                      <p className="mt-3 text-[10px] font-semibold">{selectedOrder.shippingAddress.recipientName}</p>
+                      <p className="mt-1 text-[10px] text-[#9299a3]">{selectedOrder.shippingAddress.mobile}</p>
+                      <p className="mt-2 text-[10px] leading-6 text-[#737c88] dark:text-white/65">{selectedOrder.shippingAddress.province}، {selectedOrder.shippingAddress.city}، {selectedOrder.shippingAddress.address}</p>
+                      <p className="mt-1 text-[9px] text-[#9299a3]">پلاک: {selectedOrder.shippingAddress.plaque || '—'} · واحد: {selectedOrder.shippingAddress.unit || '—'} · کد پستی: {selectedOrder.shippingAddress.postalCode}</p>
+                    </div>
+                    <div className="rounded-2xl bg-white p-4 dark:bg-white/[0.045]">
+                      <h3 className="text-xs font-bold">اطلاعات پرداخت</h3>
+                      <div className="mt-3 space-y-2 text-[10px]">
+                        <div className="flex justify-between gap-2"><span className="text-[#9299a3]">درگاه پرداخت</span><span>{selectedOrder.payment.provider}</span></div>
+                        <div className="flex justify-between gap-2"><span className="text-[#9299a3]">وضعیت</span><span>{paymentLabels[selectedOrder.payment.status]}</span></div>
+                        <div className="flex justify-between gap-2"><span className="text-[#9299a3]">تاریخ پرداخت</span><span>{selectedOrder.payment.paidAt ? formatDate(selectedOrder.payment.paidAt) : '—'}</span></div>
+                        <div className="border-t border-[#edf0f3] pt-2 dark:border-white/10">
+                          <p className="text-[#9299a3]">شناسه تراکنش</p>
+                          <p className="mt-1 break-all font-mono text-[9px]">{selectedOrder.payment.transactionId || 'ثبت نشده'}</p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="rounded-2xl bg-white p-4 dark:bg-white/[0.045]">
                     <h3 className="text-xs font-bold">خلاصه مبالغ</h3>
                     <div className="mt-3 space-y-2 text-[10px]">
                       <div className="flex justify-between gap-2"><span className="text-[#9299a3]">جمع محصولات</span><span>{formatMoney(selectedOrder.subtotal)}</span></div>
@@ -770,7 +791,8 @@ export default function OrdersPage() {
                       <p className="mt-2 whitespace-pre-wrap text-[10px] leading-6 text-[#737c88] dark:text-white/65">{selectedOrder.customerNote}</p>
                     </div>
                   )}</div>}
-                  {detailTab==='workflow'&&<div className="space-y-4"><div>
+                  {detailTab==='workflow'&&<div className="space-y-4">                  <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
                         <h3 className="text-xs font-bold">تغییر وضعیت سفارش</h3>
                         <p className="mt-1 text-[9px] text-[#9299a3]">تغییر دستی وضعیت ثبت می‌شود؛ پرداخت و ارسال مستقل باقی می‌مانند.</p>
                       </div>
@@ -790,221 +812,8 @@ export default function OrdersPage() {
                   </section>
 
                   <div className="rounded-2xl bg-white p-4 dark:bg-white/[0.045]">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      </div>}
-                  {detailTab==='items'&&<div className="space-y-4"><div>
-                        <h3 className="text-xs font-bold">اطلاعات قابل ویرایش سفارش</h3>
-                        <p className="mt-1 text-[9px] text-[#9299a3]">اطلاعات گیرنده و تخصیص انبارها تا پیش از شروع ارسال قابل اصلاح است.</p>
-                      </div>
-                      {!isEditingOrder && (
-                        <button
-                          type="button"
-                          onClick={() => void startOrderEditing()}
-                          disabled={editLoading || selectedOrder.status === 'cancelled' || selectedOrder.status === 'refunded' || selectedOrder.status === 'delivered' || selectedOrder.status === 'shipped' || (selectedOrder.shipments ?? []).some((shipment) => shipment.status !== 'pending')}
-                          className="h-9 rounded-lg border border-[#ffb69c] px-4 text-[10px] font-bold text-[#ff5a1f] disabled:cursor-not-allowed disabled:opacity-40"
-                        >
-                          {editLoading ? 'در حال دریافت...' : 'ویرایش سفارش'}
-                        </button>
-                      )}
-                    </div>
-                    {editError && <p className="mt-3 rounded-lg bg-rose-50 p-3 text-[10px] text-rose-600 dark:bg-rose-500/10 dark:text-rose-300">{editError}</p>}
-                    {isEditingOrder && (
-                      <div className="mt-4 space-y-4">
-                        <div>
-                          <h4 className="mb-3 text-[10px] font-bold">اطلاعات گیرنده و نشانی</h4>
-                          <div className="grid gap-3 sm:grid-cols-2">
-                            {([
-                              ['recipientName', 'نام گیرنده'],
-                              ['mobile', 'شماره موبایل'],
-                              ['province', 'استان'],
-                              ['city', 'شهر'],
-                              ['postalCode', 'کد پستی'],
-                              ['label', 'عنوان آدرس'],
-                              ['plaque', 'پلاک'],
-                              ['unit', 'واحد'],
-                            ] as const).map(([field, label]) => (
-                              <label key={field} className="space-y-1 text-[9px] text-[#9299a3]">
-                                <span>{label}</span>
-                                <input
-                                  value={editForm[field]}
-                                  onChange={(event) => setEditForm((current) => ({ ...current, [field]: event.target.value }))}
-                                  className={inputClass}
-                                />
-                              </label>
-                            ))}
-                            <label className="space-y-1 text-[9px] text-[#9299a3] sm:col-span-2">
-                              <span>نشانی کامل</span>
-                              <textarea
-                                value={editForm.address}
-                                onChange={(event) => setEditForm((current) => ({ ...current, address: event.target.value }))}
-                                rows={2}
-                                className="w-full rounded-xl border border-[#e5e8ed] bg-white p-3 text-[10px] text-[#343a43] outline-none focus:border-[#ff9b78] dark:border-white/10 dark:bg-[#1c2028] dark:text-white"
-                              />
-                            </label>
-                            <label className="space-y-1 text-[9px] text-[#9299a3] sm:col-span-2">
-                              <span>یادداشت سفارش</span>
-                              <textarea
-                                value={editForm.customerNote}
-                                onChange={(event) => setEditForm((current) => ({ ...current, customerNote: event.target.value }))}
-                                rows={2}
-                                maxLength={500}
-                                className="w-full rounded-xl border border-[#e5e8ed] bg-white p-3 text-[10px] text-[#343a43] outline-none focus:border-[#ff9b78] dark:border-white/10 dark:bg-[#1c2028] dark:text-white"
-                              />
-                            </label>
-                          </div>
-                        </div>
-
-                        <div className="border-t border-[#edf0f3] pt-4 dark:border-white/10">
-                          <h4 className="mb-1 text-[10px] font-bold">تخصیص اقلام به انبارها</h4>
-                          <p className="mb-3 text-[9px] text-[#9299a3]">مجموع تعدادهای تخصیص‌یافته باید با تعداد سفارش هر محصول برابر باشد.</p>
-                          <div className="space-y-4">
-                            {selectedOrder.items.map((item, itemIndex) => {
-                              const rows = allocationDraft[itemIndex] ?? [];
-                              const allocatedTotal = rows.reduce((sum, row) => sum + (Number(row.quantity) || 0), 0);
-                              return (
-                                <div key={itemIndex} className="rounded-xl border border-[#e9ebef] p-3 dark:border-white/10">
-                                  <div className="flex flex-wrap items-center justify-between gap-2">
-                                    <p className="text-[10px] font-bold">{item.name}</p>
-                                    <span className={'text-[9px] font-semibold ' + (allocatedTotal === item.quantity ? 'text-emerald-600' : 'text-rose-500')}>
-                                      تخصیص {formatNumber(allocatedTotal)} از {formatNumber(item.quantity)}
-                                    </span>
-                                  </div>
-                                  <div className="mt-3 space-y-2">
-                                    {rows.map((row, rowIndex) => (
-                                      <div key={rowIndex} className="flex flex-wrap gap-2">
-                                        <select
-                                          value={row.warehouseId}
-                                          onChange={(event) => setAllocationDraft((current) => ({
-                                            ...current,
-                                            [itemIndex]: (current[itemIndex] ?? []).map((entry, index) => index === rowIndex ? { ...entry, warehouseId: event.target.value } : entry),
-                                          }))}
-                                          className="h-10 min-w-0 flex-1 rounded-lg border border-[#e5e8ed] bg-white px-2 text-[9px] dark:border-white/10 dark:bg-[#1c2028] dark:text-white"
-                                        >
-                                          <option value="">انتخاب انبار</option>
-                                          {warehouses.map((warehouse) => (
-                                            <option key={warehouse._id} value={warehouse._id} disabled={!warehouse.isActive && row.warehouseId !== warehouse._id}>{warehouse.name} · {warehouse.city}{warehouse.isActive ? '' : ' (غیرفعال)'}</option>
-                                          ))}
-                                        </select>
-                                        <input
-                                          type="number"
-                                          min="1"
-                                          step="1"
-                                          value={row.quantity}
-                                          onChange={(event) => setAllocationDraft((current) => ({
-                                            ...current,
-                                            [itemIndex]: (current[itemIndex] ?? []).map((entry, index) => index === rowIndex ? { ...entry, quantity: event.target.value } : entry),
-                                          }))}
-                                          className="h-10 w-24 rounded-lg border border-[#e5e8ed] bg-white px-2 text-center text-[10px] dark:border-white/10 dark:bg-[#1c2028] dark:text-white"
-                                        />
-                                        <button
-                                          type="button"
-                                          onClick={() => setAllocationDraft((current) => ({
-                                            ...current,
-                                            [itemIndex]: (current[itemIndex] ?? []).filter((_, index) => index !== rowIndex),
-                                          }))}
-                                          className="h-10 rounded-lg px-3 text-[9px] text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10"
-                                        >حذف</button>
-                                      </div>
-                                    ))}
-                                  </div>
-                                  <button
-                                    type="button"
-                                    onClick={() => setAllocationDraft((current) => ({
-                                      ...current,
-                                      [itemIndex]: [...(current[itemIndex] ?? []), { warehouseId: '', quantity: '1' }],
-                                    }))}
-                                    className="mt-3 text-[9px] font-bold text-[#ff5a1f]"
-                                  >+ افزودن انبار</button>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        </div>
-                        <div className="rounded-2xl bg-white p-4 dark:bg-white/[0.045]">
-                    <h3 className="text-xs font-bold">اقلام سفارش</h3>
-                    <div className="mt-3 divide-y divide-[#edf0f3] dark:divide-white/10">
-                      {selectedOrder.items.map((item, index) => (
-                        <div key={index} className="flex flex-wrap items-start justify-between gap-3 py-3 first:pt-0 last:pb-0">
-                          <div className="min-w-0 flex-1">
-                            <p className="text-[11px] font-bold">{item.name}</p>
-                            <p className="mt-1 text-[9px] text-[#9299a3]">
-                              کد کالا: {item.productCode}{item.variant?.name ? ' · ' + item.variant.name : ''}{item.variant?.sku ? ' · ' + item.variant.sku : ''}
-                            </p>
-                            {item.variant?.attributes?.length > 0 && (
-                              <p className="mt-1 text-[9px] text-[#9299a3]">
-                                {item.variant.attributes.map((attribute) => attribute.name + ': ' + attribute.value).join('، ')}
-                              </p>
-                            )}
-                          </div>
-                          <div className="text-left">
-                            <p className="text-[10px] font-bold">{formatMoney(item.lineTotal)}</p>
-                            <p className="mt-1 text-[9px] text-[#9299a3]">{formatNumber(item.quantity)} × {formatMoney(item.unitPrice)}</p>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  </div>}
-                  {detailTab==='shipping'&&<div className="space-y-4"><div className="flex flex-wrap justify-end gap-2 border-t border-[#edf0f3] pt-3 dark:border-white/10">
-                          <button type="button" disabled={editSaving} onClick={() => { setIsEditingOrder(false); setEditError(''); }} className="h-10 rounded-lg border border-[#e5e8ed] px-4 text-[10px] font-semibold dark:border-white/10">انصراف</button>
-                          <button type="button" disabled={editSaving} onClick={() => void saveOrderEdits()} className="h-10 rounded-lg bg-[#ff5a1f] px-5 text-[10px] font-bold text-white disabled:opacity-50">{editSaving ? 'در حال ذخیره...' : 'ذخیره تغییرات'}</button>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  {selectedOrder.shipments && selectedOrder.shipments.length > 0 && (
-                    <div className="rounded-2xl bg-white p-4 dark:bg-white/[0.045]">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div><h3 className="text-xs font-bold">محموله‌های انبارها</h3><p className="mt-1 text-[9px] text-[#9299a3]">هر انبار می‌تواند بخش مربوط به خودش از سفارش را جداگانه ارسال کند.</p></div>
-                        <span className="rounded-full bg-[#f3f0e9] px-3 py-1 text-[9px] font-semibold text-[#6c706c] dark:bg-white/[0.06] dark:text-white/55">{formatNumber(selectedOrder.shipments.length)} محموله</span>
-                      </div>
-                      <div className="mt-4 space-y-3">
-                        {selectedOrder.shipments.map((shipment) => (
-                          <article key={shipment._id} className="rounded-xl border border-[#e9e5dd] p-3 dark:border-white/10 sm:p-4">
-                            <div className="flex flex-wrap items-start justify-between gap-3">
-                              <div><p className="text-[11px] font-bold">{shipment.warehouse?.name ?? 'انبار'}</p><p className="mt-1 text-[9px] text-[#9299a3]">{shipment.warehouse?.city}، {shipment.warehouse?.province} · {shipment.warehouse?.code}</p><p className="mt-1 font-mono text-[9px] text-[#9299a3]">{shipment.shipmentNumber}</p></div>
-                              <span className={'rounded-full px-3 py-1.5 text-[9px] font-semibold ' + (shipment.status === 'delivered' ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300' : shipment.status === 'shipped' ? 'bg-violet-50 text-violet-700 dark:bg-violet-500/10 dark:text-violet-300' : shipment.status === 'cancelled' ? 'bg-rose-50 text-rose-600 dark:bg-rose-500/10 dark:text-rose-300' : 'bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300')}>
-                                {shipment.status === 'delivered' ? 'تحویل‌شده' : shipment.status === 'shipped' ? 'ارسال‌شده' : shipment.status === 'cancelled' ? 'لغوشده' : 'آماده ارسال'}
-                              </span>
-                            </div>
-                            <div className="mt-3 flex flex-wrap gap-2">
-                              {shipment.items.map((item, index) => <span key={index} className="rounded-lg bg-[#f5f3ed] px-2.5 py-1.5 text-[9px] text-[#676d69] dark:bg-white/[0.05] dark:text-white/60">{item.product?.name ?? 'کالا'} × {formatNumber(item.quantity)}</span>)}
-                            </div>
-                            {shipment.status !== 'delivered' && shipment.status !== 'cancelled' && (
-                              <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-                                <input
-                                  value={shipmentTrackingCodes[shipment._id] ?? shipment.trackingCode ?? ''}
-                                  onChange={(event) => setShipmentTrackingCodes((current) => ({ ...current, [shipment._id]: event.target.value }))}
-                                  placeholder="کد رهگیری (اختیاری)"
-                                  className="h-10 min-w-0 flex-1 rounded-lg border border-[#e5e8ed] bg-white px-3 text-[10px] outline-none focus:border-[#ff9b78] dark:border-white/10 dark:bg-[#1c2028] dark:text-white"
-                                />
-                                <button
-                                  type="button"
-                                  disabled={statusSaving}
-                                  onClick={() => void updateShipment(shipment, shipment.status === 'pending' ? 'shipped' : 'delivered')}
-                                  className="h-10 shrink-0 rounded-lg bg-[#ff5a1f] px-4 text-[10px] font-bold text-white disabled:opacity-50"
-                                >
-                                  {statusSaving ? 'در حال ثبت...' : shipment.status === 'pending' ? 'ثبت ارسال محموله' : 'ثبت تحویل محموله'}
-                                </button>
-                              </div>
-                            )}
-                            {shipment.trackingCode && <p className="mt-2 text-[9px] text-[#9299a3]">کد رهگیری: <b className="font-mono">{shipment.trackingCode}</b></p>}
-                          </article>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  </div>}
-                  {detailTab==='payment'&&<div className="space-y-4"><section className="rounded-2xl bg-white p-4 dark:bg-white/[0.045]">
-                    <div className="flex items-center justify-between gap-3"><div><h3 className="text-xs font-bold">تاریخچه تغییر وضعیت</h3><p className="mt-1 text-[9px] text-[#9299a3]">تمام تغییرات، دلیل آن‌ها و مدیر ثبت‌کننده</p></div><span className="rounded-lg bg-[#f4f2ed] px-2 py-1 text-[9px] dark:bg-white/[0.06]">{formatNumber(selectedOrder.statusHistory?.length ?? 0)} رویداد</span></div>
-                    {(selectedOrder.statusHistory ?? []).length === 0 ? <p className="mt-4 rounded-xl border border-dashed border-[#e5e2dc] p-4 text-center text-[10px] text-[#9299a3] dark:border-white/10">برای این سفارش هنوز تاریخچه‌ای ثبت نشده است.</p> : <ol className="mt-4 space-y-4">{[...(selectedOrder.statusHistory ?? [])].reverse().map((entry,index)=><li key={entry.changedAt+index} className="relative border-r-2 border-[#ffb18f] pr-4"><span className="absolute -right-[5px] top-1 h-2 w-2 rounded-full bg-[#ff5a1f]"/><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-[10px] font-bold">{entry.from ? statusLabels[entry.from]+' ← '+statusLabels[entry.to] : 'ثبت سفارش'}</p><time className="text-[9px] text-[#9299a3]">{formatDate(entry.changedAt)}</time></div><p className="mt-2 whitespace-pre-wrap text-[10px] leading-6 text-[#68717d] dark:text-white/65">{entry.note}</p><p className="mt-1 text-[9px] text-[#a0a6af]">{entry.source==='system'?'سیستم':'مدیر'}{entry.changedBy ? ' · '+(entry.changedBy.firstName+' '+entry.changedBy.lastName).trim() : ''}</p></li>)}</ol>}
-                  </section>
-
-                  <div className="rounded-2xl bg-white p-4 dark:bg-white/[0.045]">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
+  </div>}
+                  {detailTab==='items'&&<div className="space-y-4">                  <div className="flex flex-wrap items-center justify-between gap-3">
                       <div>
                         <h3 className="text-xs font-bold">اطلاعات قابل ویرایش سفارش</h3>
                         <p className="mt-1 text-[9px] text-[#9299a3]">اطلاعات گیرنده و تخصیص انبارها تا پیش از شروع ارسال قابل اصلاح است.</p>
@@ -1141,7 +950,33 @@ export default function OrdersPage() {
                     )}
                   </div>
 
-                  {selectedOrder.shipments && selectedOrder.shipments.length > 0 && (
+                  <div className="rounded-2xl bg-white p-4 dark:bg-white/[0.045]">
+                    <h3 className="text-xs font-bold">اقلام سفارش</h3>
+                    <div className="mt-3 divide-y divide-[#edf0f3] dark:divide-white/10">
+                      {selectedOrder.items.map((item, index) => (
+                        <div key={index} className="flex flex-wrap items-start justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                          <div className="min-w-0 flex-1">
+                            <p className="text-[11px] font-bold">{item.name}</p>
+                            <p className="mt-1 text-[9px] text-[#9299a3]">
+                              کد کالا: {item.productCode}{item.variant?.name ? ' · ' + item.variant.name : ''}{item.variant?.sku ? ' · ' + item.variant.sku : ''}
+                            </p>
+                            {item.variant?.attributes?.length > 0 && (
+                              <p className="mt-1 text-[9px] text-[#9299a3]">
+                                {item.variant.attributes.map((attribute) => attribute.name + ': ' + attribute.value).join('، ')}
+                              </p>
+                            )}
+                          </div>
+                          <div className="text-left">
+                            <p className="text-[10px] font-bold">{formatMoney(item.lineTotal)}</p>
+                            <p className="mt-1 text-[9px] text-[#9299a3]">{formatNumber(item.quantity)} × {formatMoney(item.unitPrice)}</p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+</div>}
+                  {detailTab==='shipping'&&<div className="space-y-4">                  {selectedOrder.shipments && selectedOrder.shipments.length > 0 && (
                     <div className="rounded-2xl bg-white p-4 dark:bg-white/[0.045]">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div><h3 className="text-xs font-bold">محموله‌های انبارها</h3><p className="mt-1 text-[9px] text-[#9299a3]">هر انبار می‌تواند بخش مربوط به خودش از سفارش را جداگانه ارسال کند.</p></div>
@@ -1184,54 +1019,8 @@ export default function OrdersPage() {
                     </div>
                   )}
 
-                  <div className="rounded-2xl bg-white p-4 dark:bg-white/[0.045]">
-                    <h3 className="text-xs font-bold">اقلام سفارش</h3>
-                    <div className="mt-3 divide-y divide-[#edf0f3] dark:divide-white/10">
-                      {selectedOrder.items.map((item, index) => (
-                        <div key={index} className="flex flex-wrap items-start justify-between gap-3 py-3 first:pt-0 last:pb-0">
-                          <div className="min-w-0 flex-1">
-                            <p className="text-[11px] font-bold">{item.name}</p>
-                            <p className="mt-1 text-[9px] text-[#9299a3]">
-                              کد کالا: {item.productCode}{item.variant?.name ? ' · ' + item.variant.name : ''}{item.variant?.sku ? ' · ' + item.variant.sku : ''}
-                            </p>
-                            {item.variant?.attributes?.length > 0 && (
-                              <p className="mt-1 text-[9px] text-[#9299a3]">
-                                {item.variant.attributes.map((attribute) => attribute.name + ': ' + attribute.value).join('، ')}
-                              </p>
-                            )}
-                          </div>
-                          <div className="text-left">
-                            <p className="text-[10px] font-bold">{formatMoney(item.lineTotal)}</p>
-                            <p className="mt-1 text-[9px] text-[#9299a3]">{formatNumber(item.quantity)} × {formatMoney(item.unitPrice)}</p>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <div className="rounded-2xl bg-white p-4 dark:bg-white/[0.045]">
-                      <h3 className="text-xs font-bold">نشانی تحویل</h3>
-                      <p className="mt-3 text-[10px] font-semibold">{selectedOrder.shippingAddress.recipientName}</p>
-                      <p className="mt-1 text-[10px] text-[#9299a3]">{selectedOrder.shippingAddress.mobile}</p>
-                      <p className="mt-2 text-[10px] leading-6 text-[#737c88] dark:text-white/65">{selectedOrder.shippingAddress.province}، {selectedOrder.shippingAddress.city}، {selectedOrder.shippingAddress.address}</p>
-                      <p className="mt-1 text-[9px] text-[#9299a3]">پلاک: {selectedOrder.shippingAddress.plaque || '—'} · واحد: {selectedOrder.shippingAddress.unit || '—'} · کد پستی: {selectedOrder.shippingAddress.postalCode}</p>
-                    </div>
-                    <div className="rounded-2xl bg-white p-4 dark:bg-white/[0.045]">
-                      <h3 className="text-xs font-bold">اطلاعات پرداخت</h3>
-                      <div className="mt-3 space-y-2 text-[10px]">
-                        <div className="flex justify-between gap-2"><span className="text-[#9299a3]">درگاه پرداخت</span><span>{selectedOrder.payment.provider}</span></div>
-                        <div className="flex justify-between gap-2"><span className="text-[#9299a3]">وضعیت</span><span>{paymentLabels[selectedOrder.payment.status]}</span></div>
-                        <div className="flex justify-between gap-2"><span className="text-[#9299a3]">تاریخ پرداخت</span><span>{selectedOrder.payment.paidAt ? formatDate(selectedOrder.payment.paidAt) : '—'}</span></div>
-                        <div className="border-t border-[#edf0f3] pt-2 dark:border-white/10">
-                          <p className="text-[#9299a3]">شناسه تراکنش</p>
-                          <p className="mt-1 break-all font-mono text-[9px]">{selectedOrder.payment.transactionId || 'ثبت نشده'}</p>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {selectedOrder.paymentAttempts && selectedOrder.paymentAttempts.length > 0 && (
+</div>}
+                  {detailTab==='payment'&&<div className="space-y-4">                  {selectedOrder.paymentAttempts && selectedOrder.paymentAttempts.length > 0 && (
                     <section className="rounded-2xl bg-white p-4 dark:bg-white/[0.045]">
                       <h3 className="text-xs font-bold">سوابق درخواست‌های پرداخت</h3>
                       <div className="mt-3 space-y-3">
@@ -1268,7 +1057,7 @@ export default function OrdersPage() {
                     </section>
                   )}
 
-                  </div>}
+</div>}
                 </div>
               )}
             </div>
