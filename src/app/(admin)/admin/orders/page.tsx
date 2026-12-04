@@ -253,8 +253,12 @@ export default function OrdersPage() {
       setDetailsError('');
       setStatusError('');
       setStatusSuccess('');
+      setStatusNote('');
       setSelectedNextStatus('');
       setDetailTab('summary');
+      setIsEditingOrder(false);
+      setAllocationDraft({});
+      setShipmentTrackingCodes({});
       try {
         const response = await requestClient<Order>({
           url: '/api/admin/orders/' + selectedId,
@@ -263,6 +267,7 @@ export default function OrdersPage() {
         if (!isCurrent) return;
         if (!response?.data) {
           setDetailsError('جزئیات سفارش دریافت نشد.');
+          showToast('error', 'جزئیات سفارش دریافت نشد', 'پاسخ معتبری از سرور دریافت نشد.');
           return;
         }
         setSelectedOrder(response.data);
