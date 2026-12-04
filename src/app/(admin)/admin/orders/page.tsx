@@ -330,7 +330,7 @@ export default function OrdersPage() {
   };
 
   const updateOrderStatus = async (status: OrderStatus) => {
-    if (!selectedOrder) return;
+    if (!selectedOrder || statusSaving) return;
     if (statusNote.trim().length < 3) { setStatusError('برای تغییر وضعیت، توضیح حداقل ۳ کاراکتری وارد کنید.'); return; }
     setStatusSaving(true);
     setStatusError('');
@@ -361,7 +361,7 @@ export default function OrdersPage() {
   };
 
   const updateShipment = async (shipment: Shipment, status: 'shipped' | 'delivered') => {
-    if (!selectedOrder) return;
+    if (!selectedOrder || statusSaving || editSaving) return;
     setStatusSaving(true);
     setStatusError('');
     setStatusSuccess('');
@@ -395,7 +395,7 @@ export default function OrdersPage() {
 
 
   const startOrderEditing = async () => {
-    if (!selectedOrder) return;
+    if (!selectedOrder || editLoading || editSaving) return;
     setEditLoading(true);
     setEditError('');
     try {
@@ -440,7 +440,7 @@ export default function OrdersPage() {
   };
 
   const saveOrderEdits = async () => {
-    if (!selectedOrder) return;
+    if (!selectedOrder || editSaving || statusSaving) return;
     setEditSaving(true);
     setEditError('');
     try {
