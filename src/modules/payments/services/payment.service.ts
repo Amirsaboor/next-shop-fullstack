@@ -329,7 +329,7 @@ export async function submitCryptoPayment(userId: string, attemptId: string, inp
     throw new AppError('شناسه پرداخت معتبر نیست', 400);
   }
 
-  const txid = input.txid.trim().toUpperCase();
+  const txid = input.txid.trim().toLowerCase();
   const network = input.network.trim().toUpperCase();
   if (!txid || !network) throw new AppError('شناسه تراکنش و شبکه الزامی هستند', 400);
 
