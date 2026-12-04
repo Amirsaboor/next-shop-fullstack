@@ -101,8 +101,8 @@ export async function confirmOrderPayment(input: ConfirmOrderPaymentInput) {
         return;
       }
 
-      if (order.status !== 'pending_payment' || order.payment.status !== 'pending') {
-        throw new AppError('این سفارش در وضعیت قابل تأیید نیست', 409);
+      if (order.payment.status !== 'pending') {
+        throw new AppError('وضعیت پرداخت این سفارش قابل تأیید نیست', 409);
       }
 
       const reservations = await InventoryReservation.find({ order: order._id }).session(session);
@@ -181,27 +181,23 @@ export async function confirmOrderPayment(input: ConfirmOrderPaymentInput) {
         }
       }
 
-      const updatedOrder = await Order.findOneAndUpdate(
-        {
-          _id: order._id,
-          status: 'pending_payment',
-          'payment.status': 'pending',
-        },
-        {
-          $set: {
-            status: 'processing',
-            'payment.status': 'paid',
-            'payment.provider': input.provider,
-            'payment.transactionId': input.transactionId,
-            'payment.paidAt': new Date(),
-          },
-        },
-        { new: true, session },
-      );
-
-      if (!updatedOrder) {
-        throw new AppError('تغییر وضعیت پرداخت سفارش انجام نشد', 409);
+      const previousStatus = order.status;
+      order.payment.status = 'paid';
+      order.payment.provider = input.provider;
+      order.payment.transactionId = input.transactionId;
+      order.payment.paidAt = new Date();
+      if (previousStatus === 'pending_payment') {
+        order.status = 'processing';
+        order.statusHistory.push({
+          from: previousStatus,
+          to: 'processing',
+          note: 'پرداخت آنلاین توسط درگاه تأیید شد',
+          changedBy: null,
+          changedAt: new Date(),
+          source: 'system',
+        });
       }
+      await order.save({ session });
 
       const onlineAttempt = await PaymentAttempt.findOne({
         order: order._id,
@@ -233,7 +229,7 @@ export async function confirmOrderPayment(input: ConfirmOrderPaymentInput) {
         confirmedAt: new Date(),
       }], { session });
 
-      confirmedOrder = updatedOrder.toObject();
+      confirmedOrder = order.toObject();
     });
   } finally {
     await session.endSession();
@@ -486,17 +482,26 @@ export async function reviewPaymentAttempt(input: {
       }).session(session);
       if (!account) throw new AppError('حساب مالی فعال با واحد پول این پرداخت پیدا نشد', 404);
 
-      if (order.status === 'pending_payment') {
-        const reservations = await InventoryReservation.find({ order: order._id, status: 'active' }).session(session);
-        if (reservations.some((reservation) => reservation.expiresAt <= now)) {
-          throw new AppError('رزرو موجودی این سفارش منقضی شده است؛ پیش از تأیید وجه باید سفارش بررسی شود', 409);
-        }
-        for (const reservation of reservations) {
-          reservation.status = 'confirmed';
-          reservation.confirmedAt = new Date();
-          await reservation.save({ session });
-        }
+      const previousOrderStatus = order.status;
+      const reservations = await InventoryReservation.find({ order: order._id, status: 'active' }).session(session);
+      if (reservations.some((reservation) => reservation.expiresAt <= now)) {
+        throw new AppError('رزرو موجودی این سفارش منقضی شده است؛ پیش از تأیید وجه باید سفارش بررسی شود', 409);
+      }
+      for (const reservation of reservations) {
+        reservation.status = 'confirmed';
+        reservation.confirmedAt = now;
+        await reservation.save({ session });
+      }
+      if (previousOrderStatus === 'pending_payment') {
         order.status = 'processing';
+        order.statusHistory.push({
+          from: previousOrderStatus,
+          to: 'processing',
+          note: 'پرداخت ' + attempt.methodSnapshot.name + ' توسط مدیر تأیید شد',
+          changedBy: new mongoose.Types.ObjectId(input.verifiedBy),
+          changedAt: now,
+          source: 'admin',
+        });
       }
 
       attempt.status = 'paid';
