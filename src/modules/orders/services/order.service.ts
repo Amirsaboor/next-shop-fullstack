@@ -821,7 +821,12 @@ export async function updateAdminOrderDetails(orderId: string, input: AdminOrder
             const warehouseId = allocation.warehouse.toString();
             const group = shipmentGroups.get(warehouseId) ?? {
               warehouse: allocation.warehouse,
-              items: [],
+              items: [] as Array<{
+                orderItemIndex: number;
+                product: mongoose.Types.ObjectId;
+                variant: mongoose.Types.ObjectId | null;
+                quantity: number;
+              }>,
             };
             group.items.push({
               orderItemIndex: itemIndex,
