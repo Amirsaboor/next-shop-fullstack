@@ -18,7 +18,7 @@ export type ProductDetailsData = {
   discountPercent?: number | null;
   stock: number;
   hasVariants: boolean;
-  variants?: { name: string; sku: string; price: number; stock: number; isActive: boolean }[];
+  variants?: { _id: string; name: string; sku: string; price: number; stock: number; isActive: boolean }[];
   tags?: string[];
   seoTitle?: string;
   metaDescription?: string;
@@ -64,7 +64,7 @@ function ProductBaseInformation({ product }: { product: ProductDetailsData }) {
   const categories = product.categories?.length
     ? product.categories.map((item) => typeof item === 'string' ? item : item.name)
     : [typeof product.category === 'string' ? product.category : product.category?.name].filter(Boolean) as string[];
-  return <section className={panel}><h2 className="mb-5 text-sm font-extrabold">اطلاعات پایه</h2><div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3"><Info title="شناسه URL">{product.slug}</Info><Info title="برند">{product.brandId?.name || product.brand}</Info><Info title="دسته‌بندی‌ها">{categories.join('، ')}</Info><Info title="موجودی">{nf.format(product.stock)}</Info><Info title="محصول ویژه">{product.isFeatured ? 'بله' : 'خیر'}</Info><Info title="تعداد تصاویر">{nf.format(product.images?.length ?? 0)}</Info></div></section>;
+  return <section className={panel}><h2 className="mb-5 text-sm font-extrabold">اطلاعات پایه</h2><div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3"><Info title="شناسه URL">{product.slug}</Info><Info title="برند">{product.brandId?.name || product.brand}</Info><Info title="دسته‌بندی‌ها">{categories.join('، ')}</Info><Info title="موجودی قابل فروش در همه انبارها">{nf.format(product.stock)}</Info><Info title="محصول ویژه">{product.isFeatured ? 'بله' : 'خیر'}</Info><Info title="تعداد تصاویر">{nf.format(product.images?.length ?? 0)}</Info></div></section>;
 }
 
 function ProductDescription({ product }: { product: ProductDetailsData }) {
