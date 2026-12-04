@@ -1,6 +1,7 @@
 'use client';
 
 import AppIcon from '@/components/ui/AppIcon';
+import { useToast } from '@/components/admin/toast-provider';
 import { useRequestClient } from '@/hooks/use-request-client';
 import { useCallback, useEffect, useState } from 'react';
 
@@ -31,6 +32,7 @@ export default function ProductInventoryManager({
   onInventoryChanged,
 }: ProductInventoryManagerProps) {
   const request = useRequestClient();
+  const showToast = useToast();
   const [balances, setBalances] = useState<InventoryBalance[]>([]);
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
   const [loading, setLoading] = useState(true);
@@ -94,6 +96,7 @@ export default function ProductInventoryManager({
     const change = Number(adjust.change);
     if (!Number.isSafeInteger(change) || change === 0) {
       setError('مقدار اصلاح باید یک عدد صحیح غیرصفر باشد.');
+      showToast('warning', 'مقدار اصلاح موجودی معتبر نیست', 'یک عدد صحیح غیرصفر وارد کنید.');
       return;
     }
     setSaving(true);
@@ -127,6 +130,7 @@ export default function ProductInventoryManager({
     const quantity = Number(transfer.quantity);
     if (!Number.isSafeInteger(quantity) || quantity < 1) {
       setError('تعداد انتقال باید عدد صحیح و حداقل یک باشد.');
+      showToast('warning', 'تعداد انتقال معتبر نیست', 'تعداد باید عدد صحیح و حداقل یک باشد.');
       return;
     }
     setSaving(true);
