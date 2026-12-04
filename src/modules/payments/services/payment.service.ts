@@ -182,11 +182,22 @@ export async function confirmOrderPayment(input: ConfirmOrderPaymentInput) {
         }
       }
 
+      const now = new Date();
+      const activeReservations = await InventoryReservation.find({ order: order._id, status: 'active' }).session(session);
+      if (activeReservations.some((reservation) => reservation.expiresAt <= now)) {
+        throw new AppError('مهلت رزرو موجودی پایان یافته است؛ پرداخت باید به‌صورت دستی بررسی شود', 409);
+      }
+      for (const reservation of activeReservations) {
+        reservation.status = 'confirmed';
+        reservation.confirmedAt = now;
+        await reservation.save({ session });
+      }
+
       const previousStatus = order.status;
       order.payment.status = 'paid';
       order.payment.provider = input.provider;
       order.payment.transactionId = input.transactionId;
-      order.payment.paidAt = new Date();
+      order.payment.paidAt = now;
       if (previousStatus === 'pending_payment') {
         order.status = 'processing';
         order.statusHistory.push({
@@ -194,7 +205,7 @@ export async function confirmOrderPayment(input: ConfirmOrderPaymentInput) {
           to: 'processing',
           note: 'پرداخت آنلاین توسط درگاه تأیید شد',
           changedBy: null,
-          changedAt: new Date(),
+          changedAt: now,
           source: 'system',
         });
       }
@@ -226,8 +237,8 @@ export async function confirmOrderPayment(input: ConfirmOrderPaymentInput) {
           ? 'payment-attempt:' + onlineAttempt._id.toString()
           : 'online-order-payment:' + order._id.toString(),
         note: 'دریافت آنلاین سفارش ' + order.orderNumber,
-        occurredAt: new Date(),
-        confirmedAt: new Date(),
+        occurredAt: now,
+        confirmedAt: now,
       }], { session });
 
       confirmedOrder = order.toObject();
