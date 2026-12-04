@@ -1,7 +1,7 @@
 'use client';
 
 import AppIcon from '@/components/ui/AppIcon';
-import { useAdminToast } from '@/components/admin/toast-provider';
+import { useToast } from '@/components/admin/toast-provider';
 import { useRequestClient } from '@/hooks/use-request-client';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -15,7 +15,7 @@ const labels={bank_transfer:'واریز بانکی',cod:'پرداخت در مح�
 
 export default function PaymentReviewPage(){
  const request=useRequestClient();
- const showToast=useAdminToast();
+ const showToast=useToast();
  const [attempts,setAttempts]=useState<PaymentAttempt[]>([]);
  const [accounts,setAccounts]=useState<Account[]>([]);
  const [loading,setLoading]=useState(true);
