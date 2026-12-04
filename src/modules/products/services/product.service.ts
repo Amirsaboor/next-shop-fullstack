@@ -320,7 +320,22 @@ export async function createProduct(input: CreateProductInput) {
 
 export async function updateProduct(id: string, input: UpdateProductInput) {
   validateProductId(id);
-  const existingProduct = await Product.findById(id).lean();
+  const existingProduct = (await Product.findById(id).lean()) as unknown as {
+    price: number;
+    compareAtPrice: number | null;
+    discountPercent: number | null;
+    hasVariants: boolean;
+    variants: Array<{
+      _id: mongoose.Types.ObjectId;
+      name: string;
+      sku: string;
+      price: number;
+      compareAtPrice: number | null;
+      stock: number;
+      isActive: boolean;
+      attributes: ProductSpecificationInput[];
+    }>;
+  } | null;
   if (!existingProduct) throw new AppError('محصول پیدا نشد', 404);
 
   if (input.brandId !== undefined || input.attributes !== undefined) {
