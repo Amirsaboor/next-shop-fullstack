@@ -30,7 +30,7 @@ export async function PATCH(request: Request, { params }: RouteContext) {
     const currentAttribute = await Attribute.findById(id).select('values').lean();
     if (!currentAttribute) return NextResponse.json({ success: false, message: 'ویژگی پیدا نشد' }, { status: 404 });
     if (data.values) {
-      const removedValues = currentAttribute.values.filter((value) => !data.values?.includes(value));
+      const removedValues = currentAttribute.values.filter((value: string) => !data.values?.includes(value));
       if (removedValues.length > 0) {
         const isUsed = await Product.exists({
           attributes: { $elemMatch: { attribute: id, values: { $in: removedValues } } },
