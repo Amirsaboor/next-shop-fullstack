@@ -54,8 +54,8 @@ export default function ShippingMethodsPage() {
     event.preventDefault();
     if (saving) return;
     const minDays = Number(form.estimatedMinDays), maxDays = Number(form.estimatedMaxDays), price = Number(form.price);
-    if (!Number.isSafeInteger(price) || price < 0) { setError('هزینه ارسال باید یک عدد صحیح و غیرمنفی باشد.'); return; }
-    if (!Number.isInteger(minDays) || !Number.isInteger(maxDays) || minDays < 1 || maxDays < minDays) { setError('بازه زمان تحویل معتبر نیست.'); return; }
+    if (!Number.isSafeInteger(price) || price < 0) { setError('هزینه ارسال باید یک عدد صحیح و غیرمنفی باشد.'); showToast('warning', 'هزینه ارسال معتبر نیست', 'هزینه باید یک عدد صحیح و غیرمنفی باشد.'); return; }
+    if (!Number.isInteger(minDays) || !Number.isInteger(maxDays) || minDays < 1 || maxDays < minDays) { setError('بازه زمان تحویل معتبر نیست.'); showToast('warning', 'زمان تحویل معتبر نیست', 'حداقل و حداکثر روز تحویل را درست وارد کنید.'); return; }
     setSaving(true); setError('');
     try {
       const response = await request<ShippingMethod>({
