@@ -1,7 +1,6 @@
 'use client';
 
 import AppIcon from '@/components/ui/AppIcon';
-import AdminToastProvider from '@/components/admin/toast-provider';
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -116,8 +115,7 @@ export default function AdminShell({ children }: { children: ReactNode }) {
   const sidebarWidth = collapsed ? 'lg:mr-[88px]' : 'lg:mr-[264px]';
 
   return (
-    <AdminToastProvider>
-      <div className={`admin-theme relative isolate min-h-screen overflow-hidden bg-[#f3f1ec] text-[#202326] transition-colors dark:bg-[#111416] dark:text-[#f1eee8] ${dark ? "dark" : ""}`}>
+    <div className={`admin-theme relative isolate min-h-screen overflow-hidden bg-[#f3f1ec] text-[#202326] transition-colors dark:bg-[#111416] dark:text-[#f1eee8] ${dark ? "dark" : ""}`}>
       {mobileOpen && (
         <button
           type="button"
@@ -441,7 +439,6 @@ export default function AdminShell({ children }: { children: ReactNode }) {
 
         <main className="mx-auto w-full max-w-[1600px] p-4 sm:p-6 lg:p-7">{children}</main>
       </div>
-      </div>
-    </AdminToastProvider>
+    </div>
   );
 }
