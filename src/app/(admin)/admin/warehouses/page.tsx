@@ -120,7 +120,7 @@ export default function WarehousesPage() {
             </div>
             <h1 className="text-2xl font-black tracking-tight text-[#202326] dark:text-[#f3f0e9] sm:text-[30px]">مدیریت انبارها</h1>
             <p className="mt-3 max-w-xl text-xs leading-7 text-[#77766f] dark:text-white/50">
-              مکان‌های نگهداری کالا را تعریف کنید تا موجودی هر محصول در هر انبار به‌صورت مستقل ثبت و مدیریت شود.
+              تمام انبارها در یک شهر قرار دارند. اولویت کمتر یعنی انبار زودتر برای تأمین سفارش بررسی می‌شود؛ موجودی هر محصول در هر انبار مستقل است.
             </p>
           </div>
           <button type="button" onClick={openCreate} className="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#ff5a1f] px-5 text-xs font-bold text-white shadow-lg shadow-[#ff5a1f]/20 transition hover:-translate-y-0.5 hover:bg-[#ed4d15] focus:outline-none focus:ring-4 focus:ring-[#ff5a1f]/20">
