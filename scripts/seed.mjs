@@ -651,18 +651,30 @@ async function main() {
   console.log('Connected to:', mongoose.connection.name);
 
   const categoryIds = await seedCategories();
-  const products = await seedProducts(categoryIds);
+  const { brands, attributes } = await seedBrandsAndAttributes();
+  const products = await seedProducts(categoryIds, brands, attributes);
   const users = await seedUsers();
   const addresses = await seedAddresses(users);
   await seedOrders(users, addresses, products);
   await seedCarts(users, products);
+  await seedInventoryOperations(products);
+  await seedPaymentsAndFinance();
 
   const counts = await Promise.all([
     Category.countDocuments(), Product.countDocuments(), User.countDocuments(),
     Address.countDocuments(), Order.countDocuments(), Cart.countDocuments(),
+    Brand.countDocuments(), Attribute.countDocuments(), Warehouse.countDocuments(),
+    InventoryBalance.countDocuments(), InventoryReservation.countDocuments(), InventoryMovement.countDocuments(),
+    InventoryTransfer.countDocuments(), Shipment.countDocuments(), PaymentMethod.countDocuments(),
+    PaymentAttempt.countDocuments(), FinancialAccount.countDocuments(), FinancialTransaction.countDocuments(),
   ]);
   console.log('\nDatabase totals:');
-  console.log({ categories: counts[0], products: counts[1], users: counts[2], addresses: counts[3], orders: counts[4], carts: counts[5] });
+  console.log({
+    categories: counts[0], products: counts[1], users: counts[2], addresses: counts[3], orders: counts[4], carts: counts[5],
+    brands: counts[6], attributes: counts[7], warehouses: counts[8], inventoryBalances: counts[9],
+    reservations: counts[10], inventoryMovements: counts[11], transfers: counts[12], shipments: counts[13],
+    paymentMethods: counts[14], paymentAttempts: counts[15], financialAccounts: counts[16], financialTransactions: counts[17],
+  });
   console.log('\nDemo customer login password:', DEMO_PASSWORD);
   console.log('Demo usernames:', userRows.map(([username]) => username).join(', '));
 }
