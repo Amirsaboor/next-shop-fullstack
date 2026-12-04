@@ -13,6 +13,7 @@ import InventoryReservation from '@/modules/inventory/models/inventory-reservati
 import Shipment from '@/modules/orders/models/shipment.model';
 import PaymentAttempt from '@/modules/payments/models/payment-attempt.model';
 import Warehouse from '@/modules/inventory/models/warehouse.model';
+import ShippingMethod from '@/modules/shipping/models/shipping-method.model';
 import Product from '@/modules/products/models/product.model';
 import User from '@/modules/users/models/user.model';
 import type { CreateOrderInput } from '@/lib/validations/order.schema';
@@ -192,7 +193,11 @@ export async function createOrder(userId: string, input: CreateOrderInput) {
       }
 
       const subtotal = orderItems.reduce((total, item) => total + item.lineTotal, 0);
-      const shippingCost = 0;
+      const shippingMethod = input.shippingMethodId
+        ? await ShippingMethod.findOne({ _id: input.shippingMethodId, isActive: true }).session(session).lean()
+        : null;
+      if (input.shippingMethodId && !shippingMethod) throw new AppError('روش ارسال انتخاب‌شده فعال نیست یا پیدا نشد', 409);
+      const shippingCost = shippingMethod?.price ?? 0;
       const discount = 0;
       const total = subtotal + shippingCost - discount;
 
@@ -214,6 +219,14 @@ export async function createOrder(userId: string, input: CreateOrderInput) {
           },
           subtotal,
           shippingCost,
+          shippingMethod: shippingMethod ? {
+            methodId: shippingMethod._id,
+            name: shippingMethod.name,
+            code: shippingMethod.code,
+            price: shippingMethod.price,
+            estimatedMinDays: shippingMethod.estimatedMinDays,
+            estimatedMaxDays: shippingMethod.estimatedMaxDays,
+          } : undefined,
           discount,
           total,
           currency: 'TOMAN',
