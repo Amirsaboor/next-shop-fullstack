@@ -470,8 +470,8 @@ export async function reviewPaymentAttempt(input: {
       }
 
       const now = new Date();
-      if (attempt.methodSnapshot.type === 'cod' && order.status !== 'delivered') {
-        throw new AppError('بررسی وصول وجه پرداخت در محل پس از تحویل سفارش انجام می‌شود', 409);
+      if (attempt.methodSnapshot.type === 'cod' && !codDeliveryComplete) {
+        throw new AppError('بررسی وصول وجه پرداخت در محل پس از تحویل تمام محموله‌ها انجام می‌شود', 409);
       }
       if (input.status === 'rejected') {
         attempt.status = 'rejected';
