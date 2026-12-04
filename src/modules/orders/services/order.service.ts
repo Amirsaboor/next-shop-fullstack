@@ -66,10 +66,6 @@ type AllocatableBalance = {
   };
 };
 
-function normalizeLocation(value: string) {
-  return value.trim().replace(/\u064A/g, '\u06CC').replace(/\u0643/g, '\u06A9').toLocaleLowerCase('fa-IR');
-}
-
 export async function createOrder(userId: string, input: CreateOrderInput) {
   const session = await mongoose.startSession();
   const orderNumber = createOrderNumber();
@@ -147,22 +143,12 @@ export async function createOrder(userId: string, input: CreateOrderInput) {
           .session(session)
           .lean()) as unknown as AllocatableBalance[];
 
-        const customerCity = normalizeLocation(address.city);
-        const customerProvince = normalizeLocation(address.province);
         const eligibleBalances = balances
           .filter((balance) => balance.warehouse?.isActive && balance.quantity - balance.reserved > 0)
-          .sort((a, b) => {
-            const rank = (warehouse: AllocatableBalance['warehouse']) => {
-              const city = normalizeLocation(warehouse.city);
-              const province = normalizeLocation(warehouse.province);
-              if (city === customerCity) return 0;
-              if (province === customerProvince) return 1;
-              return 2;
-            };
-            return rank(a.warehouse) - rank(b.warehouse) ||
-              a.warehouse.priority - b.warehouse.priority ||
-              (b.quantity - b.reserved) - (a.quantity - a.reserved);
-          });
+          .sort((a, b) =>
+            a.warehouse.priority - b.warehouse.priority ||
+            a.warehouse._id.toString().localeCompare(b.warehouse._id.toString()),
+          );
 
         let remaining = cartItem.quantity;
         const allocations: Array<{ warehouse: mongoose.Types.ObjectId; quantity: number }> = [];
@@ -979,87 +965,27 @@ export async function updateShipmentStatus(
   return getAdminOrderById(orderId);
 }
 
-export async function updateAdminOrderStatus(orderId: string, status: AdminOrderStatus, handledBy?: string) {
+export async function updateAdminOrderStatus(
+  orderId: string,
+  status: AdminOrderStatus,
+  note: string,
+  handledBy: string,
+) {
   if (!mongoose.isObjectIdOrHexString(orderId)) throw new AppError('شناسه سفارش معتبر نیست', 400);
+  if (!note.trim() || note.trim().length < 3) throw new AppError('توضیح تغییر وضعیت الزامی است', 400);
+  if (!mongoose.isObjectIdOrHexString(handledBy)) throw new AppError('شناسه مدیر معتبر نیست', 400);
 
   const session = await mongoose.startSession();
   try {
     await session.withTransaction(async () => {
       const order = await Order.findById(orderId).session(session);
       if (!order) throw new AppError('سفارش موردنظر پیدا نشد', 404);
+      const previousStatus = order.status;
+      if (previousStatus === status) throw new AppError('وضعیت انتخاب‌شده با وضعیت فعلی یکسان است', 409);
 
-      const allowedNextStatuses: Record<string, string[]> = {
-        pending_payment: ['cancelled'],
-        paid: ['processing', 'cancelled'],
-        processing: ['shipped', 'cancelled'],
-        shipped: ['delivered'],
-      };
-      if (!allowedNextStatuses[order.status]?.includes(status)) {
-        throw new AppError('تغییر وضعیت سفارش در این مرحله مجاز نیست', 409);
-      }
-      if (status === 'cancelled' && order.payment.status === 'paid') {
-        throw new AppError('سفارش پرداخت‌شده را نمی‌توان بدون ثبت بازپرداخت لغو کرد؛ ابتدا فرایند بازپرداخت باید تکمیل شود', 409);
-      }
-
-      if (status === 'shipped') {
-        const shipments = await Shipment.find({ order: order._id }).session(session);
-        if (shipments.length > 0) {
-          if (shipments.some((shipment) => !['shipped', 'delivered'].includes(shipment.status))) {
-            throw new AppError('ابتدا باید تمام محموله‌های انبارها ارسال شوند', 409);
-          }
-        } else {
-          const reservations = await InventoryReservation.find({
-            order: order._id,
-            status: 'confirmed',
-          }).session(session);
-
-          for (const reservation of reservations) {
-          const balance = await InventoryBalance.findOneAndUpdate(
-            {
-              warehouse: reservation.warehouse,
-              product: reservation.product,
-              variant: reservation.variant,
-              quantity: { $gte: reservation.quantity },
-              reserved: { $gte: reservation.quantity },
-            },
-            { $inc: { quantity: -reservation.quantity, reserved: -reservation.quantity } },
-            { new: true, session },
-          );
-          if (!balance) throw new AppError('موجودی رزروشده سفارش با وضعیت انبار سازگار نیست', 409);
-
-          await InventoryMovement.create([{
-            warehouse: reservation.warehouse,
-            product: reservation.product,
-            variant: reservation.variant,
-            type: 'sale',
-            quantity: reservation.quantity,
-            balanceBefore: balance.quantity + reservation.quantity,
-            balanceAfter: balance.quantity,
-            referenceType: 'order',
-            referenceId: order._id,
-            note: 'خروج کالا بابت ارسال سفارش ' + order.orderNumber,
-          }], { session });
-
-          reservation.status = 'consumed';
-          reservation.consumedAt = new Date();
-          await reservation.save({ session });
-          }
-        }
-      }
-
-      if (status === 'delivered') {
-        const shipments = await Shipment.find({ order: order._id }).session(session);
-        if (shipments.length > 0 && shipments.some((shipment) => shipment.status !== 'delivered')) {
-          throw new AppError('تحویل سفارش پس از تحویل تمام محموله‌ها ثبت می‌شود', 409);
-        }
-      }
-
+      // Manual status changes are an audit override: they do not fake payment or shipment completion.
+      // Only an explicit cancellation releases stock that is still reserved.
       if (status === 'cancelled') {
-        const existingShipments = await Shipment.find({ order: order._id }).session(session);
-        if (existingShipments.some((shipment) => ['shipped', 'delivered'].includes(shipment.status))) {
-          throw new AppError('حداقل یک محموله ارسال شده است؛ لغو کامل سفارش مجاز نیست', 409);
-        }
-
         const reservations = await InventoryReservation.find({
           order: order._id,
           status: { $in: ['active', 'confirmed'] },
@@ -1076,7 +1002,7 @@ export async function updateAdminOrderStatus(orderId: string, status: AdminOrder
             { $inc: { reserved: -reservation.quantity } },
             { new: true, session },
           );
-          if (!balance) throw new AppError('آزادسازی رزرو موجودی با خطا مواجه شد؛ سفارش تغییر نکرد', 409);
+          if (!balance) throw new AppError('آزادسازی رزرو موجودی با خطا مواجه شد؛ وضعیت سفارش تغییر نکرد', 409);
 
           await InventoryMovement.create([{
             warehouse: reservation.warehouse,
@@ -1089,6 +1015,7 @@ export async function updateAdminOrderStatus(orderId: string, status: AdminOrder
             referenceType: 'order',
             referenceId: order._id,
             note: 'آزادسازی رزرو سفارش ' + order.orderNumber,
+            performedBy: new mongoose.Types.ObjectId(handledBy),
           }], { session });
 
           reservation.status = 'released';
@@ -1096,28 +1023,6 @@ export async function updateAdminOrderStatus(orderId: string, status: AdminOrder
           await reservation.save({ session });
         }
 
-        // Legacy orders without reservation records had stock deducted at payment confirmation.
-        if (reservations.length === 0 && order.payment.status === 'paid' && order.status !== 'pending_payment') {
-          for (const item of order.items) {
-            const variantId = item.variant?.id;
-            if (variantId && mongoose.isObjectIdOrHexString(variantId)) {
-              await Product.updateOne(
-                { _id: item.product, hasVariants: true },
-                { $inc: { 'variants.$[variant].stock': item.quantity } },
-                { session, arrayFilters: [{ 'variant._id': new mongoose.Types.ObjectId(variantId) }] },
-              );
-            } else if (!variantId) {
-              await Product.updateOne(
-                { _id: item.product, hasVariants: false },
-                { $inc: { stock: item.quantity } },
-                { session },
-              );
-            }
-          }
-        }
-      }
-
-      if (status === 'cancelled') {
         await Shipment.updateMany(
           { order: order._id, status: 'pending' },
           { $set: { status: 'cancelled' } },
@@ -1125,21 +1030,20 @@ export async function updateAdminOrderStatus(orderId: string, status: AdminOrder
         );
         await PaymentAttempt.updateMany(
           { order: order._id, status: { $in: ['pending', 'processing'] } },
-          {
-            $set: {
-              status: 'rejected',
-              verifiedAt: new Date(),
-              ...(handledBy && mongoose.isObjectIdOrHexString(handledBy)
-                ? { verifiedBy: new mongoose.Types.ObjectId(handledBy) }
-                : {}),
-            },
-          },
+          { $set: { status: 'rejected', verifiedAt: new Date(), verifiedBy: new mongoose.Types.ObjectId(handledBy) } },
           { session },
         );
-        order.payment.status = 'cancelled';
       }
 
       order.status = status;
+      order.statusHistory.push({
+        from: previousStatus,
+        to: status,
+        note: note.trim(),
+        changedBy: new mongoose.Types.ObjectId(handledBy),
+        changedAt: new Date(),
+        source: 'admin',
+      });
       await order.save({ session });
     });
   } finally {
