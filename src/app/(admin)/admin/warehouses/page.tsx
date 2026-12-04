@@ -1,6 +1,7 @@
 'use client';
 
 import AppIcon from '@/components/ui/AppIcon';
+import { useToast } from '@/components/admin/toast-provider';
 import { useRequestClient } from '@/hooks/use-request-client';
 import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -27,6 +28,7 @@ const inputClass = 'h-11 w-full rounded-xl border border-[#e4e1da] bg-white px-3
 
 export default function WarehousesPage() {
   const request = useRequestClient();
+  const showToast = useToast();
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
   const [form, setForm] = useState<WarehouseForm>(emptyForm);
   const [editing, setEditing] = useState<Warehouse | null>(null);
@@ -83,6 +85,7 @@ export default function WarehousesPage() {
         errorTitle: editing ? 'ویرایش انبار' : 'ثبت انبار',
       });
       setModalOpen(false);
+      showToast('success', editing ? 'اطلاعات انبار ویرایش شد' : 'انبار جدید ثبت شد');
       await loadWarehouses();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'ذخیره اطلاعات انبار ناموفق بود');
@@ -99,6 +102,7 @@ export default function WarehousesPage() {
       } else {
         await request({ method: 'patch', url: '/api/admin/warehouses/' + warehouse._id, data: { isActive: true }, errorTitle: 'فعال‌سازی انبار' });
       }
+      showToast('success', warehouse.isActive ? 'انبار غیرفعال شد' : 'انبار فعال شد');
       await loadWarehouses();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'تغییر وضعیت انبار ناموفق بود');
