@@ -693,7 +693,7 @@ export default function OrdersPage() {
                       <span className={'rounded-full px-2.5 py-1 text-[9px] font-semibold ' + statusStyles[order.status]}>{statusLabels[order.status]}</span>
                     </td>
                     <td className="border-b border-[#f0f1f3] px-4 py-4 dark:border-white/[0.06]">
-                      <button type="button" disabled={detailsLoading} onClick={() => setSelectedId(order._id) className="rounded-lg border border-[#e8eaee] px-3 py-2 text-[9px] font-semibold text-[#68717d] transition hover:border-[#ffb69c] hover:text-[#ff5a1f] dark:border-white/10 dark:text-white/60">مشاهده جزئیات</button>
+                      <button type="button" disabled={detailsLoading} onClick={() => setSelectedId(order._id)} className="rounded-lg border border-[#e8eaee] px-3 py-2 text-[9px] font-semibold text-[#68717d] transition hover:border-[#ffb69c] hover:text-[#ff5a1f] dark:border-white/10 dark:text-white/60">مشاهده جزئیات</button>
                     </td>
                   </tr>
                 );
