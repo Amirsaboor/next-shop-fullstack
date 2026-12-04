@@ -77,7 +77,7 @@ export default function InventoryPage() {
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const query = new URLSearchParams({ page: '1', limit: '100', stockStatus });
+      const query = new URLSearchParams({ page: '1', limit: '100', stockStatus: 'all' });
       if (warehouseFilter) query.set('warehouseId', warehouseFilter);
       if (search) query.set('search', search);
       const [inventoryResult, warehouseResult, productResult, movementResult] = await Promise.all([
@@ -134,6 +134,12 @@ export default function InventoryPage() {
       variantCount: item.variants.size,
     }));
   }, [rows]);
+  const visibleProductRows = useMemo(() => productRows.filter((row) => {
+    if (stockStatus === 'in_stock') return row.available > 0;
+    if (stockStatus === 'low_stock') return row.available > 0 && row.available <= 5;
+    if (stockStatus === 'out_of_stock') return row.available <= 0;
+    return true;
+  }), [productRows, stockStatus]);
 
   const adjustmentProduct = products.find((item) => item._id === adjust.productId);
   const transferProduct = products.find((item) => item._id === transfer.productId);
@@ -209,7 +215,7 @@ export default function InventoryPage() {
           <div>
             <p className="mb-4 text-[10px] font-semibold tracking-wide text-[#9a9286] dark:text-white/40">عملیات فروشگاه / کنترل موجودی</p>
             <h1 className="text-2xl font-black tracking-tight text-[#202326] dark:text-[#f3f0e9] sm:text-[30px]">موجودی کالا</h1>
-            <p className="mt-3 max-w-xl text-xs leading-7 text-[#77766f] dark:text-white/50">موجودی فیزیکی، رزروشده و قابل فروش هر کالا را به تفکیک انبار بررسی و اصلاح کنید.</p>
+            <p className="mt-3 max-w-xl text-xs leading-7 text-[#77766f] dark:text-white/50">هر محصول فقط یک‌بار نمایش داده می‌شود؛ جزئیات انبارها و اصلاح موجودی را از صفحه همان محصول مدیریت کنید.</p>
           </div>
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={openTransfer} disabled={warehouses.length < 2} className="inline-flex h-11 items-center gap-2 rounded-xl border border-[#ded9cf] bg-white px-4 text-xs font-bold text-[#525854] transition hover:border-[#ffb69b] hover:text-[#e9541d] disabled:cursor-not-allowed disabled:opacity-40 dark:border-white/10 dark:bg-white/[0.04] dark:text-white/70"><AppIcon name="truck" size={15} />انتقال بین انبارها</button>
@@ -249,7 +255,7 @@ export default function InventoryPage() {
             <table className="w-full min-w-[760px] text-right">
               <thead className="bg-[#f6f4ef] text-[10px] font-semibold text-[#8d8a82] dark:bg-white/[0.03] dark:text-white/40"><tr><th className="px-5 py-3">محصول</th><th className="px-4 py-3">تنوع / انبار</th><th className="px-4 py-3">فیزیکی</th><th className="px-4 py-3">رزروشده</th><th className="px-4 py-3">قابل فروش</th><th className="px-4 py-3">مدیریت</th></tr></thead>
               <tbody className="divide-y divide-[#efede8] dark:divide-white/[0.06]">
-                {productRows.map((row) => (
+                {visibleProductRows.map((row) => (
                   <tr key={row.product._id} className="transition hover:bg-[#fcfbf8] dark:hover:bg-white/[0.02]">
                     <td className="px-5 py-4"><p className="text-xs font-bold text-[#303638] dark:text-white">{row.product.name}</p><p className="mt-1 text-[9px] text-[#96938b] dark:text-white/40">{row.product.productCode}</p></td>
                     <td className="px-4 py-4 text-[10px] text-[#555b58] dark:text-white/70">{number(row.variantCount)} تنوع · {number(row.warehouseCount)} انبار</td>
