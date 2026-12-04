@@ -18,7 +18,7 @@ type Transaction = {
 };
 type OrderPreview = {
   _id: string; orderNumber: string; status: string; createdAt: string; total: number; subtotal: number; shippingCost: number; discount: number;
-  currency: string; customerNote: string; shippingMethod?: { name: string; estimatedMinDays: number | null; estimatedMaxDays: number | null } | null;
+  currency: Currency; customerNote: string; shippingMethod?: { name: string; estimatedMinDays: number | null; estimatedMaxDays: number | null } | null;
   user: { firstName: string; lastName: string; mobile: string; email: string } | null;
   shippingAddress: { recipientName: string; mobile: string; province: string; city: string; address: string; postalCode: string };
   items: Array<{ name: string; productCode: string; quantity: number; unitPrice: number; lineTotal: number }>;
