@@ -2,6 +2,7 @@
 
 import AppIcon from '@/components/ui/AppIcon';
 import { useRequestClient } from '@/hooks/use-request-client';
+import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -102,6 +103,37 @@ export default function InventoryPage() {
   const totalPhysical = useMemo(() => rows.reduce((sum, row) => sum + row.quantity, 0), [rows]);
   const totalReserved = useMemo(() => rows.reduce((sum, row) => sum + row.reserved, 0), [rows]);
   const totalAvailable = totalPhysical - totalReserved;
+  const productRows = useMemo(() => {
+    const grouped = new Map<string, {
+      product: Product;
+      quantity: number;
+      reserved: number;
+      warehouses: Set<string>;
+      variants: Set<string>;
+    }>();
+    for (const row of rows) {
+      if (!row.product?._id) continue;
+      const key = row.product._id;
+      const current = grouped.get(key) ?? {
+        product: row.product,
+        quantity: 0,
+        reserved: 0,
+        warehouses: new Set<string>(),
+        variants: new Set<string>(),
+      };
+      current.quantity += row.quantity;
+      current.reserved += row.reserved;
+      current.warehouses.add(row.warehouse?._id ?? '');
+      current.variants.add(row.variant ?? 'base');
+      grouped.set(key, current);
+    }
+    return Array.from(grouped.values()).map((item) => ({
+      ...item,
+      available: item.quantity - item.reserved,
+      warehouseCount: item.warehouses.size,
+      variantCount: item.variants.size,
+    }));
+  }, [rows]);
 
   const adjustmentProduct = products.find((item) => item._id === adjust.productId);
   const transferProduct = products.find((item) => item._id === transfer.productId);
@@ -210,25 +242,23 @@ export default function InventoryPage() {
         {error && !dialog && <p role="alert" className="mx-5 mt-4 rounded-lg bg-rose-50 px-3 py-2 text-[11px] text-rose-700 dark:bg-rose-500/10 dark:text-rose-300">{error}</p>}
         {loading ? (
           <div className="space-y-3 p-5">{[1,2,3,4].map((item) => <div key={item} className="h-16 animate-pulse rounded-xl bg-[#f2f1ed] dark:bg-white/[0.04]" />)}</div>
-        ) : rows.length === 0 ? (
+        ) : productRows.length === 0 ? (
           <div className="px-6 py-16 text-center"><AppIcon name="box" size={28} className="mx-auto text-[#aaa69c]" /><h3 className="mt-4 text-sm font-bold text-[#303638] dark:text-white">موجودی ثبت‌شده‌ای پیدا نشد</h3><p className="mt-2 text-[11px] text-[#96938b] dark:text-white/40">برای شروع، یک اصلاح موجودی ثبت کنید یا فیلترها را تغییر دهید.</p></div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[760px] text-right">
-              <thead className="bg-[#f6f4ef] text-[10px] font-semibold text-[#8d8a82] dark:bg-white/[0.03] dark:text-white/40"><tr><th className="px-5 py-3">محصول</th><th className="px-4 py-3">انبار</th><th className="px-4 py-3">فیزیکی</th><th className="px-4 py-3">رزروشده</th><th className="px-4 py-3">قابل فروش</th></tr></thead>
+              <thead className="bg-[#f6f4ef] text-[10px] font-semibold text-[#8d8a82] dark:bg-white/[0.03] dark:text-white/40"><tr><th className="px-5 py-3">محصول</th><th className="px-4 py-3">تنوع / انبار</th><th className="px-4 py-3">فیزیکی</th><th className="px-4 py-3">رزروشده</th><th className="px-4 py-3">قابل فروش</th><th className="px-4 py-3">مدیریت</th></tr></thead>
               <tbody className="divide-y divide-[#efede8] dark:divide-white/[0.06]">
-                {rows.map((row) => {
-                  const product = row.product;
-                  const available = row.quantity - row.reserved;
-                  const variant = product?.variants?.find((item) => item._id === row.variant);
-                  return <tr key={row._id} className="transition hover:bg-[#fcfbf8] dark:hover:bg-white/[0.02]">
-                    <td className="px-5 py-4"><p className="text-xs font-bold text-[#303638] dark:text-white">{product?.name ?? 'محصول حذف‌شده'}</p><p className="mt-1 text-[9px] text-[#96938b] dark:text-white/40">{product?.productCode ?? '—'}{variant ? ' · ' + variant.name : ''}</p></td>
-                    <td className="px-4 py-4"><p className="text-xs font-semibold text-[#555b58] dark:text-white/70">{row.warehouse?.name}</p><p className="mt-1 text-[9px] text-[#96938b] dark:text-white/40">{row.warehouse?.city}</p></td>
+                {productRows.map((row) => (
+                  <tr key={row.product._id} className="transition hover:bg-[#fcfbf8] dark:hover:bg-white/[0.02]">
+                    <td className="px-5 py-4"><p className="text-xs font-bold text-[#303638] dark:text-white">{row.product.name}</p><p className="mt-1 text-[9px] text-[#96938b] dark:text-white/40">{row.product.productCode}</p></td>
+                    <td className="px-4 py-4 text-[10px] text-[#555b58] dark:text-white/70">{number(row.variantCount)} تنوع · {number(row.warehouseCount)} انبار</td>
                     <td className="px-4 py-4 text-xs font-bold tabular-nums text-[#303638] dark:text-white">{number(row.quantity)}</td>
                     <td className="px-4 py-4 text-xs font-semibold tabular-nums text-amber-600 dark:text-amber-300">{number(row.reserved)}</td>
-                    <td className="px-4 py-4"><span className={available > 5 ? 'rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300' : available > 0 ? 'rounded-full bg-amber-50 px-2.5 py-1 text-[10px] font-bold text-amber-700 dark:bg-amber-500/10 dark:text-amber-300' : 'rounded-full bg-rose-50 px-2.5 py-1 text-[10px] font-bold text-rose-700 dark:bg-rose-500/10 dark:text-rose-300'}>{number(available)}</span></td>
-                  </tr>;
-                })}
+                    <td className="px-4 py-4"><span className={row.available > 5 ? 'rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300' : row.available > 0 ? 'rounded-full bg-amber-50 px-2.5 py-1 text-[10px] font-bold text-amber-700 dark:bg-amber-500/10 dark:text-amber-300' : 'rounded-full bg-rose-50 px-2.5 py-1 text-[10px] font-bold text-rose-700 dark:bg-rose-500/10 dark:text-rose-300'}>{number(row.available)}</span></td>
+                    <td className="px-4 py-4"><Link href={'/admin/products/' + row.product._id} className="rounded-lg border border-[#e5e2dc] px-3 py-2 text-[9px] font-bold text-[#5d625f] hover:border-[#ffb69b] hover:text-[#ff5a1f] dark:border-white/10 dark:text-white/70">مدیریت موجودی</Link></td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
