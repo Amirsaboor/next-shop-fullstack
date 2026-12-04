@@ -1,9 +1,10 @@
 'use client';
 
 import AppIcon from '@/components/ui/AppIcon';
+import { useToast } from '@/components/admin/toast-provider';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 
 type MenuChild = { label: string; href: string; icon: string };
@@ -19,6 +20,11 @@ function getPageTitle(pathname: string) {
   if (pathname.startsWith('/admin/groups')) return 'گروه‌ها';
   if (pathname.startsWith('/admin/subgroups')) return 'زیرگروه‌ها';
   if (pathname.startsWith('/admin/orders')) return 'سفارش‌ها';
+  if (pathname.startsWith('/admin/warehouses')) return 'مدیریت انبارها';
+  if (pathname.startsWith('/admin/payment-methods')) return 'روش‌های پرداخت';
+  if (pathname.startsWith('/admin/shipping-methods')) return 'روش‌های ارسال';
+  if (pathname.startsWith('/admin/finance')) return 'مدیریت مالی';
+  if (pathname.startsWith('/admin/payments')) return 'بررسی پرداخت‌ها';
   if (pathname.startsWith('/admin/users')) return 'کاربران';
   return 'داشبورد';
 }
@@ -37,17 +43,32 @@ const menuItems: MenuItem[] = [
     ],
   },
   { label: 'سفارش‌ها', href: '/admin/orders', icon: 'receipt' },
+  { label: 'انبارها', href: '/admin/warehouses', icon: 'box' },
+  {
+    label: 'مالی و حسابداری',
+    icon: 'activity',
+    children: [
+      { label: 'مدیریت مالی', href: '/admin/finance', icon: 'activity' },
+      { label: 'بررسی پرداخت‌ها', href: '/admin/payments', icon: 'layers' },
+      { label: 'روش‌های پرداخت', href: '/admin/payment-methods', icon: 'layers' },
+    ],
+  },
+  { label: 'روش‌های ارسال', href: '/admin/shipping-methods', icon: 'truck' },
   { label: 'کاربران', href: '/admin/users', icon: 'users' },
 ];
 
 export default function AdminShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
+  const showToast = useToast();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [dark, setDark] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [productsMenuOpen, setProductsMenuOpen] = useState(false);
+  const [financeMenuOpen, setFinanceMenuOpen] = useState(false);
+  const [logoutLoading, setLogoutLoading] = useState(false);
 
   useEffect(() => {
     const savedTheme = window.localStorage.getItem('admin-theme');
@@ -72,7 +93,25 @@ export default function AdminShell({ children }: { children: ReactNode }) {
     ) {
       setProductsMenuOpen(true);
     }
+    if (pathname.startsWith('/admin/finance') || pathname.startsWith('/admin/payments') || pathname.startsWith('/admin/payment-methods')) {
+      setFinanceMenuOpen(true);
+    }
   }, [pathname]);
+
+  async function logout() {
+    setLogoutLoading(true);
+    try {
+      const response = await fetch('/api/auth/logout', { method: 'POST' });
+      if (!response.ok) throw new Error('خروج از حساب انجام نشد؛ دوباره تلاش کنید.');
+      router.replace('/');
+      router.refresh();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'خروج از حساب ناموفق بود.';
+      showToast('error', 'خروج از حساب ناموفق بود', message);
+    } finally {
+      setLogoutLoading(false);
+    }
+  }
 
   const sidebarWidth = collapsed ? 'lg:mr-[88px]' : 'lg:mr-[264px]';
 
@@ -118,7 +157,7 @@ export default function AdminShell({ children }: { children: ReactNode }) {
           </button>
         </div>
 
-        <div className="relative z-10 px-3 pt-7">
+        <div className="relative z-10 min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pt-7 [scrollbar-width:thin] [scrollbar-color:rgba(128,128,128,0.35)_transparent]">
           {(!collapsed || mobileOpen) && (
             <p
               className={`mb-3 px-3 text-[10px] font-semibold tracking-widest ${dark ? 'text-white/35' : 'text-[#8b94aa]'}`}
@@ -132,7 +171,9 @@ export default function AdminShell({ children }: { children: ReactNode }) {
                 const sectionActive = item.children.some(
                   (child) => pathname === child.href || pathname.startsWith(child.href + '/'),
                 );
-                const expanded = productsMenuOpen && (!collapsed || mobileOpen);
+                const isFinanceGroup = item.label === 'مالی و حسابداری';
+                const groupOpen = isFinanceGroup ? financeMenuOpen : productsMenuOpen;
+                const expanded = groupOpen && (!collapsed || mobileOpen);
                 return (
                   <div key={item.label}>
                     <button
@@ -140,7 +181,10 @@ export default function AdminShell({ children }: { children: ReactNode }) {
                       onClick={() => {
                         if (collapsed && !mobileOpen) {
                           setCollapsed(false);
-                          setProductsMenuOpen(true);
+                          if (isFinanceGroup) setFinanceMenuOpen(true);
+                          else setProductsMenuOpen(true);
+                        } else if (isFinanceGroup) {
+                          setFinanceMenuOpen((value) => !value);
                         } else {
                           setProductsMenuOpen((value) => !value);
                         }
@@ -380,10 +424,11 @@ export default function AdminShell({ children }: { children: ReactNode }) {
                   <div className="mt-1 border-t border-[#eef0f2] pt-1 dark:border-white/10">
                     <button
                       type="button"
-                      onClick={() => setProfileOpen(false)}
-                      className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-xs text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10"
+                      disabled={logoutLoading}
+                      onClick={() => void logout()}
+                      className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-xs text-rose-600 hover:bg-rose-50 disabled:opacity-50 dark:hover:bg-rose-500/10"
                     >
-                      <AppIcon name="logout" size={16} /> خروج از حساب
+                      <AppIcon name="logout" size={16} /> {logoutLoading ? 'در حال خروج...' : 'خروج از حساب'}
                     </button>
                   </div>
                 </div>

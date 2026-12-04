@@ -39,6 +39,11 @@ export default function ProductDetailsPage() {
         setError('');
         setRefreshKey((current) => current + 1);
       }}
+      onInventoryChanged={() => {
+        setLoading(true);
+        setError('');
+        setRefreshKey((current) => current + 1);
+      }}
     />;
   }
 

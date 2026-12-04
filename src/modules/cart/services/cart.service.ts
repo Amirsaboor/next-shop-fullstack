@@ -5,6 +5,8 @@ import mongoose from 'mongoose';
 import { AppError } from '@/lib/errors/app-error';
 import Cart from '@/modules/cart/models/cart.model';
 import Product from '@/modules/products/models/product.model';
+import InventoryBalance from '@/modules/inventory/models/inventory-balance.model';
+import '@/modules/inventory/models/warehouse.model';
 import type { CartOwner } from '@/modules/cart/services/cart-owner.service';
 import type { AddCartItemInput } from '@/lib/validations/cart.schema';
 
@@ -76,35 +78,44 @@ async function getProductPricing(productId: string, variantId?: string | null) {
 
   if (!product) throw new AppError('محصول پیدا نشد یا غیرفعال است', 404);
 
-  if (product.hasVariants) {
-    if (!variantId) {
-      throw new AppError('لطفاً تنوع موردنظر محصول را انتخاب کنید', 400);
-    }
-
-    const variant = product.variants.find(
-      (item) => item._id.toString() === variantId && item.isActive,
-    );
-
-    if (!variant) throw new AppError('تنوع انتخاب‌شده موجود نیست', 404);
-
-    return {
-      product,
-      stock: variant.stock,
-      price: variant.price,
-      compareAtPrice: variant.compareAtPrice ?? null,
-    };
+  if (product.hasVariants && !variantId) {
+    throw new AppError('لطفاً تنوع موردنظر محصول را انتخاب کنید', 400);
   }
-
-  if (variantId) {
+  if (!product.hasVariants && variantId) {
     throw new AppError('این محصول تنوع قابل انتخاب ندارد', 400);
   }
 
-  return {
-    product,
-    stock: product.stock,
-    price: product.price,
-    compareAtPrice: product.compareAtPrice ?? null,
-  };
+  let price = product.price;
+  let compareAtPrice = product.compareAtPrice ?? null;
+  let selectedVariant: ProductVariant | null = null;
+
+  if (product.hasVariants) {
+    selectedVariant = product.variants.find(
+      (item) => item._id.toString() === variantId && item.isActive,
+    ) ?? null;
+
+    if (!selectedVariant) throw new AppError('تنوع انتخاب‌شده موجود نیست', 404);
+    price = selectedVariant.price;
+    compareAtPrice = selectedVariant.compareAtPrice ?? null;
+  }
+
+  const balances = (await InventoryBalance.find({
+    product: product._id,
+    variant: selectedVariant?._id ?? null,
+  })
+    .populate('warehouse', 'isActive')
+    .lean()) as unknown as Array<{
+      quantity: number;
+      reserved: number;
+      warehouse: { isActive: boolean } | null;
+    }>;
+
+  const stock = balances.reduce((total, balance) => {
+    if (!balance.warehouse?.isActive) return total;
+    return total + Math.max(0, balance.quantity - balance.reserved);
+  }, 0);
+
+  return { product, stock, price, compareAtPrice };
 }
 
 export async function getCart(owner: CartOwner) {

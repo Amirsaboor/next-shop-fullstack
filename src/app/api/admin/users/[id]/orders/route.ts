@@ -17,7 +17,7 @@ export async function GET(request: Request, { params }: RouteContext) {
   const { searchParams } = new URL(request.url);
 
   try {
-    await requireAdmin();
+    const admin = await requireAdmin();
 
     const validation = querySchema.safeParse(Object.fromEntries(searchParams.entries()));
     if (!validation.success) {
@@ -28,7 +28,7 @@ export async function GET(request: Request, { params }: RouteContext) {
     }
 
     const { id } = await params;
-    const result = await getAdminUserOrders(id, validation.data.page, validation.data.limit);
+    const result = await getAdminUserOrders(id, validation.data.page, validation.data.limit, admin.user.role);
 
     return NextResponse.json({
       success: true,

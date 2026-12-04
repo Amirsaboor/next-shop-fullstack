@@ -8,6 +8,14 @@ const orderVariantAttributeSchema = new Schema(
   { _id: false },
 );
 
+const orderAllocationSchema = new Schema(
+  {
+    warehouse: { type: Schema.Types.ObjectId, ref: 'Warehouse', required: true },
+    quantity: { type: Number, required: true, min: 1 },
+  },
+  { _id: false },
+);
+
 const orderItemSchema = new Schema(
   {
     product: {
@@ -29,6 +37,7 @@ const orderItemSchema = new Schema(
     unitPrice: { type: Number, required: true, min: 0 },
     compareAtPrice: { type: Number, default: null, min: 0 },
     lineTotal: { type: Number, required: true, min: 0 },
+    allocations: { type: [orderAllocationSchema], default: [] },
   },
   { _id: false },
 );
@@ -68,6 +77,30 @@ const paymentSchema = new Schema(
   { _id: false },
 );
 
+const orderShippingMethodSchema = new Schema(
+  {
+    methodId: { type: Schema.Types.ObjectId, ref: 'ShippingMethod', required: true },
+    name: { type: String, required: true },
+    code: { type: String, required: true },
+    price: { type: Number, required: true, min: 0 },
+    estimatedMinDays: { type: Number, required: true, min: 1 },
+    estimatedMaxDays: { type: Number, required: true, min: 1 },
+  },
+  { _id: false },
+);
+
+const orderStatusHistorySchema = new Schema(
+  {
+    from: { type: String, enum: ['pending_payment', 'paid', 'processing', 'shipped', 'delivered', 'cancelled', 'refunded'], default: null },
+    to: { type: String, enum: ['pending_payment', 'paid', 'processing', 'shipped', 'delivered', 'cancelled', 'refunded'], required: true },
+    note: { type: String, required: true, trim: true, maxlength: 500 },
+    changedBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
+    changedAt: { type: Date, required: true, default: Date.now },
+    source: { type: String, enum: ['admin', 'system'], default: 'admin', required: true },
+  },
+  { _id: false },
+);
+
 const orderSchema = new Schema(
   {
     user: {
@@ -96,6 +129,7 @@ const orderSchema = new Schema(
     },
     subtotal: { type: Number, required: true, min: 0 },
     shippingCost: { type: Number, default: 0, min: 0 },
+    shippingMethod: { type: orderShippingMethodSchema, default: null },
     discount: { type: Number, default: 0, min: 0 },
     total: { type: Number, required: true, min: 0 },
     currency: { type: String, default: 'TOMAN', required: true },
@@ -118,6 +152,7 @@ const orderSchema = new Schema(
       default: () => ({}),
     },
     customerNote: { type: String, default: '', maxlength: 500 },
+    statusHistory: { type: [orderStatusHistorySchema], default: [] },
   },
   { timestamps: true },
 );

@@ -2,6 +2,7 @@
 
 import { useCallback } from 'react';
 import { useRouter } from 'next/navigation';
+import { useToast } from '@/components/admin/toast-provider';
 
 type ApiResponse<T> = {
   success: boolean;
@@ -17,6 +18,7 @@ type RequestClientOptions = {
   url: string;
   data?: unknown;
   errorTitle?: string;
+  successMessage?: string;
 };
 
 type RequestClientError = Error & {
@@ -26,12 +28,14 @@ type RequestClientError = Error & {
 
 export const useRequestClient = () => {
   const router = useRouter();
+  const showToast = useToast();
 
   const requestClient = useCallback(async <T,>({
     method = 'get',
     url,
     data,
     errorTitle = '',
+    successMessage,
   }: RequestClientOptions): Promise<ApiResponse<T> | undefined> => {
     try {
       const headers = new Headers();
@@ -66,6 +70,7 @@ export const useRequestClient = () => {
         throw requestError;
       }
 
+      if (successMessage) showToast('success', successMessage);
       return result;
     } catch (error) {
       const requestError = error as RequestClientError;
@@ -75,6 +80,7 @@ export const useRequestClient = () => {
         `خطا در ${errorTitle || url}:`,
         requestError.responseData ?? requestError.message,
       );
+      showToast('error', errorTitle || 'عملیات ناموفق بود', requestError.message || 'ارتباط با سرور برقرار نشد.');
 
       if (status === 404 || status === 403 || status === 419 || (status !== undefined && status >= 500)) {
         router.push(`/error?status=${status}`);
@@ -83,7 +89,7 @@ export const useRequestClient = () => {
 
       throw error;
     }
-  }, [router]);
+  }, [router, showToast]);
 
   return requestClient;
 };

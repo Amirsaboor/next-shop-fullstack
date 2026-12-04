@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Geist_Mono, Vazirmatn } from 'next/font/google';
 import './globals.css';
+import ToastProvider from '@/components/admin/toast-provider';
 
 const vazirmatn = Vazirmatn({
   variable: '--font-vazirmatn',
@@ -28,7 +29,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
       dir="rtl"
       className={`${vazirmatn.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full">{children}</body>
+      <body className="min-h-full"><ToastProvider>{children}</ToastProvider></body>
     </html>
   );
 }

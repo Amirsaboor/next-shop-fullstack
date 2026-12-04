@@ -1,6 +1,7 @@
 'use client';
 
 import AppIcon from '@/components/ui/AppIcon';
+import { useToast } from '@/components/admin/toast-provider';
 import { useRequestClient } from '@/hooks/use-request-client';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -18,17 +19,55 @@ type OrderItem = {
   unitPrice: number;
   lineTotal: number;
   variant: { name: string | null; sku: string | null; attributes: { name: string; value: string }[] };
+  allocations?: Array<{ warehouse: string; quantity: number }>;
 };
+type Shipment = {
+  _id: string;
+  shipmentNumber: string;
+  warehouse: { name: string; code: string; city: string; province: string };
+  items: Array<{ orderItemIndex: number; product: { name: string; productCode: string }; variant: string | null; quantity: number }>;
+  status: 'pending' | 'shipped' | 'delivered' | 'cancelled';
+  trackingCode: string;
+  shippedAt: string | null;
+  deliveredAt: string | null;
+};
+type WarehouseOption = {
+  _id: string;
+  name: string;
+  code: string;
+  city: string;
+  province: string;
+  isActive: boolean;
+};
+type OrderPaymentAttempt = {
+  _id: string;
+  methodSnapshot: { name: string; type: 'bank_transfer' | 'cod' | 'online' | 'crypto' | 'other' };
+  amount: string;
+  currency: 'TOMAN' | 'USDT';
+  status: 'pending' | 'processing' | 'paid' | 'failed' | 'rejected' | 'refunded';
+  proofUrl: string;
+  txid: string;
+  network: string;
+  trackingCode: string;
+  createdAt: string;
+  submittedAt: string | null;
+  verifiedAt: string | null;
+  paidAt: string | null;
+};
+type OrderStatusHistory = { from: OrderStatus | null; to: OrderStatus; note: string; changedBy: { firstName: string; lastName: string } | null; changedAt: string; source: 'admin' | 'system' };
 type Order = {
   _id: string;
   orderNumber: string;
   user: OrderUser;
   items: OrderItem[];
+  shipments?: Shipment[];
+  paymentAttempts?: OrderPaymentAttempt[];
+  statusHistory?: OrderStatusHistory[];
   shippingAddress: {
     label: string; recipientName: string; mobile: string; province: string; city: string;
     postalCode: string; address: string; plaque: string; unit: string;
   };
-  subtotal: number; shippingCost: number; discount: number; total: number; currency: string;
+  subtotal: number; shippingCost: number; shippingMethod?: { name: string; price: number; estimatedMinDays: number | null; estimatedMaxDays: number | null } | null; discount: number; total: number; currency: string;
   status: OrderStatus;
   payment: { provider: string; status: PaymentStatus; transactionId: string; paidAt: string | null };
   customerNote: string;
@@ -83,12 +122,6 @@ const paymentStyles: Record<PaymentStatus, string> = {
   cancelled: 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-white/60',
   refunded: 'bg-violet-50 text-violet-700 dark:bg-violet-500/10 dark:text-violet-400',
 };
-const allowedNextStatuses: Partial<Record<OrderStatus, OrderStatus[]>> = {
-  paid: ['processing', 'cancelled'],
-  processing: ['shipped', 'cancelled'],
-  shipped: ['delivered'],
-};
-
 const formatNumber = (value: number) => new Intl.NumberFormat('fa-IR').format(value);
 const formatMoney = (value: number) => formatNumber(value) + ' تومان';
 const formatDate = (value: string) => new Intl.DateTimeFormat('fa-IR', {
@@ -108,6 +141,7 @@ const inputClass = 'h-10 w-full rounded-xl border border-[#e5e8ed] bg-white px-3
 
 export default function OrdersPage() {
   const requestClient = useRequestClient();
+  const showToast = useToast();
   const [orders, setOrders] = useState<Order[]>([]);
   const listRequestId = useRef(0);
   const [pagination, setPagination] = useState<Pagination>({
@@ -128,6 +162,20 @@ export default function OrdersPage() {
   const [statusSaving, setStatusSaving] = useState(false);
   const [statusError, setStatusError] = useState('');
   const [statusSuccess, setStatusSuccess] = useState('');
+  const [statusNote, setStatusNote] = useState('');
+  const [selectedNextStatus, setSelectedNextStatus] = useState<OrderStatus | ''>('');
+  const [detailTab, setDetailTab] = useState<'summary' | 'workflow' | 'items' | 'shipping' | 'payment'>('summary');
+  const [shipmentTrackingCodes, setShipmentTrackingCodes] = useState<Record<string, string>>({});
+  const [isEditingOrder, setIsEditingOrder] = useState(false);
+  const [editLoading, setEditLoading] = useState(false);
+  const [editSaving, setEditSaving] = useState(false);
+  const [editError, setEditError] = useState('');
+  const [warehouses, setWarehouses] = useState<WarehouseOption[]>([]);
+  const [editForm, setEditForm] = useState({
+    label: '', recipientName: '', mobile: '', province: '', city: '',
+    postalCode: '', address: '', plaque: '', unit: '', customerNote: '',
+  });
+  const [allocationDraft, setAllocationDraft] = useState<Record<number, Array<{ warehouseId: string; quantity: string }>>>({});
   const [isMounted, setIsMounted] = useState(false);
 
   useEffect(() => setIsMounted(true), []);
@@ -165,6 +213,7 @@ export default function OrdersPage() {
       if (!response) {
         setOrders([]);
         setError('دریافت سفارش‌ها با مشکل مواجه شد.');
+        
         return;
       }
       setOrders(response.data ?? []);
@@ -173,11 +222,13 @@ export default function OrdersPage() {
     } catch (requestError) {
       if (requestId !== listRequestId.current) return;
       setOrders([]);
-      setError(requestError instanceof Error ? requestError.message : 'ارتباط با سرور برقرار نشد. دوباره تلاش کنید.');
+      const message = requestError instanceof Error ? requestError.message : 'ارتباط با سرور برقرار نشد. دوباره تلاش کنید.';
+      setError(message);
+      
     } finally {
       if (requestId === listRequestId.current) setIsLoading(false);
     }
-  }, [requestClient, page, appliedFilters]);
+  }, [requestClient, page, appliedFilters, showToast]);
 
   useEffect(() => {
     void loadOrders();
@@ -189,6 +240,9 @@ export default function OrdersPage() {
       setDetailsError('');
       setStatusError('');
       setStatusSuccess('');
+      setStatusNote('');
+      setSelectedNextStatus('');
+      setDetailTab('summary');
       return;
     }
     let isCurrent = true;
@@ -199,6 +253,12 @@ export default function OrdersPage() {
       setDetailsError('');
       setStatusError('');
       setStatusSuccess('');
+      setStatusNote('');
+      setSelectedNextStatus('');
+      setDetailTab('summary');
+      setIsEditingOrder(false);
+      setAllocationDraft({});
+      setShipmentTrackingCodes({});
       try {
         const response = await requestClient<Order>({
           url: '/api/admin/orders/' + selectedId,
@@ -207,11 +267,16 @@ export default function OrdersPage() {
         if (!isCurrent) return;
         if (!response?.data) {
           setDetailsError('جزئیات سفارش دریافت نشد.');
+          
           return;
         }
         setSelectedOrder(response.data);
       } catch (requestError) {
-        if (isCurrent) setDetailsError(requestError instanceof Error ? requestError.message : 'در دریافت جزئیات سفارش خطایی رخ داد.');
+        if (isCurrent) {
+          const message = requestError instanceof Error ? requestError.message : 'در دریافت جزئیات سفارش خطایی رخ داد.';
+          setDetailsError(message);
+          
+        }
       } finally {
         if (isCurrent) setDetailsLoading(false);
       }
@@ -219,16 +284,16 @@ export default function OrdersPage() {
 
     void loadDetails();
     return () => { isCurrent = false; };
-  }, [requestClient, selectedId]);
+  }, [requestClient, selectedId, showToast]);
 
   useEffect(() => {
     if (!selectedId) return;
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !statusSaving) setSelectedId(null);
+      if (event.key === 'Escape' && !statusSaving && !editSaving) setSelectedId(null);
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [selectedId, statusSaving]);
+  }, [selectedId, statusSaving, editSaving]);
 
   const activeFilterCount = useMemo(() => [
     appliedFilters.search,
@@ -244,10 +309,12 @@ export default function OrdersPage() {
   const applyFilters = () => {
     if (filters.dateFrom && filters.dateTo && filters.dateFrom > filters.dateTo) {
       setError('تاریخ شروع نمی‌تواند بعد از تاریخ پایان باشد.');
+      
       return;
     }
     if (filters.minTotal && filters.maxTotal && Number(filters.minTotal) > Number(filters.maxTotal)) {
       setError('حداکثر مبلغ باید بیشتر از حداقل مبلغ باشد.');
+      
       return;
     }
     setError('');
@@ -263,7 +330,8 @@ export default function OrdersPage() {
   };
 
   const updateOrderStatus = async (status: OrderStatus) => {
-    if (!selectedOrder) return;
+    if (!selectedOrder || statusSaving) return;
+    if (statusNote.trim().length < 3) { setStatusError('برای تغییر وضعیت، توضیح حداقل ۳ کاراکتری وارد کنید.'); showToast('warning', 'توضیح تغییر وضعیت الزامی است', 'حداقل ۳ کاراکتر برای دلیل تغییر وارد کنید.'); return; }
     setStatusSaving(true);
     setStatusError('');
     setStatusSuccess('');
@@ -271,31 +339,178 @@ export default function OrdersPage() {
       const response = await requestClient<Order>({
         method: 'patch',
         url: '/api/admin/orders/' + selectedOrder._id,
-        data: { status },
+        data: { status, note: statusNote.trim() },
         errorTitle: 'تغییر وضعیت سفارش',
+        successMessage: 'وضعیت سفارش به‌روزرسانی شد',
       });
       if (!response?.data) {
         setStatusError('تغییر وضعیت سفارش انجام نشد.');
+        showToast('error', 'تغییر وضعیت سفارش انجام نشد', 'پاسخ معتبری از سرور دریافت نشد.');
         return;
       }
       setSelectedOrder((current) => current ? { ...current, ...response.data } : current);
       setStatusSuccess('وضعیت سفارش با موفقیت به‌روزرسانی شد.');
+      setStatusNote('');
       setReloadKey((current) => current + 1);
     } catch (requestError) {
-      setStatusError(requestError instanceof Error ? requestError.message : 'تغییر وضعیت سفارش با خطا مواجه شد.');
+      const message = requestError instanceof Error ? requestError.message : 'تغییر وضعیت سفارش با خطا مواجه شد.';
+      setStatusError(message);
+      
     } finally {
       setStatusSaving(false);
     }
   };
 
-  const closeModal = () => {
-    if (!statusSaving) setSelectedId(null);
+  const updateShipment = async (shipment: Shipment, status: 'shipped' | 'delivered') => {
+    if (!selectedOrder || statusSaving || editSaving) return;
+    setStatusSaving(true);
+    setStatusError('');
+    setStatusSuccess('');
+    try {
+      const response = await requestClient<Order>({
+        method: 'patch',
+        url: '/api/admin/orders/' + selectedOrder._id + '/shipments/' + shipment._id,
+        data: {
+          status,
+          trackingCode: shipmentTrackingCodes[shipment._id] ?? shipment.trackingCode ?? '',
+        },
+        errorTitle: status === 'shipped' ? 'ثبت ارسال محموله' : 'ثبت تحویل محموله',
+        successMessage: status === 'shipped' ? 'ارسال محموله ثبت شد' : 'تحویل محموله ثبت شد',
+      });
+      if (!response?.data) {
+        setStatusError('بروزرسانی محموله انجام نشد.');
+        showToast('error', 'بروزرسانی محموله انجام نشد', 'پاسخ معتبری از سرور دریافت نشد.');
+        return;
+      }
+      setSelectedOrder(response.data);
+      setStatusSuccess(status === 'shipped' ? 'ارسال محموله ثبت شد.' : 'تحویل محموله ثبت شد.');
+      setReloadKey((current) => current + 1);
+    } catch (requestError) {
+      const message = requestError instanceof Error ? requestError.message : 'بروزرسانی محموله با خطا مواجه شد.';
+      setStatusError(message);
+      
+    } finally {
+      setStatusSaving(false);
+    }
   };
+
+
+  const startOrderEditing = async () => {
+    if (!selectedOrder || editLoading || editSaving) return;
+    setEditLoading(true);
+    setEditError('');
+    try {
+      const response = await requestClient<WarehouseOption[]>({
+        url: '/api/admin/warehouses',
+        errorTitle: 'دریافت انبارها',
+      });
+      if (!response?.data) {
+        setEditError('فهرست انبارها دریافت نشد.');
+        
+        return;
+      }
+      setWarehouses(response.data);
+      setEditForm({
+        label: selectedOrder.shippingAddress.label,
+        recipientName: selectedOrder.shippingAddress.recipientName,
+        mobile: selectedOrder.shippingAddress.mobile,
+        province: selectedOrder.shippingAddress.province,
+        city: selectedOrder.shippingAddress.city,
+        postalCode: selectedOrder.shippingAddress.postalCode,
+        address: selectedOrder.shippingAddress.address,
+        plaque: selectedOrder.shippingAddress.plaque ?? '',
+        unit: selectedOrder.shippingAddress.unit ?? '',
+        customerNote: selectedOrder.customerNote ?? '',
+      });
+      setAllocationDraft(Object.fromEntries(selectedOrder.items.map((item, index) => [
+        index,
+        (item.allocations ?? []).map((allocation) => ({
+          warehouseId: String(allocation.warehouse),
+          quantity: String(allocation.quantity),
+        })),
+      ])) as Record<number, Array<{ warehouseId: string; quantity: string }>>);
+      setIsEditingOrder(true);
+      showToast('success', 'اطلاعات ویرایش آماده است', 'نشانی گیرنده و تخصیص انبارها را بررسی کنید.');
+    } catch (requestError) {
+      const message = requestError instanceof Error ? requestError.message : 'دریافت اطلاعات ویرایش سفارش ناموفق بود.';
+      setEditError(message);
+      
+    } finally {
+      setEditLoading(false);
+    }
+  };
+
+  const saveOrderEdits = async () => {
+    if (!selectedOrder || editSaving || statusSaving) return;
+    setEditSaving(true);
+    setEditError('');
+    try {
+      const allocations = selectedOrder.items.map((item, orderItemIndex) => {
+        const rows = allocationDraft[orderItemIndex] ?? [];
+        const normalized = rows
+          .filter((row) => row.warehouseId && Number.isInteger(Number(row.quantity)) && Number(row.quantity) > 0)
+          .map((row) => ({ warehouseId: row.warehouseId, quantity: Number(row.quantity) }));
+        const total = normalized.reduce((sum, row) => sum + row.quantity, 0);
+        if (new Set(normalized.map((row) => row.warehouseId)).size !== normalized.length) {
+          throw new Error('برای هر قلم سفارش، یک انبار را فقط یک‌بار انتخاب کنید.');
+        }
+        if (total !== item.quantity || normalized.length !== rows.length) {
+          throw new Error('مجموع تخصیص انبارها برای «' + item.name + '» باید دقیقاً ' + item.quantity + ' عدد باشد.');
+        }
+        return { orderItemIndex, items: normalized };
+      });
+
+      const response = await requestClient<Order>({
+        method: 'put',
+        url: '/api/admin/orders/' + selectedOrder._id,
+        data: {
+          shippingAddress: {
+            label: editForm.label,
+            recipientName: editForm.recipientName,
+            mobile: editForm.mobile,
+            province: editForm.province,
+            city: editForm.city,
+            postalCode: editForm.postalCode,
+            address: editForm.address,
+            plaque: editForm.plaque,
+            unit: editForm.unit,
+          },
+          customerNote: editForm.customerNote,
+          allocations,
+        },
+        errorTitle: 'ویرایش سفارش',
+      });
+      if (!response?.data) {
+        setEditError('ویرایش سفارش انجام نشد.');
+        
+        return;
+      }
+      setSelectedOrder(response.data);
+      setIsEditingOrder(false);
+      setStatusSuccess('اطلاعات سفارش و تخصیص انبارها ذخیره شد.');
+      showToast('success', 'سفارش ویرایش شد', 'اطلاعات گیرنده و تخصیص انبارها ذخیره شدند.');
+      setReloadKey((current) => current + 1);
+    } catch (requestError) {
+      const message = requestError instanceof Error ? requestError.message : 'ذخیره تغییرات سفارش ناموفق بود.';
+      setEditError(message);
+      
+    } finally {
+      setEditSaving(false);
+    }
+  };
+
+  const closeModal = () => {
+    if (!statusSaving && !editSaving) setSelectedId(null);
+  };
+
+  const availableOrderStatuses: OrderStatus[] = selectedOrder
+    ? (Object.keys(statusLabels) as OrderStatus[]).filter((status) => status !== selectedOrder.status)
+    : [];
 
   const statsCards = [
     { label: 'کل سفارش‌ها', value: formatNumber(stats.totalOrders), note: 'تمام سفارش‌های ثبت‌شده', icon: 'file', tone: 'bg-[#fff0e9] text-[#ff5a1f]' },
-    { label: 'نیازمند بررسی', value: formatNumber(stats.pendingReview), note: 'پرداخت‌شده و آماده پردازش', icon: 'clock', tone: 'bg-amber-50 text-amber-600' },
-    { label: 'در جریان ارسال', value: formatNumber(stats.inProgress), note: 'در حال پردازش یا ارسال', icon: 'truck', tone: 'bg-blue-50 text-blue-600' },
+    { label: 'در حال آماده‌سازی', value: formatNumber(stats.pendingReview), note: 'سفارش‌های تأییدشده برای آماده‌سازی', icon: 'clock', tone: 'bg-amber-50 text-amber-600' },
+    { label: 'در مسیر ارسال', value: formatNumber(stats.inProgress), note: 'محموله‌های ارسال‌شده و تحویل‌نشده', icon: 'truck', tone: 'bg-blue-50 text-blue-600' },
     { label: 'فروش ماه جاری', value: formatMoney(stats.monthlySales), note: 'سفارش‌های دارای پرداخت موفق', icon: 'trending-up', tone: 'bg-emerald-50 text-emerald-600' },
   ];
 
@@ -312,10 +527,11 @@ export default function OrdersPage() {
         </div>
         <button
           type="button"
+          disabled={isLoading}
           onClick={() => setReloadKey((current) => current + 1)}
           className="inline-flex h-10 items-center justify-center gap-2 self-start rounded-xl border border-[#e8eaee] bg-white/70 px-4 text-[11px] font-semibold text-[#657080] transition hover:border-[#ffb69c] dark:border-white/10 dark:bg-white/[0.04] dark:text-white/65"
         >
-          <AppIcon name="activity" size={14} /> بروزرسانی
+          <AppIcon name="activity" size={14} /> {isLoading ? 'در حال بروزرسانی...' : 'بروزرسانی'}
         </button>
       </div>
 
@@ -425,8 +641,8 @@ export default function OrdersPage() {
         )}
 
         <div className="mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-[#edf0f3] pt-4 dark:border-white/10">
-          <button type="button" onClick={clearFilters} className="h-10 rounded-xl px-4 text-[10px] font-semibold text-[#737c88] transition hover:bg-black/[0.04] dark:text-white/60 dark:hover:bg-white/[0.06]">پاک‌سازی فیلترها</button>
-          <button type="button" onClick={applyFilters} className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#ff5a1f] px-5 text-[10px] font-bold text-white transition hover:bg-[#ed4d16]">
+          <button type="button" disabled={isLoading} onClick={clearFilters} className="h-10 rounded-xl px-4 text-[10px] font-semibold text-[#737c88] transition hover:bg-black/[0.04] dark:text-white/60 dark:hover:bg-white/[0.06]">پاک‌سازی فیلترها</button>
+          <button type="button" disabled={isLoading} onClick={applyFilters} className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#ff5a1f] px-5 text-[10px] font-bold text-white transition hover:bg-[#ed4d16]">
             <AppIcon name="settings" size={14} /> اعمال فیلترها
           </button>
         </div>
@@ -434,7 +650,7 @@ export default function OrdersPage() {
         {error && (
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-rose-50 p-3 text-[10px] text-rose-600 dark:bg-rose-500/10 dark:text-rose-400">
             <span>{error}</span>
-            <button type="button" onClick={() => setReloadKey((current) => current + 1)} className="font-bold underline">تلاش مجدد</button>
+            <button type="button" disabled={isLoading} onClick={() => setReloadKey((current) => current + 1)} className="font-bold underline disabled:opacity-40">تلاش مجدد</button>
           </div>
         )}
 
@@ -477,7 +693,7 @@ export default function OrdersPage() {
                       <span className={'rounded-full px-2.5 py-1 text-[9px] font-semibold ' + statusStyles[order.status]}>{statusLabels[order.status]}</span>
                     </td>
                     <td className="border-b border-[#f0f1f3] px-4 py-4 dark:border-white/[0.06]">
-                      <button type="button" onClick={() => setSelectedId(order._id)} className="rounded-lg border border-[#e8eaee] px-3 py-2 text-[9px] font-semibold text-[#68717d] transition hover:border-[#ffb69c] hover:text-[#ff5a1f] dark:border-white/10 dark:text-white/60">مشاهده جزئیات</button>
+                      <button type="button" disabled={detailsLoading} onClick={() => setSelectedId(order._id)} className="rounded-lg border border-[#e8eaee] px-3 py-2 text-[9px] font-semibold text-[#68717d] transition hover:border-[#ffb69c] hover:text-[#ff5a1f] dark:border-white/10 dark:text-white/60">مشاهده جزئیات</button>
                     </td>
                   </tr>
                 );
@@ -516,7 +732,7 @@ export default function OrdersPage() {
                 <h2 id="order-modal-title" className="mt-2 break-all text-base font-extrabold sm:text-lg">{selectedOrder?.orderNumber ?? 'در حال دریافت سفارش...'}</h2>
                 {selectedOrder && <p className="mt-1 text-[10px] text-[#9299a3]">{formatDate(selectedOrder.createdAt)}</p>}
               </div>
-              <button type="button" onClick={closeModal} disabled={statusSaving} aria-label="بستن پنجره" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-2xl leading-none text-[#7d8591] transition hover:bg-black/[0.05] hover:text-[#ff5a1f] disabled:opacity-40 dark:hover:bg-white/[0.07]">×</button>
+              <button type="button" onClick={closeModal} disabled={statusSaving || editSaving} aria-label="بستن پنجره" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-2xl leading-none text-[#7d8591] transition hover:bg-black/[0.05] hover:text-[#ff5a1f] disabled:opacity-40 dark:hover:bg-white/[0.07]">×</button>
             </header>
 
             <div className="order-modal-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain p-5 sm:p-7">
@@ -536,6 +752,10 @@ export default function OrdersPage() {
 
               {!detailsLoading && !detailsError && selectedOrder && (
                 <div className="space-y-4">
+                  <div className="flex flex-wrap gap-1 rounded-xl border border-[#e7e2d9] bg-[#f7f5f0] p-1 dark:border-white/10 dark:bg-white/[0.035]">
+                    {([{id:'summary',label:'نمای کلی'},{id:'workflow',label:'وضعیت و تاریخچه'},{id:'items',label:'اقلام و ویرایش'},{id:'shipping',label:'ارسال و رهگیری'},{id:'payment',label:'پرداخت'}] as const).map((tab)=><button key={tab.id} type="button" onClick={()=>setDetailTab(tab.id)} className={'rounded-lg px-3 py-2.5 text-[10px] font-bold transition '+(detailTab===tab.id?'bg-[#202326] text-white shadow-sm dark:bg-[#ff5a1f]':'text-[#74776f] hover:bg-white dark:text-white/55 dark:hover:bg-white/[0.06]')}>{tab.label}</button>)}
+                  </div>
+                  {detailTab==='summary'&&<div className="space-y-4">
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div className="rounded-2xl bg-white p-4 dark:bg-white/[0.045]">
                       <p className="text-[9px] text-[#9299a3]">اطلاعات مشتری</p>
@@ -549,52 +769,6 @@ export default function OrdersPage() {
                         <span className={'rounded-full px-3 py-1.5 text-[10px] font-semibold ' + statusStyles[selectedOrder.status]}>{statusLabels[selectedOrder.status]}</span>
                         <span className={'rounded-full px-3 py-1.5 text-[10px] font-semibold ' + paymentStyles[selectedOrder.payment.status]}>{paymentLabels[selectedOrder.payment.status]}</span>
                       </div>
-                    </div>
-                  </div>
-
-                  <div className="rounded-2xl bg-white p-4 dark:bg-white/[0.045]">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div>
-                        <h3 className="text-xs font-bold">تغییر وضعیت سفارش</h3>
-                        <p className="mt-1 text-[9px] text-[#9299a3]">فقط وضعیت‌های مجاز در مرحله فعلی قابل انتخاب هستند.</p>
-                      </div>
-                      <select
-                        value=""
-                        disabled={statusSaving || !(allowedNextStatuses[selectedOrder.status]?.length)}
-                        onChange={(event) => { if (event.target.value) void updateOrderStatus(event.target.value as OrderStatus); }}
-                        className="h-10 min-w-44 rounded-xl border border-[#e5e8ed] bg-white px-3 text-[10px] outline-none focus:border-[#ff9b78] disabled:opacity-50 dark:border-white/10 dark:bg-[#1c2028] dark:text-white"
-                      >
-                        <option value="">{allowedNextStatuses[selectedOrder.status]?.length ? 'انتخاب وضعیت جدید' : 'تغییر وضعیت مجاز نیست'}</option>
-                        {(allowedNextStatuses[selectedOrder.status] ?? []).map((status) => <option key={status} value={status}>{statusLabels[status]}</option>)}
-                      </select>
-                    </div>
-                    {statusSaving && <p className="mt-3 text-[10px] text-[#9299a3]">در حال ذخیره وضعیت...</p>}
-                    {statusError && <p className="mt-3 text-[10px] text-rose-500">{statusError}</p>}
-                    {statusSuccess && <p className="mt-3 text-[10px] text-emerald-600 dark:text-emerald-400">{statusSuccess}</p>}
-                  </div>
-
-                  <div className="rounded-2xl bg-white p-4 dark:bg-white/[0.045]">
-                    <h3 className="text-xs font-bold">اقلام سفارش</h3>
-                    <div className="mt-3 divide-y divide-[#edf0f3] dark:divide-white/10">
-                      {selectedOrder.items.map((item, index) => (
-                        <div key={index} className="flex flex-wrap items-start justify-between gap-3 py-3 first:pt-0 last:pb-0">
-                          <div className="min-w-0 flex-1">
-                            <p className="text-[11px] font-bold">{item.name}</p>
-                            <p className="mt-1 text-[9px] text-[#9299a3]">
-                              کد کالا: {item.productCode}{item.variant?.name ? ' · ' + item.variant.name : ''}{item.variant?.sku ? ' · ' + item.variant.sku : ''}
-                            </p>
-                            {item.variant?.attributes?.length > 0 && (
-                              <p className="mt-1 text-[9px] text-[#9299a3]">
-                                {item.variant.attributes.map((attribute) => attribute.name + ': ' + attribute.value).join('، ')}
-                              </p>
-                            )}
-                          </div>
-                          <div className="text-left">
-                            <p className="text-[10px] font-bold">{formatMoney(item.lineTotal)}</p>
-                            <p className="mt-1 text-[9px] text-[#9299a3]">{formatNumber(item.quantity)} × {formatMoney(item.unitPrice)}</p>
-                          </div>
-                        </div>
-                      ))}
                     </div>
                   </div>
 
@@ -624,7 +798,7 @@ export default function OrdersPage() {
                     <h3 className="text-xs font-bold">خلاصه مبالغ</h3>
                     <div className="mt-3 space-y-2 text-[10px]">
                       <div className="flex justify-between gap-2"><span className="text-[#9299a3]">جمع محصولات</span><span>{formatMoney(selectedOrder.subtotal)}</span></div>
-                      <div className="flex justify-between gap-2"><span className="text-[#9299a3]">هزینه ارسال</span><span>{formatMoney(selectedOrder.shippingCost)}</span></div>
+                      <div className="flex justify-between gap-2"><span className="text-[#9299a3]">روش ارسال</span><span>{selectedOrder.shippingMethod?.name ?? 'ثبت نشده'}</span></div><div className="flex justify-between gap-2"><span className="text-[#9299a3]">زمان تخمینی</span><span>{selectedOrder.shippingMethod?.estimatedMinDays && selectedOrder.shippingMethod.estimatedMaxDays ? `${selectedOrder.shippingMethod.estimatedMinDays} تا ${selectedOrder.shippingMethod.estimatedMaxDays} روز` : '—'}</span></div><div className="flex justify-between gap-2"><span className="text-[#9299a3]">هزینه ارسال</span><span>{formatMoney(selectedOrder.shippingCost)}</span></div>
                       <div className="flex justify-between gap-2"><span className="text-[#9299a3]">تخفیف</span><span>{formatMoney(selectedOrder.discount)}</span></div>
                       <div className="flex justify-between gap-2 border-t border-[#edf0f3] pt-3 text-xs font-extrabold dark:border-white/10"><span>مبلغ نهایی</span><span className="text-[#ff5a1f]">{formatMoney(selectedOrder.total)}</span></div>
                     </div>
@@ -635,13 +809,283 @@ export default function OrdersPage() {
                       <h3 className="text-xs font-bold">یادداشت مشتری</h3>
                       <p className="mt-2 whitespace-pre-wrap text-[10px] leading-6 text-[#737c88] dark:text-white/65">{selectedOrder.customerNote}</p>
                     </div>
+                  )}</div>}
+                  {detailTab==='workflow'&&<div className="space-y-4">                  <div className="rounded-2xl bg-white p-4 dark:bg-white/[0.045]">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <h3 className="text-xs font-bold">تغییر وضعیت سفارش</h3>
+                        <p className="mt-1 text-[9px] text-[#9299a3]">تغییر دستی وضعیت ثبت می‌شود؛ پرداخت و ارسال مستقل باقی می‌مانند.</p>
+                      </div>
+                      <span className="rounded-lg bg-[#f3f0e9] px-3 py-2 text-[10px] font-bold dark:bg-white/[0.06]">وضعیت فعلی: {statusLabels[selectedOrder.status]}</span>
+                    </div>
+                    <label className="mt-3 block space-y-2 text-[10px] font-semibold text-[#737c88] dark:text-white/60">۱. ابتدا دلیل تغییر را بنویسید<textarea value={statusNote} onChange={(event) => setStatusNote(event.target.value)} rows={3} maxLength={500} placeholder="مثلاً مشتری درخواست تغییر وضعیت داده است..." className="w-full resize-y rounded-xl border border-[#e5e8ed] bg-white p-3 text-[11px] outline-none focus:border-[#ff9b78] dark:border-white/10 dark:bg-[#1c2028] dark:text-white" /></label>
+                    <label className="mt-3 block space-y-2 text-[10px] font-semibold text-[#737c88] dark:text-white/60">۲. وضعیت جدید را انتخاب کنید<select value={selectedNextStatus} onChange={(event) => setSelectedNextStatus(event.target.value as OrderStatus | '')} disabled={statusSaving} className="h-11 w-full rounded-xl border border-[#e5e8ed] bg-white px-3 text-[11px] outline-none focus:border-[#ff9b78] disabled:opacity-50 dark:border-white/10 dark:bg-[#1c2028] dark:text-white"><option value="">انتخاب وضعیت جدید</option>{availableOrderStatuses.map((status) => <option key={status} value={status}>{statusLabels[status]}</option>)}</select></label>
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-3"><p className="text-[9px] text-[#9299a3]">۳. پس از بررسی، تغییر را ثبت کنید.</p><button type="button" disabled={statusSaving || !selectedNextStatus || statusNote.trim().length<3} onClick={() => selectedNextStatus && void updateOrderStatus(selectedNextStatus)} className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#ff5a1f] px-5 text-[10px] font-bold text-white disabled:cursor-not-allowed disabled:opacity-40">{statusSaving?'در حال ثبت تغییر...':'ثبت تغییر وضعیت'}</button></div>
+                    {statusSaving && <p className="mt-3 text-[10px] text-[#9299a3]">در حال ذخیره وضعیت...</p>}
+                    {statusError && <p className="mt-3 text-[10px] text-rose-500">{statusError}</p>}
+                    {statusSuccess && <p className="mt-3 text-[10px] text-emerald-600 dark:text-emerald-400">{statusSuccess}</p>}
+                  </div>
+
+                  <section className="rounded-2xl bg-white p-4 dark:bg-white/[0.045]">
+                    <div className="flex items-center justify-between gap-3"><div><h3 className="text-xs font-bold">تاریخچه تغییر وضعیت</h3><p className="mt-1 text-[9px] text-[#9299a3]">تمام تغییرات، دلیل آن‌ها و مدیر ثبت‌کننده</p></div><span className="rounded-lg bg-[#f4f2ed] px-2 py-1 text-[9px] dark:bg-white/[0.06]">{formatNumber(selectedOrder.statusHistory?.length ?? 0)} رویداد</span></div>
+                    {(selectedOrder.statusHistory ?? []).length === 0 ? <p className="mt-4 rounded-xl border border-dashed border-[#e5e2dc] p-4 text-center text-[10px] text-[#9299a3] dark:border-white/10">برای این سفارش هنوز تاریخچه‌ای ثبت نشده است.</p> : <ol className="mt-4 space-y-4">{[...(selectedOrder.statusHistory ?? [])].reverse().map((entry,index)=><li key={entry.changedAt+index} className="relative border-r-2 border-[#ffb18f] pr-4"><span className="absolute -right-[5px] top-1 h-2 w-2 rounded-full bg-[#ff5a1f]"/><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-[10px] font-bold">{entry.from ? statusLabels[entry.from]+' ← '+statusLabels[entry.to] : 'ثبت سفارش'}</p><time className="text-[9px] text-[#9299a3]">{formatDate(entry.changedAt)}</time></div><p className="mt-2 whitespace-pre-wrap text-[10px] leading-6 text-[#68717d] dark:text-white/65">{entry.note}</p><p className="mt-1 text-[9px] text-[#a0a6af]">{entry.source==='system'?'سیستم':'مدیر'}{entry.changedBy ? ' · '+(entry.changedBy.firstName+' '+entry.changedBy.lastName).trim() : ''}</p></li>)}</ol>}
+                  </section>
+
+</div>}
+                  {detailTab==='items'&&<div className="space-y-4">                  <div className="rounded-2xl bg-white p-4 dark:bg-white/[0.045]">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <h3 className="text-xs font-bold">اطلاعات قابل ویرایش سفارش</h3>
+                        <p className="mt-1 text-[9px] text-[#9299a3]">اطلاعات گیرنده و تخصیص انبارها تا پیش از شروع ارسال قابل اصلاح است.</p>
+                      </div>
+                      {!isEditingOrder && (
+                        <button
+                          type="button"
+                          onClick={() => void startOrderEditing()}
+                          disabled={editLoading || statusSaving || selectedOrder.status === 'cancelled' || selectedOrder.status === 'refunded' || selectedOrder.status === 'delivered' || selectedOrder.status === 'shipped' || (selectedOrder.shipments ?? []).some((shipment) => shipment.status !== 'pending')}
+                          className="h-9 rounded-lg border border-[#ffb69c] px-4 text-[10px] font-bold text-[#ff5a1f] disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                          {editLoading ? 'در حال دریافت...' : 'ویرایش سفارش'}
+                        </button>
+                      )}
+                    </div>
+                    {editError && <p className="mt-3 rounded-lg bg-rose-50 p-3 text-[10px] text-rose-600 dark:bg-rose-500/10 dark:text-rose-300">{editError}</p>}
+                    {isEditingOrder && (
+                      <div className="mt-4 space-y-4">
+                        <div>
+                          <h4 className="mb-3 text-[10px] font-bold">اطلاعات گیرنده و نشانی</h4>
+                          <div className="grid gap-3 sm:grid-cols-2">
+                            {([
+                              ['recipientName', 'نام گیرنده'],
+                              ['mobile', 'شماره موبایل'],
+                              ['province', 'استان'],
+                              ['city', 'شهر'],
+                              ['postalCode', 'کد پستی'],
+                              ['label', 'عنوان آدرس'],
+                              ['plaque', 'پلاک'],
+                              ['unit', 'واحد'],
+                            ] as const).map(([field, label]) => (
+                              <label key={field} className="space-y-1 text-[9px] text-[#9299a3]">
+                                <span>{label}</span>
+                                <input
+                                  value={editForm[field]}
+                                  onChange={(event) => setEditForm((current) => ({ ...current, [field]: event.target.value }))}
+                                  className={inputClass}
+                                />
+                              </label>
+                            ))}
+                            <label className="space-y-1 text-[9px] text-[#9299a3] sm:col-span-2">
+                              <span>نشانی کامل</span>
+                              <textarea
+                                value={editForm.address}
+                                onChange={(event) => setEditForm((current) => ({ ...current, address: event.target.value }))}
+                                rows={2}
+                                className="w-full rounded-xl border border-[#e5e8ed] bg-white p-3 text-[10px] text-[#343a43] outline-none focus:border-[#ff9b78] dark:border-white/10 dark:bg-[#1c2028] dark:text-white"
+                              />
+                            </label>
+                            <label className="space-y-1 text-[9px] text-[#9299a3] sm:col-span-2">
+                              <span>یادداشت سفارش</span>
+                              <textarea
+                                value={editForm.customerNote}
+                                onChange={(event) => setEditForm((current) => ({ ...current, customerNote: event.target.value }))}
+                                rows={2}
+                                maxLength={500}
+                                className="w-full rounded-xl border border-[#e5e8ed] bg-white p-3 text-[10px] text-[#343a43] outline-none focus:border-[#ff9b78] dark:border-white/10 dark:bg-[#1c2028] dark:text-white"
+                              />
+                            </label>
+                          </div>
+                        </div>
+
+                        <div className="border-t border-[#edf0f3] pt-4 dark:border-white/10">
+                          <h4 className="mb-1 text-[10px] font-bold">تخصیص اقلام به انبارها</h4>
+                          <p className="mb-3 text-[9px] text-[#9299a3]">مجموع تعدادهای تخصیص‌یافته باید با تعداد سفارش هر محصول برابر باشد.</p>
+                          <div className="space-y-4">
+                            {selectedOrder.items.map((item, itemIndex) => {
+                              const rows = allocationDraft[itemIndex] ?? [];
+                              const allocatedTotal = rows.reduce((sum, row) => sum + (Number(row.quantity) || 0), 0);
+                              return (
+                                <div key={itemIndex} className="rounded-xl border border-[#e9ebef] p-3 dark:border-white/10">
+                                  <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <p className="text-[10px] font-bold">{item.name}</p>
+                                    <span className={'text-[9px] font-semibold ' + (allocatedTotal === item.quantity ? 'text-emerald-600' : 'text-rose-500')}>
+                                      تخصیص {formatNumber(allocatedTotal)} از {formatNumber(item.quantity)}
+                                    </span>
+                                  </div>
+                                  <div className="mt-3 space-y-2">
+                                    {rows.map((row, rowIndex) => (
+                                      <div key={rowIndex} className="flex flex-wrap gap-2">
+                                        <select
+                                          value={row.warehouseId}
+                                          onChange={(event) => setAllocationDraft((current) => ({
+                                            ...current,
+                                            [itemIndex]: (current[itemIndex] ?? []).map((entry, index) => index === rowIndex ? { ...entry, warehouseId: event.target.value } : entry),
+                                          }))}
+                                          className="h-10 min-w-0 flex-1 rounded-lg border border-[#e5e8ed] bg-white px-2 text-[9px] dark:border-white/10 dark:bg-[#1c2028] dark:text-white"
+                                        >
+                                          <option value="">انتخاب انبار</option>
+                                          {warehouses.map((warehouse) => (
+                                            <option key={warehouse._id} value={warehouse._id} disabled={!warehouse.isActive && row.warehouseId !== warehouse._id}>{warehouse.name} · {warehouse.city}{warehouse.isActive ? '' : ' (غیرفعال)'}</option>
+                                          ))}
+                                        </select>
+                                        <input
+                                          type="number"
+                                          min="1"
+                                          step="1"
+                                          value={row.quantity}
+                                          onChange={(event) => setAllocationDraft((current) => ({
+                                            ...current,
+                                            [itemIndex]: (current[itemIndex] ?? []).map((entry, index) => index === rowIndex ? { ...entry, quantity: event.target.value } : entry),
+                                          }))}
+                                          className="h-10 w-24 rounded-lg border border-[#e5e8ed] bg-white px-2 text-center text-[10px] dark:border-white/10 dark:bg-[#1c2028] dark:text-white"
+                                        />
+                                        <button
+                                          type="button"
+                                          onClick={() => setAllocationDraft((current) => ({
+                                            ...current,
+                                            [itemIndex]: (current[itemIndex] ?? []).filter((_, index) => index !== rowIndex),
+                                          }))}
+                                          className="h-10 rounded-lg px-3 text-[9px] text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10"
+                                        >حذف</button>
+                                      </div>
+                                    ))}
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={() => setAllocationDraft((current) => ({
+                                      ...current,
+                                      [itemIndex]: [...(current[itemIndex] ?? []), { warehouseId: '', quantity: '1' }],
+                                    }))}
+                                    className="mt-3 text-[9px] font-bold text-[#ff5a1f]"
+                                  >+ افزودن انبار</button>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap justify-end gap-2 border-t border-[#edf0f3] pt-3 dark:border-white/10">
+                          <button type="button" disabled={editSaving} onClick={() => { setIsEditingOrder(false); setEditError(''); }} className="h-10 rounded-lg border border-[#e5e8ed] px-4 text-[10px] font-semibold dark:border-white/10">انصراف</button>
+                          <button type="button" disabled={editSaving || statusSaving} onClick={() => void saveOrderEdits()} className="h-10 rounded-lg bg-[#ff5a1f] px-5 text-[10px] font-bold text-white disabled:opacity-50">{editSaving ? 'در حال ذخیره...' : 'ذخیره تغییرات'}</button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="rounded-2xl bg-white p-4 dark:bg-white/[0.045]">
+                    <h3 className="text-xs font-bold">اقلام سفارش</h3>
+                    <div className="mt-3 divide-y divide-[#edf0f3] dark:divide-white/10">
+                      {selectedOrder.items.map((item, index) => (
+                        <div key={index} className="flex flex-wrap items-start justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                          <div className="min-w-0 flex-1">
+                            <p className="text-[11px] font-bold">{item.name}</p>
+                            <p className="mt-1 text-[9px] text-[#9299a3]">
+                              کد کالا: {item.productCode}{item.variant?.name ? ' · ' + item.variant.name : ''}{item.variant?.sku ? ' · ' + item.variant.sku : ''}
+                            </p>
+                            {item.variant?.attributes?.length > 0 && (
+                              <p className="mt-1 text-[9px] text-[#9299a3]">
+                                {item.variant.attributes.map((attribute) => attribute.name + ': ' + attribute.value).join('، ')}
+                              </p>
+                            )}
+                          </div>
+                          <div className="text-left">
+                            <p className="text-[10px] font-bold">{formatMoney(item.lineTotal)}</p>
+                            <p className="mt-1 text-[9px] text-[#9299a3]">{formatNumber(item.quantity)} × {formatMoney(item.unitPrice)}</p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+</div>}
+                  {detailTab==='shipping'&&<div className="space-y-4">                  {selectedOrder.shipments && selectedOrder.shipments.length > 0 && (
+                    <div className="rounded-2xl bg-white p-4 dark:bg-white/[0.045]">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div><h3 className="text-xs font-bold">محموله‌های انبارها</h3><p className="mt-1 text-[9px] text-[#9299a3]">هر انبار می‌تواند بخش مربوط به خودش از سفارش را جداگانه ارسال کند.</p></div>
+                        <span className="rounded-full bg-[#f3f0e9] px-3 py-1 text-[9px] font-semibold text-[#6c706c] dark:bg-white/[0.06] dark:text-white/55">{formatNumber(selectedOrder.shipments.length)} محموله</span>
+                      </div>
+                      <div className="mt-4 space-y-3">
+                        {selectedOrder.shipments.map((shipment) => (
+                          <article key={shipment._id} className="rounded-xl border border-[#e9e5dd] p-3 dark:border-white/10 sm:p-4">
+                            <div className="flex flex-wrap items-start justify-between gap-3">
+                              <div><p className="text-[11px] font-bold">{shipment.warehouse?.name ?? 'انبار'}</p><p className="mt-1 text-[9px] text-[#9299a3]">{shipment.warehouse?.city}، {shipment.warehouse?.province} · {shipment.warehouse?.code}</p><p className="mt-1 font-mono text-[9px] text-[#9299a3]">{shipment.shipmentNumber}</p></div>
+                              <span className={'rounded-full px-3 py-1.5 text-[9px] font-semibold ' + (shipment.status === 'delivered' ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300' : shipment.status === 'shipped' ? 'bg-violet-50 text-violet-700 dark:bg-violet-500/10 dark:text-violet-300' : shipment.status === 'cancelled' ? 'bg-rose-50 text-rose-600 dark:bg-rose-500/10 dark:text-rose-300' : 'bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300')}>
+                                {shipment.status === 'delivered' ? 'تحویل‌شده' : shipment.status === 'shipped' ? 'ارسال‌شده' : shipment.status === 'cancelled' ? 'لغوشده' : 'آماده ارسال'}
+                              </span>
+                            </div>
+                            <div className="mt-3 flex flex-wrap gap-2">
+                              {shipment.items.map((item, index) => <span key={index} className="rounded-lg bg-[#f5f3ed] px-2.5 py-1.5 text-[9px] text-[#676d69] dark:bg-white/[0.05] dark:text-white/60">{item.product?.name ?? 'کالا'} × {formatNumber(item.quantity)}</span>)}
+                            </div>
+                            {shipment.status !== 'delivered' && shipment.status !== 'cancelled' && (
+                              <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+                                <input
+                                  value={shipmentTrackingCodes[shipment._id] ?? shipment.trackingCode ?? ''}
+                                  onChange={(event) => setShipmentTrackingCodes((current) => ({ ...current, [shipment._id]: event.target.value }))}
+                                  placeholder="کد رهگیری (اختیاری)"
+                                  className="h-10 min-w-0 flex-1 rounded-lg border border-[#e5e8ed] bg-white px-3 text-[10px] outline-none focus:border-[#ff9b78] dark:border-white/10 dark:bg-[#1c2028] dark:text-white"
+                                />
+                                <button
+                                  type="button"
+                                  disabled={statusSaving || editSaving}
+                                  onClick={() => void updateShipment(shipment, shipment.status === 'pending' ? 'shipped' : 'delivered')}
+                                  className="h-10 shrink-0 rounded-lg bg-[#ff5a1f] px-4 text-[10px] font-bold text-white disabled:opacity-50"
+                                >
+                                  {statusSaving ? 'در حال ثبت...' : shipment.status === 'pending' ? 'ثبت ارسال محموله' : 'ثبت تحویل محموله'}
+                                </button>
+                              </div>
+                            )}
+                            {shipment.trackingCode && <p className="mt-2 text-[9px] text-[#9299a3]">کد رهگیری: <b className="font-mono">{shipment.trackingCode}</b></p>}
+                          </article>
+                        ))}
+                      </div>
+                    </div>
                   )}
+
+                  {(!selectedOrder.shipments || selectedOrder.shipments.length===0) && <div className="rounded-2xl border border-dashed border-[#e5e2dc] p-8 text-center text-[10px] text-[#9299a3] dark:border-white/10">برای این سفارش هنوز محموله‌ای ایجاد نشده است.</div>}
+</div>}
+                  {detailTab==='payment'&&<div className="space-y-4">                  {selectedOrder.paymentAttempts && selectedOrder.paymentAttempts.length > 0 && (
+                    <section className="rounded-2xl bg-white p-4 dark:bg-white/[0.045]">
+                      <h3 className="text-xs font-bold">سوابق درخواست‌های پرداخت</h3>
+                      <div className="mt-3 space-y-3">
+                        {selectedOrder.paymentAttempts.map((attempt) => (
+                          <article key={attempt._id} className="rounded-xl border border-[#edf0f3] p-3 dark:border-white/10">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div>
+                                <p className="text-[10px] font-bold">{attempt.methodSnapshot.name}</p>
+                                <p className="mt-1 text-[9px] text-[#9299a3]">{attempt.currency === 'TOMAN' ? formatMoney(Number(attempt.amount)) : attempt.amount + ' USDT'} · {formatDate(attempt.createdAt)}</p>
+                              </div>
+                              <span className="rounded-full bg-[#f3f0e9] px-2.5 py-1 text-[9px] dark:bg-white/[0.06]">
+                                {attempt.status === 'paid' ? 'پرداخت تأییدشده' : attempt.status === 'processing' ? 'منتظر بررسی مدیر' : attempt.status === 'pending' ? 'منتظر اقدام مشتری' : attempt.status === 'rejected' ? 'ردشده' : attempt.status === 'refunded' ? 'مستردشده' : 'ناموفق'}
+                              </span>
+                            </div>
+                            {attempt.methodSnapshot.type === 'bank_transfer' && (
+                              attempt.proofUrl ? (
+                                <div className="mt-3 overflow-hidden rounded-lg border border-[#e9ebef] dark:border-white/10">
+                                  <div className="flex items-center justify-between gap-2 bg-[#f7f8fa] px-3 py-2 text-[9px] dark:bg-white/[0.04]">
+                                    <span className="font-semibold">رسید بارگذاری‌شده</span>
+                                    <a href={'/api/admin/payments/attempts/' + attempt._id + '/proof'} target="_blank" rel="noreferrer" className="font-bold text-[#ff5a1f]">باز کردن در پنجره جدید</a>
+                                  </div>
+                                  <iframe title={'رسید پرداخت ' + attempt._id} src={'/api/admin/payments/attempts/' + attempt._id + '/proof'} className="h-72 w-full bg-white" />
+                                </div>
+                              ) : (
+                                <p className="mt-3 rounded-lg bg-amber-50 p-2 text-[9px] text-amber-700 dark:bg-amber-500/10 dark:text-amber-300">مشتری هنوز رسید پرداخت را بارگذاری نکرده است؛ این درخواست قابل تأیید نیست.</p>
+                              )
+                            )}
+                            {attempt.methodSnapshot.type === 'crypto' && (
+                              <p className="mt-2 break-all text-[9px] text-[#777] dark:text-white/55" dir="ltr">شبکه: {attempt.network || '—'} · TXID: {attempt.txid || 'ثبت نشده'}</p>
+                            )}
+                          </article>
+                        ))}
+                      </div>
+                    </section>
+                  )}
+
+                  {(!selectedOrder.paymentAttempts || selectedOrder.paymentAttempts.length===0) && <div className="rounded-2xl border border-dashed border-[#e5e2dc] p-8 text-center text-[10px] text-[#9299a3] dark:border-white/10">برای این سفارش هنوز درخواست پرداختی ثبت نشده است.</div>}
+</div>}
                 </div>
               )}
             </div>
 
             <footer className="flex shrink-0 justify-end border-t border-[#e9ebef] px-5 py-3 dark:border-white/10 sm:px-7">
-              <button type="button" onClick={closeModal} disabled={statusSaving} className="h-10 rounded-xl bg-[#252a31] px-6 text-[10px] font-semibold text-white transition hover:bg-[#11151c] disabled:opacity-50 dark:bg-white/10 dark:hover:bg-white/15">بستن</button>
+              <button type="button" onClick={closeModal} disabled={statusSaving || editSaving} className="h-10 rounded-xl bg-[#252a31] px-6 text-[10px] font-semibold text-white transition hover:bg-[#11151c] disabled:opacity-50 dark:bg-white/10 dark:hover:bg-white/15">بستن</button>
             </footer>
           </section>
         </div>,

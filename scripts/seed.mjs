@@ -8,6 +8,18 @@ import User from '../src/modules/users/models/user.model.ts';
 import Address from '../src/modules/addresses/models/address.model.ts';
 import Order from '../src/modules/orders/models/order.model.ts';
 import Cart from '../src/modules/cart/models/cart.model.ts';
+import Brand from '../src/modules/brands/models/brand.model.ts';
+import Attribute from '../src/modules/attributes/models/attribute.model.ts';
+import Warehouse from '../src/modules/inventory/models/warehouse.model.ts';
+import InventoryBalance from '../src/modules/inventory/models/inventory-balance.model.ts';
+import InventoryReservation from '../src/modules/inventory/models/inventory-reservation.model.ts';
+import InventoryMovement from '../src/modules/inventory/models/inventory-movement.model.ts';
+import InventoryTransfer from '../src/modules/inventory/models/inventory-transfer.model.ts';
+import Shipment from '../src/modules/orders/models/shipment.model.ts';
+import PaymentMethod from '../src/modules/payments/models/payment-method.model.ts';
+import PaymentAttempt from '../src/modules/payments/models/payment-attempt.model.ts';
+import FinancialAccount from '../src/modules/finance/models/financial-account.model.ts';
+import FinancialTransaction from '../src/modules/finance/models/financial-transaction.model.ts';
 
 const scrypt = promisify(scryptCallback);
 const DEMO_PASSWORD = 'Demo@12345';
@@ -152,7 +164,38 @@ async function seedCategories() {
   return ids;
 }
 
-async function seedProducts(categoryIds) {
+
+async function seedBrandsAndAttributes() {
+  const brands = new Map();
+  for (const [index, name] of [...new Set(productRows.map((row) => row.brand))].entries()) {
+    const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    const brand = await Brand.findOneAndUpdate(
+      { name },
+      { $setOnInsert: { name, slug, isActive: true, sortOrder: index + 1 } },
+      { upsert: true, new: true, setDefaultsOnInsert: true },
+    );
+    brands.set(name, brand._id);
+  }
+
+  const attributeNames = [...new Set(productRows.flatMap((row) => row.specs.map(([name]) => name)))];
+  const attributes = new Map();
+  for (const [index, name] of attributeNames.entries()) {
+    const values = [...new Set(productRows.flatMap((row) =>
+      row.specs.filter(([specName]) => specName === name).map(([, value]) => value),
+    ))];
+    const attribute = await Attribute.findOneAndUpdate(
+      { name },
+      { $set: { values, isActive: true }, $setOnInsert: { name, slug: 'demo-spec-' + (index + 1), sortOrder: index + 1 } },
+      { upsert: true, new: true, setDefaultsOnInsert: true },
+    );
+    attributes.set(name, attribute._id);
+  }
+
+  console.log('Brands:', brands.size, '| Attributes:', attributes.size);
+  return { brands, attributes };
+}
+
+async function seedProducts(categoryIds, brandIds, attributeIds) {
   const products = [];
   for (let index = 0; index < productRows.length; index += 1) {
     const row = productRows[index];
@@ -166,7 +209,7 @@ async function seedProducts(categoryIds) {
     const imageUrl = 'https://placehold.co/600x600/png?text=' + encodeURIComponent(row.brand + ' ' + row.code);
     const product = await Product.findOneAndUpdate(
       { productCode: row.code },
-      { $setOnInsert: {
+      { $set: { brandId: brandIds.get(row.brand), attributes: row.specs.map(([name, value]) => ({ attribute: attributeIds.get(name), values: [value] })) }, $setOnInsert: {
         name: row.name, productCode: row.code, slug: row.slug,
         description: row.name + '؛ مناسب استفاده روزمره و حرفه‌ای. این رکورد نمونه برای آزمایش فروشگاه است.',
         summary: row.name + ' با مشخصات متنوع و ضمانت اصالت کالا',
@@ -344,24 +387,304 @@ async function seedCarts(users, products) {
   console.log('Carts: 2 demo customer carts ensured');
 }
 
+
+async function seedInventoryOperations(products) {
+  const warehouseRows = [
+    { code: 'DEMO-THR', name: 'انبار آزمایشی تهران', province: 'تهران', city: 'تهران', address: 'تهران، خیابان نمونه', priority: 1 },
+    { code: 'DEMO-THR-2', name: 'انبار آزمایشی تهران - ۲', province: 'تهران', city: 'تهران', address: 'تهران، خیابان نمونه، انبار دوم', priority: 2 },
+  ];
+  await Warehouse.updateOne(
+    { code: 'DEMO-MHD' },
+    { $set: { code: 'DEMO-THR-2', name: 'انبار آزمایشی تهران - ۲', province: 'تهران', city: 'تهران', address: 'تهران، خیابان نمونه، انبار دوم', priority: 2, isActive: true } },
+  );
+
+  const warehouses = [];
+  for (const row of warehouseRows) {
+    warehouses.push(await Warehouse.findOneAndUpdate(
+      { code: row.code },
+      { $set: { ...row, isActive: true } },
+      { upsert: true, new: true, setDefaultsOnInsert: true },
+    ));
+  }
+  const [warehouseOne, warehouseTwo] = warehouses;
+
+  for (const product of products) {
+    const variants = product.hasVariants ? product.variants.map((variant) => variant._id) : [null];
+    for (const variant of variants) {
+      for (const warehouse of warehouses) {
+        await InventoryBalance.findOneAndUpdate(
+          { warehouse: warehouse._id, product: product._id, variant },
+          { $set: { quantity: 100, reserved: 0 } },
+          { upsert: true, new: true, setDefaultsOnInsert: true },
+        );
+      }
+    }
+  }
+
+  const orders = await Order.find({ orderNumber: { $regex: /^DEMO-2026/ } }).sort({ orderNumber: 1 });
+  const reserved = new Map();
+  const consumed = new Map();
+
+  for (const order of orders) {
+    const warehouse = warehouseOne;
+    const shipmentItems = [];
+    for (const [index, item] of order.items.entries()) {
+      const variant = item.variant?.id ? new mongoose.Types.ObjectId(item.variant.id) : null;
+      item.allocations = [{ warehouse: warehouse._id, quantity: item.quantity }];
+      const key = warehouse._id + ':' + item.product + ':' + (variant ?? 'base');
+      const status = order.status === 'cancelled' ? 'released'
+        : order.status === 'pending_payment' ? 'active'
+        : ['shipped', 'delivered'].includes(order.status) ? 'consumed' : 'confirmed';
+      if (status === 'active' || status === 'confirmed') reserved.set(key, (reserved.get(key) ?? 0) + item.quantity);
+      if (status === 'consumed') consumed.set(key, (consumed.get(key) ?? 0) + item.quantity);
+
+      const expiresAt = status === 'active'
+        ? new Date(Date.now() + 30 * 60 * 1000)
+        : new Date(order.createdAt.getTime() + 30 * 60 * 1000);
+      await InventoryReservation.findOneAndUpdate(
+        { order: order._id, orderItemIndex: index, warehouse: warehouse._id, product: item.product, variant },
+        { $set: {
+          order: order._id, orderItemIndex: index, warehouse: warehouse._id, product: item.product,
+          variant, quantity: item.quantity, status, expiresAt,
+          confirmedAt: status === 'confirmed' ? order.createdAt : null,
+          releasedAt: status === 'released' ? order.updatedAt : null,
+          consumedAt: status === 'consumed' ? order.updatedAt : null,
+        } },
+        { upsert: true, new: true, setDefaultsOnInsert: true },
+      );
+
+      const movementType = status === 'consumed' ? 'sale'
+        : status === 'released' ? 'reservation_release' : 'reservation';
+      const movementKey = 'seed:order:' + order._id + ':item:' + index;
+      await InventoryMovement.findOneAndUpdate(
+        { idempotencyKey: movementKey },
+        { $set: {
+          warehouse: warehouse._id, product: item.product, variant, type: movementType,
+          quantity: item.quantity, balanceBefore: 100, balanceAfter: status === 'consumed' ? 100 - item.quantity : 100,
+          referenceType: 'order', referenceId: order._id, idempotencyKey: movementKey,
+          note: 'گردش موجودی آزمایشی سفارش ' + order.orderNumber,
+        } },
+        { upsert: true, new: true, setDefaultsOnInsert: true },
+      );
+      shipmentItems.push({ orderItemIndex: index, product: item.product, variant, quantity: item.quantity });
+    }
+    await order.save({ timestamps: false });
+    const shipmentStatus = order.status === 'delivered' ? 'delivered'
+      : order.status === 'shipped' ? 'shipped'
+      : order.status === 'cancelled' ? 'cancelled' : 'pending';
+    await Shipment.findOneAndUpdate(
+      { order: order._id, warehouse: warehouse._id },
+      { $set: {
+        shipmentNumber: 'DEMO-SHP-' + order.orderNumber.slice(-4),
+        order: order._id, warehouse: warehouse._id, items: shipmentItems,
+        status: shipmentStatus,
+        shippedAt: ['shipped', 'delivered'].includes(shipmentStatus) ? order.updatedAt : null,
+        deliveredAt: shipmentStatus === 'delivered' ? order.updatedAt : null,
+      } },
+      { upsert: true, new: true, setDefaultsOnInsert: true },
+    );
+  }
+
+  // One sample transfer between the two warehouses, with paired immutable ledger entries.
+  const sampleProduct = products[0];
+  const sampleVariant = sampleProduct.hasVariants ? sampleProduct.variants[0]._id : null;
+  const transfer = await InventoryTransfer.findOneAndUpdate(
+    { transferNumber: 'DEMO-TRF-0001' },
+    { $setOnInsert: {
+      transferNumber: 'DEMO-TRF-0001', fromWarehouse: warehouseOne._id, toWarehouse: warehouseTwo._id,
+      items: [{ product: sampleProduct._id, variant: sampleVariant, quantity: 5 }],
+      note: 'انتقال آزمایشی برای بررسی گردش بین انبارها',
+    } },
+    { upsert: true, new: true, setDefaultsOnInsert: true },
+  );
+  for (const [index, movement] of [
+    { warehouse: warehouseOne._id, type: 'transfer_out', balanceBefore: 100, balanceAfter: 95, relatedWarehouse: warehouseTwo._id },
+    { warehouse: warehouseTwo._id, type: 'transfer_in', balanceBefore: 100, balanceAfter: 105, relatedWarehouse: warehouseOne._id },
+  ].entries()) {
+    await InventoryMovement.findOneAndUpdate(
+      { idempotencyKey: 'seed:transfer:' + transfer._id + ':' + index },
+      { $set: {
+        ...movement, product: sampleProduct._id, variant: sampleVariant, quantity: 5,
+        referenceType: 'transfer', referenceId: transfer._id,
+        idempotencyKey: 'seed:transfer:' + transfer._id + ':' + index,
+        note: 'انتقال آزمایشی بین انبارها',
+      } },
+      { upsert: true, new: true, setDefaultsOnInsert: true },
+    );
+  }
+
+  for (const product of products) {
+    const variants = product.hasVariants ? product.variants.map((variant) => variant._id) : [null];
+    for (const variant of variants) {
+      for (const warehouse of warehouses) {
+        const key = warehouse._id + ':' + product._id + ':' + (variant ?? 'base');
+        const transferDelta = product._id.equals(sampleProduct._id) &&
+          String(variant ?? '') === String(sampleVariant ?? '')
+          ? (warehouse._id.equals(warehouseOne._id) ? -5 : 5) : 0;
+        await InventoryBalance.updateOne(
+          { warehouse: warehouse._id, product: product._id, variant },
+          { $set: {
+            quantity: Math.max(0, 100 + transferDelta - (consumed.get(key) ?? 0)),
+            reserved: reserved.get(key) ?? 0,
+          } },
+        );
+      }
+    }
+  }
+
+  console.log('Warehouses: 2 | Inventory balances, reservations, movements, shipments and transfer seeded');
+}
+
+
+async function seedPaymentsAndFinance() {
+  const methodRows = [
+    {
+      code: 'demo-bank-transfer', name: 'کارت‌به‌کارت آزمایشی', type: 'bank_transfer',
+      description: 'اطلاعات این روش صرفاً نمایشی است و برای پرداخت واقعی استفاده نشود.',
+      bankTransfer: { bankName: 'بانک آزمایشی', accountHolder: 'فروشگاه نمونه', cardNumber: '0000000000000000', iban: 'IR000000000000000000000000' },
+      isActive: true, sortOrder: 1,
+    },
+    {
+      code: 'demo-cod', name: 'پرداخت در محل آزمایشی', type: 'cod',
+      description: 'روش نمایشی برای تست چرخه ارسال و تحویل.',
+      cod: { instructions: 'پرداخت در محل - داده آزمایشی', maxOrderAmount: null },
+      isActive: true, sortOrder: 2,
+    },
+    {
+      code: 'demo-online', name: 'درگاه آنلاین آزمایشی', type: 'online',
+      description: 'درگاه واقعی متصل نیست؛ این روش غیرفعال است.',
+      online: { providerCode: 'not-configured' },
+      isActive: false, sortOrder: 3,
+    },
+    {
+      code: 'demo-usdt', name: 'پرداخت رمزارزی آزمایشی', type: 'crypto',
+      description: 'کیف پول واقعی تنظیم نشده است؛ این روش غیرفعال است.',
+      crypto: { asset: 'USDT', network: 'TRC20', walletAddress: 'DEMO_NOT_CONFIGURED' },
+      isActive: false, sortOrder: 4,
+    },
+    {
+      code: 'demo-other', name: 'روش پرداخت متفرقه آزمایشی', type: 'other',
+      description: 'برای تست پرداخت‌های خارج از روش‌های استاندارد؛ تأیید دستی مدیر لازم است.',
+      isActive: true, sortOrder: 5,
+    },
+  ];
+  const methods = {};
+  for (const row of methodRows) {
+    methods[row.type] = await PaymentMethod.findOneAndUpdate(
+      { code: row.code },
+      { $set: row },
+      { upsert: true, new: true, setDefaultsOnInsert: true },
+    );
+  }
+
+  const accountRows = [
+    { name: 'حساب بانکی آزمایشی', type: 'bank', currency: 'TOMAN', bankName: 'بانک آزمایشی', accountHolder: 'فروشگاه نمونه' },
+    { name: 'صندوق نقدی آزمایشی', type: 'cash', currency: 'TOMAN' },
+    { name: 'کیف پول آزمایشی USDT', type: 'crypto_wallet', currency: 'USDT', network: 'TRC20', walletAddress: 'DEMO_NOT_CONFIGURED' },
+  ];
+  const accounts = {};
+  for (const row of accountRows) {
+    accounts[row.currency + ':' + row.type] = await FinancialAccount.findOneAndUpdate(
+      { name: row.name, currency: row.currency },
+      { $set: { ...row, isActive: true }, $setOnInsert: { openingBalance: '0' } },
+      { upsert: true, new: true, setDefaultsOnInsert: true },
+    );
+  }
+
+  const orders = await Order.find({ orderNumber: { $regex: /^DEMO-2026/ } }).sort({ orderNumber: 1 });
+  for (const [index, order] of orders.entries()) {
+    const methodType = order.payment.status === 'paid'
+      ? (index % 4 === 0 ? 'other' : order.status === 'delivered' && index % 2 === 0 ? 'cod' : 'bank_transfer')
+      : order.payment.status === 'pending'
+        ? (index % 3 === 0 ? 'other' : index % 2 === 0 ? 'bank_transfer' : 'online')
+        : 'bank_transfer';
+    const method = methods[methodType];
+    const attemptStatus = order.payment.status === 'paid' ? 'paid'
+      : order.payment.status === 'cancelled' ? 'rejected'
+      : methodType === 'other' ? 'processing' : 'pending';
+    await PaymentAttempt.findOneAndUpdate(
+      { order: order._id, method: method._id },
+      { $set: {
+        order: order._id, method: method._id,
+        methodSnapshot: {
+          name: method.name, code: method.code, type: method.type,
+          config: method.bankTransfer ?? method.cod ?? method.online ?? method.crypto ?? {},
+        },
+        amount: mongoose.Types.Decimal128.fromString(String(order.total)),
+        currency: order.currency, status: attemptStatus,
+        gatewayTransactionId: attemptStatus === 'paid' && methodType === 'online' ? 'DEMO-GATEWAY-' + index : '',
+        trackingCode: attemptStatus === 'paid' && methodType === 'bank_transfer' ? 'DEMO-TRACK-' + index : '',
+        submittedAt: ['pending', 'processing'].includes(attemptStatus) ? order.createdAt : null,
+        verifiedAt: attemptStatus === 'paid' ? order.createdAt : null,
+        paidAt: attemptStatus === 'paid' ? order.createdAt : null,
+      } },
+      { upsert: true, new: true, setDefaultsOnInsert: true },
+    );
+
+    if (attemptStatus === 'paid') {
+      const account = methodType === 'cod' ? accounts['TOMAN:cash'] : accounts['TOMAN:bank'];
+      const key = 'seed:income:' + order._id;
+      await FinancialTransaction.findOneAndUpdate(
+        { idempotencyKey: key },
+        { $set: {
+          account: account._id, type: 'income',
+          amount: mongoose.Types.Decimal128.fromString(String(order.total)),
+          currency: 'TOMAN', status: 'confirmed', category: 'فروش آزمایشی',
+          referenceType: 'order', referenceId: order._id, idempotencyKey: key,
+          note: 'دریافت آزمایشی سفارش ' + order.orderNumber,
+          occurredAt: order.createdAt, confirmedAt: order.createdAt,
+        } },
+        { upsert: true, new: true, setDefaultsOnInsert: true },
+      );
+    }
+  }
+
+  const expenseKey = 'seed:expense:operations';
+  await FinancialTransaction.findOneAndUpdate(
+    { idempotencyKey: expenseKey },
+    { $set: {
+      account: accounts['TOMAN:bank']._id, type: 'expense',
+      amount: mongoose.Types.Decimal128.fromString('1250000'),
+      currency: 'TOMAN', status: 'confirmed', category: 'هزینه عملیاتی',
+      referenceType: 'manual', idempotencyKey: expenseKey,
+      note: 'هزینه عملیاتی آزمایشی', occurredAt: new Date(), confirmedAt: new Date(),
+    } },
+    { upsert: true, new: true, setDefaultsOnInsert: true },
+  );
+
+  console.log('Payment methods: 5 | Financial accounts: 3 | Payment attempts and finance records seeded');
+}
+
 async function main() {
   if (!process.env.MONGODB_URI) throw new Error('MONGODB_URI is missing. Check .env.local first.');
   await mongoose.connect(process.env.MONGODB_URI);
   console.log('Connected to:', mongoose.connection.name);
 
   const categoryIds = await seedCategories();
-  const products = await seedProducts(categoryIds);
+  const { brands, attributes } = await seedBrandsAndAttributes();
+  const products = await seedProducts(categoryIds, brands, attributes);
   const users = await seedUsers();
   const addresses = await seedAddresses(users);
   await seedOrders(users, addresses, products);
   await seedCarts(users, products);
+  await seedInventoryOperations(products);
+  await seedPaymentsAndFinance();
 
   const counts = await Promise.all([
     Category.countDocuments(), Product.countDocuments(), User.countDocuments(),
     Address.countDocuments(), Order.countDocuments(), Cart.countDocuments(),
+    Brand.countDocuments(), Attribute.countDocuments(), Warehouse.countDocuments(),
+    InventoryBalance.countDocuments(), InventoryReservation.countDocuments(), InventoryMovement.countDocuments(),
+    InventoryTransfer.countDocuments(), Shipment.countDocuments(), PaymentMethod.countDocuments(),
+    PaymentAttempt.countDocuments(), FinancialAccount.countDocuments(), FinancialTransaction.countDocuments(),
   ]);
   console.log('\nDatabase totals:');
-  console.log({ categories: counts[0], products: counts[1], users: counts[2], addresses: counts[3], orders: counts[4], carts: counts[5] });
+  console.log({
+    categories: counts[0], products: counts[1], users: counts[2], addresses: counts[3], orders: counts[4], carts: counts[5],
+    brands: counts[6], attributes: counts[7], warehouses: counts[8], inventoryBalances: counts[9],
+    reservations: counts[10], inventoryMovements: counts[11], transfers: counts[12], shipments: counts[13],
+    paymentMethods: counts[14], paymentAttempts: counts[15], financialAccounts: counts[16], financialTransactions: counts[17],
+  });
   console.log('\nDemo customer login password:', DEMO_PASSWORD);
   console.log('Demo usernames:', userRows.map(([username]) => username).join(', '));
 }

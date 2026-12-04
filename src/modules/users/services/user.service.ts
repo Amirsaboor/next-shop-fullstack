@@ -15,12 +15,17 @@ export async function getAdminUsers(options: {
   search?: string;
   role?: string;
   status?: 'all' | 'active' | 'inactive';
+  currentAdminRole: 'admin' | 'super_admin';
 }) {
   const page = Math.max(1, Math.floor(options.page ?? 1));
   const limit = Math.min(100, Math.max(1, Math.floor(options.limit ?? 12)));
   const filter: Record<string, unknown> = { deletedAt: null };
 
-  if (options.role && options.role !== 'all') filter.role = options.role;
+  if (options.currentAdminRole !== 'super_admin') {
+    filter.role = options.role === 'all' || options.role === 'customer' || !options.role ? 'customer' : '__restricted__';
+  } else if (options.role && options.role !== 'all') {
+    filter.role = options.role;
+  }
   if (options.status === 'active') filter.isActive = true;
   if (options.status === 'inactive') filter.isActive = false;
 
@@ -69,8 +74,8 @@ export async function updateUserStatus(
 
   const targetUser = await User.findOne({ _id: userId, deletedAt: null }).select('role').lean();
   if (!targetUser) throw new AppError('کاربر موردنظر پیدا نشد', 404);
-  if (!isActive && targetUser.role !== 'customer' && currentAdminRole !== 'super_admin') {
-    throw new AppError('فقط مدیر ارشد می‌تواند حساب مدیران را غیرفعال کند', 403);
+  if (currentAdminRole !== 'super_admin' && targetUser.role !== 'customer') {
+    throw new AppError('مدیر عادی فقط می‌تواند حساب مشتریان را مدیریت کند', 403);
   }
 
   const user = await User.findOneAndUpdate(
@@ -86,7 +91,7 @@ export async function updateUserStatus(
 }
 
 
-export async function getAdminUserDetails(userId: string) {
+export async function getAdminUserDetails(userId: string, currentAdminRole: 'admin' | 'super_admin') {
   if (!mongoose.isObjectIdOrHexString(userId)) {
     throw new AppError('شناسه کاربر معتبر نیست', 400);
   }
@@ -96,6 +101,9 @@ export async function getAdminUserDetails(userId: string) {
     .lean();
 
   if (!user) throw new AppError('کاربر موردنظر پیدا نشد', 404);
+  if (currentAdminRole !== 'super_admin' && user.role !== 'customer') {
+    throw new AppError('دسترسی به اطلاعات حساب مدیران فقط برای مدیر ارشد مجاز است', 403);
+  }
 
   const [addresses, cart, totalOrders, deliveredOrders, paidAmount, latestOrder] =
     await Promise.all([
@@ -114,6 +122,7 @@ export async function getAdminUserDetails(userId: string) {
           $match: {
             user: new mongoose.Types.ObjectId(userId),
             'payment.status': 'paid',
+            status: { $nin: ['cancelled', 'refunded'] },
           },
         },
         { $group: { _id: null, total: { $sum: '$total' } } },
@@ -145,13 +154,16 @@ export async function getAdminUserDetails(userId: string) {
 }
 
 
-export async function getAdminUserOrders(userId: string, page = 1, limit = 10) {
+export async function getAdminUserOrders(userId: string, page = 1, limit = 10, currentAdminRole: 'admin' | 'super_admin' = 'admin') {
   if (!mongoose.isObjectIdOrHexString(userId)) {
     throw new AppError('شناسه کاربر معتبر نیست', 400);
   }
 
-  const userExists = await User.exists({ _id: userId, deletedAt: null });
-  if (!userExists) throw new AppError('کاربر موردنظر پیدا نشد', 404);
+  const targetUser = await User.findOne({ _id: userId, deletedAt: null }).select('role').lean();
+  if (!targetUser) throw new AppError('کاربر موردنظر پیدا نشد', 404);
+  if (currentAdminRole !== 'super_admin' && targetUser.role !== 'customer') {
+    throw new AppError('دسترسی به سفارش‌های حساب مدیران فقط برای مدیر ارشد مجاز است', 403);
+  }
 
   const safePage = Math.max(1, Math.floor(page));
   const safeLimit = Math.min(50, Math.max(1, Math.floor(limit)));
@@ -271,8 +283,8 @@ export async function updateAdminUser(
   const targetUser = await User.findOne({ _id: userId, deletedAt: null }).select('role').lean();
   if (!targetUser) throw new AppError('کاربر موردنظر پیدا نشد', 404);
 
-  if (targetUser.role === 'super_admin' && currentAdminRole !== 'super_admin') {
-    throw new AppError('فقط مدیر ارشد می‌تواند اطلاعات مدیر ارشد را ویرایش کند', 403);
+  if (currentAdminRole !== 'super_admin' && targetUser.role !== 'customer') {
+    throw new AppError('مدیر عادی فقط می‌تواند اطلاعات مشتریان را ویرایش کند', 403);
   }
 
   if (input.role === 'super_admin' && currentAdminRole !== 'super_admin') {

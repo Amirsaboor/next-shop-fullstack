@@ -42,3 +42,5 @@ next-env.d.ts
 
 # locally uploaded product images (keep user media out of Git)
 /public/uploads/products/*
+
+/private_uploads/

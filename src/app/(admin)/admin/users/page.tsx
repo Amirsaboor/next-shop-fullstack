@@ -437,8 +437,10 @@ export default function UsersPage() {
             >
               <option value="all">همه نقش‌ها</option>
               <option value="customer">مشتری</option>
-              <option value="admin">مدیر</option>
-              <option value="super_admin">مدیر ارشد</option>
+              {canManageSuperAdmins && <>
+                <option value="admin">مدیر</option>
+                <option value="super_admin">مدیر ارشد</option>
+              </>}
             </select>
 
             <select
@@ -752,6 +754,7 @@ export default function UsersPage() {
                           method: 'delete',
                           url: `/api/admin/users/${selected._id}`,
                           errorTitle: 'حذف کاربر',
+                          successMessage: 'حساب کاربر غیرفعال شد',
                         });
                         if (!response?.data) throw new Error('حذف کاربر انجام نشد.');
                         setDeleteConfirm(false);
@@ -998,6 +1001,7 @@ export default function UsersPage() {
                       url: isCreate ? '/api/admin/users' : `/api/admin/users/${selected?._id}`,
                       data: payload,
                       errorTitle: isCreate ? 'ایجاد کاربر' : 'ویرایش کاربر',
+                      successMessage: isCreate ? 'کاربر جدید ایجاد شد' : 'اطلاعات کاربر ویرایش شد',
                     });
                     if (!response?.data) throw new Error('عملیات با موفقیت انجام نشد.');
                     if (isCreate) {

@@ -32,7 +32,7 @@ export default function ProductWizardFooter({
       </button>
       <div className="flex gap-2">
         <button type="button" onClick={onCancel} disabled={saving || uploading} className={button + ' text-[#9299a3]'}>انصراف</button>
-        {activeStep < 5 ? (
+        {activeStep < 6 ? (
           <button type="button" onClick={onNext} disabled={detailsLoading || uploading} className={button + ' bg-[#202326] text-white dark:bg-[#ff5a1f]'}>
             مرحله بعد <AppIcon name="chevron" size={13}/>
           </button>
