@@ -31,7 +31,9 @@ export async function listWarehouses() {
 
 export async function createWarehouse(input: CreateWarehouseInput) {
   const code = input.code.toUpperCase();
-  const nextPriority = input.priority ?? ((await Warehouse.find().sort({ priority: -1 }).select('priority').limit(1).lean())[0]?.priority ?? 0) + 1;
+  const nextPriority = input.priority && input.priority > 0
+    ? input.priority
+    : ((await Warehouse.find().sort({ priority: -1 }).select('priority').limit(1).lean())[0]?.priority ?? 0) + 1;
   const duplicate = await Warehouse.findOne({
     $or: [{ code }, { name: input.name }],
   }).lean();
