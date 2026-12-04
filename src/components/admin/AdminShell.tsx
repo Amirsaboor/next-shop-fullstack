@@ -128,7 +128,7 @@ export default function AdminShell({ children }: { children: ReactNode }) {
           </button>
         </div>
 
-        <div className="relative z-10 px-3 pt-7">
+        <div className="relative z-10 min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pt-7 [scrollbar-width:thin] [scrollbar-color:rgba(128,128,128,0.35)_transparent]">
           {(!collapsed || mobileOpen) && (
             <p
               className={`mb-3 px-3 text-[10px] font-semibold tracking-widest ${dark ? 'text-white/35' : 'text-[#8b94aa]'}`}
