@@ -326,7 +326,7 @@ export async function initializeOrderPaymentWithMethod(userId: string, orderId: 
 
       const config = method.type === 'bank_transfer' ? method.bankTransfer :
         method.type === 'crypto' ? method.crypto :
-        method.type === 'online' ? method.online : method.cod;
+        method.type === 'online' ? method.online : method.type === 'cod' ? method.cod : undefined;
       const gatewayTransactionId = gatewayPayment?.transactionId ?? '';
       const [attempt] = await PaymentAttempt.create([{
         order: currentOrder._id,
