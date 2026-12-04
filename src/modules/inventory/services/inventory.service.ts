@@ -374,9 +374,12 @@ export async function expireInventoryReservations(batchSize = 200) {
   try {
     await session.withTransaction(async () => {
       const now = new Date();
+      // A submitted receipt or transaction ID is awaiting manual verification; keep its stock reserved.
+      const processingOrderIds = await PaymentAttempt.distinct('order', { status: 'processing' }).session(session);
       const reservations = await InventoryReservation.find({
         status: 'active',
         expiresAt: { $lte: now },
+        order: { $nin: processingOrderIds },
       })
         .sort({ expiresAt: 1 })
         .limit(Math.min(1000, Math.max(1, batchSize)))
