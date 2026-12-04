@@ -672,9 +672,7 @@ export async function updateAdminOrderDetails(orderId: string, input: AdminOrder
           }
         }
 
-        const targetStatus = reservations.every((reservation) => reservation.status === 'confirmed')
-          ? 'confirmed'
-          : 'active';
+        const targetStatus = order.payment.status === 'paid' ? 'confirmed' : 'active';
         const now = new Date();
 
         for (let itemIndex = 0; itemIndex < order.items.length; itemIndex += 1) {
@@ -780,7 +778,7 @@ export async function updateAdminOrderDetails(orderId: string, input: AdminOrder
                   variant,
                   quantity: newQuantity,
                   status: targetStatus,
-                  expiresAt: new Date(Date.now() + 15 * 60 * 1000),
+                  expiresAt: reservations[0]?.expiresAt ?? new Date(Date.now() + 15 * 60 * 1000),
                   confirmedAt: targetStatus === 'confirmed' ? now : null,
                 }], { session });
               }
