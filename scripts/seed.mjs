@@ -562,6 +562,11 @@ async function seedPaymentsAndFinance() {
       crypto: { asset: 'USDT', network: 'TRC20', walletAddress: 'DEMO_NOT_CONFIGURED' },
       isActive: false, sortOrder: 4,
     },
+    {
+      code: 'demo-other', name: 'روش پرداخت متفرقه آزمایشی', type: 'other',
+      description: 'برای تست پرداخت‌های خارج از روش‌های استاندارد؛ تأیید دستی مدیر لازم است.',
+      isActive: true, sortOrder: 5,
+    },
   ];
   const methods = {};
   for (const row of methodRows) {
@@ -589,13 +594,14 @@ async function seedPaymentsAndFinance() {
   const orders = await Order.find({ orderNumber: { $regex: /^DEMO-2026/ } }).sort({ orderNumber: 1 });
   for (const [index, order] of orders.entries()) {
     const methodType = order.payment.status === 'paid'
-      ? (order.status === 'delivered' && index % 2 === 0 ? 'cod' : 'bank_transfer')
+      ? (index % 4 === 0 ? 'other' : order.status === 'delivered' && index % 2 === 0 ? 'cod' : 'bank_transfer')
       : order.payment.status === 'pending'
-        ? (index % 2 === 0 ? 'bank_transfer' : 'online')
+        ? (index % 3 === 0 ? 'other' : index % 2 === 0 ? 'bank_transfer' : 'online')
         : 'bank_transfer';
     const method = methods[methodType];
     const attemptStatus = order.payment.status === 'paid' ? 'paid'
-      : order.payment.status === 'cancelled' ? 'rejected' : 'pending';
+      : order.payment.status === 'cancelled' ? 'rejected'
+      : methodType === 'other' ? 'processing' : 'pending';
     await PaymentAttempt.findOneAndUpdate(
       { order: order._id, method: method._id },
       { $set: {
@@ -608,7 +614,7 @@ async function seedPaymentsAndFinance() {
         currency: order.currency, status: attemptStatus,
         gatewayTransactionId: attemptStatus === 'paid' && methodType === 'online' ? 'DEMO-GATEWAY-' + index : '',
         trackingCode: attemptStatus === 'paid' && methodType === 'bank_transfer' ? 'DEMO-TRACK-' + index : '',
-        submittedAt: attemptStatus === 'pending' ? order.createdAt : null,
+        submittedAt: ['pending', 'processing'].includes(attemptStatus) ? order.createdAt : null,
         verifiedAt: attemptStatus === 'paid' ? order.createdAt : null,
         paidAt: attemptStatus === 'paid' ? order.createdAt : null,
       } },
@@ -646,7 +652,7 @@ async function seedPaymentsAndFinance() {
     { upsert: true, new: true, setDefaultsOnInsert: true },
   );
 
-  console.log('Payment methods: 4 | Financial accounts: 3 | Payment attempts and finance records seeded');
+  console.log('Payment methods: 5 | Financial accounts: 3 | Payment attempts and finance records seeded');
 }
 
 async function main() {
