@@ -59,9 +59,9 @@ function toForm(product: Product): Form {
   };
 }
 
-export type ProductsPageProps = { editorOnly?: boolean; editorProductId?: string; onEditorCancel?: () => void; onProductSaved?: () => void };
+export type ProductsPageProps = { editorOnly?: boolean; editorProductId?: string; onEditorCancel?: () => void; onProductSaved?: () => void; onInventoryChanged?: () => void };
 
-export default function ProductsManager({ editorOnly = false, editorProductId, onEditorCancel, onProductSaved }: ProductsPageProps) {
+export default function ProductsManager({ editorOnly = false, editorProductId, onEditorCancel, onProductSaved, onInventoryChanged }: ProductsPageProps) {
   const request = useRequestClient();
   const requestId = useRef(0);
   const [products,setProducts] = useState<Product[]>([]);
@@ -298,7 +298,7 @@ export default function ProductsManager({ editorOnly = false, editorProductId, o
           </>}
           {formError&&<p className="mt-5 rounded-lg border border-rose-200 bg-rose-50 p-3 text-[10px] text-rose-600 dark:border-rose-500/20 dark:bg-rose-500/10">{formError}</p>}
         </form>
-        {step===6 && !detailsLoading && <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6"><section className="space-y-4"><div><h3 className="text-sm font-extrabold">موجودی انبارها</h3><p className="mt-1 text-[10px] text-[#9299a3]">موجودی فیزیکی، رزروشده و آزاد هر انبار را مدیریت کنید. برای محصول جدید، ابتدا محصول را ذخیره کنید.</p></div>{selected?._id ? <ProductInventoryManager productId={selected._id} hasVariants={selected.hasVariants} variants={(selected.variants ?? []).filter((variant) => Boolean(variant._id)).map((variant) => ({ _id: variant._id as string, name: variant.name, sku: variant.sku, isActive: variant.isActive }))} /> : <div className="rounded-xl border border-dashed border-[#d8d4cb] bg-white p-5 text-center text-[10px] leading-6 text-[#9299a3] dark:border-white/10 dark:bg-white/[0.02]">برای ثبت موجودی، ابتدا اطلاعات محصول را با دکمه «ثبت محصول» ذخیره کنید. پس از ذخیره، همین تب فعال می‌شود.</div>}</section></div>}
+        {step===6 && !detailsLoading && <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6"><section className="space-y-4"><div><h3 className="text-sm font-extrabold">موجودی انبارها</h3><p className="mt-1 text-[10px] text-[#9299a3]">موجودی فیزیکی، رزروشده و آزاد هر انبار را مدیریت کنید. برای محصول جدید، ابتدا محصول را ذخیره کنید.</p></div>{selected?._id ? <ProductInventoryManager productId={selected._id} hasVariants={selected.hasVariants} variants={(selected.variants ?? []).filter((variant) => Boolean(variant._id)).map((variant) => ({ _id: variant._id as string, name: variant.name, sku: variant.sku, isActive: variant.isActive }))} onInventoryChanged={() => { setReload((value) => value + 1); onInventoryChanged?.(); }} /> : <div className="rounded-xl border border-dashed border-[#d8d4cb] bg-white p-5 text-center text-[10px] leading-6 text-[#9299a3] dark:border-white/10 dark:bg-white/[0.02]">برای ثبت موجودی، ابتدا اطلاعات محصول را با دکمه «ثبت محصول» ذخیره کنید. پس از ذخیره، همین تب فعال می‌شود.</div>}</section></div>}
         <ProductWizardFooter activeStep={step} saving={saving} detailsLoading={detailsLoading} uploading={uploading} mode={mode} onPrevious={() => setStep((current) => Math.max(0, current - 1))} onCancel={close} onNext={() => { setFormError(''); setStep((current) => Math.min(6, current + 1)); }} />
       </>}
       {mode==='view'&&<footer className="flex shrink-0 items-center justify-between border-t border-[#e9e6df] px-4 py-3 dark:border-white/10"><div>{selected?.isActive&&<button type="button" onClick={()=>setArchiveConfirm(true)} className={button+' text-rose-600'}>غیرفعال‌سازی</button>}</div><div className="flex gap-2"><button type="button" onClick={close} className={button+' border border-[#e3e5e8] dark:border-white/10'}>بستن</button><button type="button" onClick={()=>{setMode('edit');setStep(0);}} className={button+' bg-[#ff5a1f] text-white'}><AppIcon name="edit" size={14}/>ویرایش</button></div></footer>}
