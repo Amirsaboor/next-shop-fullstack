@@ -39,6 +39,7 @@ export const financialTransactionSchema = z.object({
   status: z.enum(['pending', 'confirmed']).default('confirmed'),
   note: z.string().trim().min(3).max(500),
   occurredAt: z.string().datetime().optional(),
+  dueAt: z.string().datetime().optional(),
 }).strict().superRefine((value, context) => {
   if (value.status === 'pending' && value.type !== 'expense') {
     context.addIssue({ code: 'custom', path: ['status'], message: 'فقط هزینه‌ها می‌توانند در وضعیت پرداخت‌نشده ثبت شوند' });
