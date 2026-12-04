@@ -3,7 +3,7 @@
 import AppIcon from '@/components/ui/AppIcon';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 
 type MenuChild = { label: string; href: string; icon: string };
@@ -52,12 +52,15 @@ const menuItems: MenuItem[] = [
 
 export default function AdminShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [dark, setDark] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [productsMenuOpen, setProductsMenuOpen] = useState(false);
+  const [logoutLoading, setLogoutLoading] = useState(false);
+  const [logoutError, setLogoutError] = useState('');
 
   useEffect(() => {
     const savedTheme = window.localStorage.getItem('admin-theme');
@@ -83,6 +86,21 @@ export default function AdminShell({ children }: { children: ReactNode }) {
       setProductsMenuOpen(true);
     }
   }, [pathname]);
+
+  async function logout() {
+    setLogoutLoading(true);
+    setLogoutError('');
+    try {
+      const response = await fetch('/api/auth/logout', { method: 'POST' });
+      if (!response.ok) throw new Error('خروج از حساب انجام نشد؛ دوباره تلاش کنید.');
+      router.replace('/');
+      router.refresh();
+    } catch (error) {
+      setLogoutError(error instanceof Error ? error.message : 'خروج از حساب ناموفق بود.');
+    } finally {
+      setLogoutLoading(false);
+    }
+  }
 
   const sidebarWidth = collapsed ? 'lg:mr-[88px]' : 'lg:mr-[264px]';
 
@@ -388,12 +406,14 @@ export default function AdminShell({ children }: { children: ReactNode }) {
                     <AppIcon name="settings" size={16} /> تنظیمات
                   </button>
                   <div className="mt-1 border-t border-[#eef0f2] pt-1 dark:border-white/10">
+                    {logoutError && <p role="alert" className="px-3 py-2 text-[10px] text-rose-600">{logoutError}</p>}
                     <button
                       type="button"
-                      onClick={() => setProfileOpen(false)}
-                      className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-xs text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10"
+                      disabled={logoutLoading}
+                      onClick={() => void logout()}
+                      className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-xs text-rose-600 hover:bg-rose-50 disabled:opacity-50 dark:hover:bg-rose-500/10"
                     >
-                      <AppIcon name="logout" size={16} /> خروج از حساب
+                      <AppIcon name="logout" size={16} /> {logoutLoading ? 'در حال خروج...' : 'خروج از حساب'}
                     </button>
                   </div>
                 </div>
