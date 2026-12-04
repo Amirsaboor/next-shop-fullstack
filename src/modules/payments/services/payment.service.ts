@@ -347,6 +347,14 @@ export async function submitCryptoPayment(userId: string, attemptId: string, inp
   }).select('_id');
   if (!order) throw new AppError('سفارش متعلق به این حساب نیست یا در وضعیت قابل پرداخت قرار ندارد', 409);
   if (attempt.status !== 'pending') throw new AppError('این درخواست پرداخت دیگر قابل ویرایش نیست', 409);
+  const hasExpiredReservation = await InventoryReservation.exists({
+    order: order._id,
+    status: 'active',
+    expiresAt: { $lte: new Date() },
+  });
+  if (hasExpiredReservation) {
+    throw new AppError('مهلت رزرو موجودی تمام شده است؛ امکان ثبت شناسه تراکنش برای این سفارش وجود ندارد', 409);
+  }
 
   const config = attempt.methodSnapshot.config as { network?: string };
   if (!config.network || config.network.toUpperCase() !== network) {
