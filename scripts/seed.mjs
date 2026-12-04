@@ -393,6 +393,11 @@ async function seedInventoryOperations(products) {
     { code: 'DEMO-THR', name: 'انبار آزمایشی تهران', province: 'تهران', city: 'تهران', address: 'تهران، خیابان نمونه', priority: 1 },
     { code: 'DEMO-THR-2', name: 'انبار آزمایشی تهران - ۲', province: 'تهران', city: 'تهران', address: 'تهران، خیابان نمونه، انبار دوم', priority: 2 },
   ];
+  await Warehouse.updateOne(
+    { code: 'DEMO-MHD' },
+    { $set: { code: 'DEMO-THR-2', name: 'انبار آزمایشی تهران - ۲', province: 'تهران', city: 'تهران', address: 'تهران، خیابان نمونه، انبار دوم', priority: 2, isActive: true } },
+  );
+
   const warehouses = [];
   for (const row of warehouseRows) {
     warehouses.push(await Warehouse.findOneAndUpdate(
