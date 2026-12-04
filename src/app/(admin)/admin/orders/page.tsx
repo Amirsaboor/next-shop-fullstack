@@ -213,7 +213,7 @@ export default function OrdersPage() {
       if (!response) {
         setOrders([]);
         setError('دریافت سفارش‌ها با مشکل مواجه شد.');
-        showToast('error', 'دریافت سفارش‌ها ناموفق بود', 'پاسخ معتبری از سرور دریافت نشد.');
+        
         return;
       }
       setOrders(response.data ?? []);
@@ -224,7 +224,7 @@ export default function OrdersPage() {
       setOrders([]);
       const message = requestError instanceof Error ? requestError.message : 'ارتباط با سرور برقرار نشد. دوباره تلاش کنید.';
       setError(message);
-      showToast('error', 'دریافت سفارش‌ها ناموفق بود', message);
+      
     } finally {
       if (requestId === listRequestId.current) setIsLoading(false);
     }
@@ -267,7 +267,7 @@ export default function OrdersPage() {
         if (!isCurrent) return;
         if (!response?.data) {
           setDetailsError('جزئیات سفارش دریافت نشد.');
-          showToast('error', 'جزئیات سفارش دریافت نشد', 'پاسخ معتبری از سرور دریافت نشد.');
+          
           return;
         }
         setSelectedOrder(response.data);
@@ -275,7 +275,7 @@ export default function OrdersPage() {
         if (isCurrent) {
           const message = requestError instanceof Error ? requestError.message : 'در دریافت جزئیات سفارش خطایی رخ داد.';
           setDetailsError(message);
-          showToast('error', 'دریافت جزئیات سفارش ناموفق بود', message);
+          
         }
       } finally {
         if (isCurrent) setDetailsLoading(false);
@@ -309,12 +309,12 @@ export default function OrdersPage() {
   const applyFilters = () => {
     if (filters.dateFrom && filters.dateTo && filters.dateFrom > filters.dateTo) {
       setError('تاریخ شروع نمی‌تواند بعد از تاریخ پایان باشد.');
-      showToast('error', 'فیلتر تاریخ معتبر نیست', 'تاریخ شروع باید قبل از تاریخ پایان باشد.');
+      
       return;
     }
     if (filters.minTotal && filters.maxTotal && Number(filters.minTotal) > Number(filters.maxTotal)) {
       setError('حداکثر مبلغ باید بیشتر از حداقل مبلغ باشد.');
-      showToast('error', 'محدوده مبلغ معتبر نیست', 'حداکثر مبلغ باید بیشتر از حداقل مبلغ باشد.');
+      
       return;
     }
     setError('');
@@ -344,7 +344,7 @@ export default function OrdersPage() {
       });
       if (!response?.data) {
         setStatusError('تغییر وضعیت سفارش انجام نشد.');
-        showToast('error', 'تغییر وضعیت انجام نشد', 'سرور نتیجه تغییر وضعیت را تأیید نکرد.');
+        
         return;
       }
       setSelectedOrder((current) => current ? { ...current, ...response.data } : current);
@@ -354,7 +354,7 @@ export default function OrdersPage() {
     } catch (requestError) {
       const message = requestError instanceof Error ? requestError.message : 'تغییر وضعیت سفارش با خطا مواجه شد.';
       setStatusError(message);
-      showToast('error', 'تغییر وضعیت انجام نشد', message);
+      
     } finally {
       setStatusSaving(false);
     }
@@ -377,7 +377,7 @@ export default function OrdersPage() {
       });
       if (!response?.data) {
         setStatusError('بروزرسانی محموله انجام نشد.');
-        showToast('error', 'بروزرسانی محموله انجام نشد', 'سرور نتیجه تغییر محموله را تأیید نکرد.');
+        
         return;
       }
       setSelectedOrder(response.data);
@@ -387,7 +387,7 @@ export default function OrdersPage() {
     } catch (requestError) {
       const message = requestError instanceof Error ? requestError.message : 'بروزرسانی محموله با خطا مواجه شد.';
       setStatusError(message);
-      showToast('error', 'بروزرسانی محموله ناموفق بود', message);
+      
     } finally {
       setStatusSaving(false);
     }
@@ -405,7 +405,7 @@ export default function OrdersPage() {
       });
       if (!response?.data) {
         setEditError('فهرست انبارها دریافت نشد.');
-        showToast('error', 'فهرست انبارها دریافت نشد', 'پاسخ معتبری از سرور دریافت نشد.');
+        
         return;
       }
       setWarehouses(response.data);
@@ -433,7 +433,7 @@ export default function OrdersPage() {
     } catch (requestError) {
       const message = requestError instanceof Error ? requestError.message : 'دریافت اطلاعات ویرایش سفارش ناموفق بود.';
       setEditError(message);
-      showToast('error', 'دریافت اطلاعات ویرایش ناموفق بود', message);
+      
     } finally {
       setEditLoading(false);
     }
@@ -481,7 +481,7 @@ export default function OrdersPage() {
       });
       if (!response?.data) {
         setEditError('ویرایش سفارش انجام نشد.');
-        showToast('error', 'ویرایش سفارش انجام نشد', 'سرور نتیجه ذخیره تغییرات را تأیید نکرد.');
+        
         return;
       }
       setSelectedOrder(response.data);
@@ -492,7 +492,7 @@ export default function OrdersPage() {
     } catch (requestError) {
       const message = requestError instanceof Error ? requestError.message : 'ذخیره تغییرات سفارش ناموفق بود.';
       setEditError(message);
-      showToast('error', 'ذخیره سفارش ناموفق بود', message);
+      
     } finally {
       setEditSaving(false);
     }
