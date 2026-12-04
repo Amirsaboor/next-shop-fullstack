@@ -20,7 +20,6 @@ function getPageTitle(pathname: string) {
   if (pathname.startsWith('/admin/subgroups')) return 'زیرگروه‌ها';
   if (pathname.startsWith('/admin/orders')) return 'سفارش‌ها';
   if (pathname.startsWith('/admin/warehouses')) return 'مدیریت انبارها';
-  if (pathname.startsWith('/admin/inventory')) return 'موجودی کالا';
   if (pathname.startsWith('/admin/payment-methods')) return 'روش‌های پرداخت';
   if (pathname.startsWith('/admin/finance')) return 'مدیریت مالی';
   if (pathname.startsWith('/admin/payments')) return 'بررسی پرداخت‌ها';
@@ -43,7 +42,6 @@ const menuItems: MenuItem[] = [
   },
   { label: 'سفارش‌ها', href: '/admin/orders', icon: 'receipt' },
   { label: 'انبارها', href: '/admin/warehouses', icon: 'box' },
-  { label: 'موجودی کالا', href: '/admin/inventory', icon: 'package' },
   { label: 'روش‌های پرداخت', href: '/admin/payment-methods', icon: 'layers' },
   { label: 'مدیریت مالی', href: '/admin/finance', icon: 'activity' },
   { label: 'بررسی پرداخت‌ها', href: '/admin/payments', icon: 'layers' },
