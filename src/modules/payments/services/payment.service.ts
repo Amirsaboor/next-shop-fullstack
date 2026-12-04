@@ -328,7 +328,17 @@ export async function initializeOrderPaymentWithMethod(userId: string, orderId: 
 
       currentOrder.payment.provider = method.code;
       currentOrder.payment.transactionId = gatewayTransactionId || attempt._id.toString();
-      if (method.type === 'cod') currentOrder.status = 'processing';
+      if (method.type === 'cod' && currentOrder.status === 'pending_payment') {
+        currentOrder.status = 'processing';
+        currentOrder.statusHistory.push({
+          from: 'pending_payment',
+          to: 'processing',
+          note: 'سفارش با روش پرداخت در محل ثبت شد',
+          changedBy: null,
+          changedAt: new Date(),
+          source: 'system',
+        });
+      }
       await currentOrder.save({ session });
 
       result = {
