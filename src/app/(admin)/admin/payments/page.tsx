@@ -41,7 +41,7 @@ export default function PaymentReviewPage(){
  const compatible=useMemo(()=>accounts.filter((a)=>a.currency===selected?.currency),[accounts,selected]);
  function openReview(item:PaymentAttempt,status:'paid'|'rejected'){setSelected(item);setDecision(status);setAccountId(accounts.find((a)=>a.currency===item.currency)?._id??'');setError('');}
  async function submit(){
-  if(!selected)return;
+  if(!selected||saving)return;
   if(decision==='paid'&&!accountId){setError('حساب مقصد دریافت وجه را انتخاب کنید');return;}
   setSaving(true);setError('');
   try{
