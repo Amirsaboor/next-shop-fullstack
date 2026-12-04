@@ -83,6 +83,7 @@ export default function WarehousesPage() {
         url: editing ? '/api/admin/warehouses/' + editing._id : '/api/admin/warehouses',
         data: form,
         errorTitle: editing ? 'ویرایش انبار' : 'ثبت انبار',
+        successMessage: editing ? 'اطلاعات انبار ویرایش شد' : 'انبار جدید ثبت شد',
       });
       setModalOpen(false);
       showToast('success', editing ? 'اطلاعات انبار ویرایش شد' : 'انبار جدید ثبت شد');
@@ -98,9 +99,9 @@ export default function WarehousesPage() {
     setError('');
     try {
       if (warehouse.isActive) {
-        await request({ method: 'delete', url: '/api/admin/warehouses/' + warehouse._id, errorTitle: 'غیرفعال‌سازی انبار' });
+        await request({ method: 'delete', url: '/api/admin/warehouses/' + warehouse._id, errorTitle: 'غیرفعال‌سازی انبار', successMessage: 'انبار غیرفعال شد' });
       } else {
-        await request({ method: 'patch', url: '/api/admin/warehouses/' + warehouse._id, data: { isActive: true }, errorTitle: 'فعال‌سازی انبار' });
+        await request({ method: 'patch', url: '/api/admin/warehouses/' + warehouse._id, data: { isActive: true }, errorTitle: 'فعال‌سازی انبار', successMessage: 'انبار فعال شد' });
       }
       showToast('success', warehouse.isActive ? 'انبار غیرفعال شد' : 'انبار فعال شد');
       await loadWarehouses();
