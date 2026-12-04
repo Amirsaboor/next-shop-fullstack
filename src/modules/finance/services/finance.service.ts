@@ -229,7 +229,7 @@ export async function getFinanceObligations() {
       amount: item.amount.toString(),
       currency: item.currency,
       note: item.note,
-      dueAt: item.dueAt ?? item.occurredAt,
+      dueAt: item.dueAt ? item.dueAt.toISOString() : null,
       account: item.account,
     })),
   };
