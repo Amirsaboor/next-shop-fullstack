@@ -87,7 +87,7 @@ export async function updateWarehouse(warehouseId: string, input: UpdateWarehous
     }
   }
 
-  if (input.city !== undefined || input.province !== undefined) {
+  if (input.city !== undefined || input.province !== undefined || (input.isActive === true && !warehouse.isActive)) {
     const nextCity = input.city ?? warehouse.city;
     const nextProvince = input.province ?? warehouse.province;
     const otherActiveWarehouses = await Warehouse.find({ _id: { $ne: warehouseId }, isActive: true }).select('city province').lean();
