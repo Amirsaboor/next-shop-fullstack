@@ -91,6 +91,7 @@ export async function listFinancialTransactions(options: {
     ? await Order.find({ _id: { $in: orderIds } }).populate('user', 'firstName lastName mobile').lean()
     : [];
   const orderById = new Map(relatedOrders.map((order) => [order._id.toString(), order as unknown as {
+    _id?: mongoose.Types.ObjectId;
     orderNumber?: string;
     payment?: { provider?: string };
     user?: { firstName?: string; lastName?: string; mobile?: string } | null;
