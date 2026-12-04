@@ -1,7 +1,7 @@
 'use client';
 
 import AppIcon from '@/components/ui/AppIcon';
-import { useAdminToast } from '@/components/admin/toast-provider';
+import { useToast } from '@/components/admin/toast-provider';
 import { useRequestClient } from '@/hooks/use-request-client';
 import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -38,7 +38,7 @@ const typeLabels: Record<MethodType,string> = {
 
 export default function PaymentMethodsPage() {
   const request=useRequestClient();
-  const showToast=useAdminToast();
+  const showToast=useToast();
   const [methods,setMethods]=useState<PaymentMethod[]>([]);
   const [form,setForm]=useState<MethodForm>(empty);
   const [editing,setEditing]=useState<PaymentMethod|null>(null);
