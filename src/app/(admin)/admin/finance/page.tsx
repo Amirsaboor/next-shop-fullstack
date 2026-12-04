@@ -141,7 +141,8 @@ export default function FinancePage() {
     if (saving) return;
     setSaving(true);
     try {
-      await request({ method: 'patch', url: '/api/admin/finance/transactions/' + id, errorTitle: 'ثبت پرداخت هزینه' });
+      const response = await request({ method: 'patch', url: '/api/admin/finance/transactions/' + id, errorTitle: 'ثبت پرداخت هزینه' });
+      if (!response?.success) throw new Error('سرور نتیجه پرداخت هزینه را تأیید نکرد.');
       showToast('success', 'پرداخت هزینه ثبت شد', 'مانده حساب و فهرست تعهدات به‌روزرسانی شد.');
       await load();
     } catch (reason) {
@@ -157,7 +158,8 @@ export default function FinancePage() {
     if (saving) return;
     setSaving(true);
     try {
-      await request({ method: 'post', url: '/api/admin/finance/accounts', data: accountForm, errorTitle: 'ثبت حساب مالی' });
+      const response = await request({ method: 'post', url: '/api/admin/finance/accounts', data: accountForm, errorTitle: 'ثبت حساب مالی' });
+      if (!response?.success) throw new Error('سرور ایجاد حساب مالی را تأیید نکرد.');
       setDialog(null);
       showToast('success', 'حساب مالی ایجاد شد');
       await load();
@@ -175,12 +177,13 @@ export default function FinancePage() {
     if (saving) return;
     setSaving(true);
     try {
-      await request({
+      const response = await request({
         method: 'post',
         url: '/api/admin/finance/transactions',
         data: { ...transactionForm, dueAt: transactionForm.dueAt ? new Date(transactionForm.dueAt + 'T12:00:00').toISOString() : undefined },
         errorTitle: 'ثبت تراکنش مالی',
       });
+      if (!response?.success) throw new Error('سرور ثبت تراکنش مالی را تأیید نکرد.');
       setDialog(null);
       showToast('success', 'تراکنش مالی ثبت شد');
       await load();
