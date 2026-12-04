@@ -105,11 +105,13 @@ export async function listFinancialTransactions(options: {
             ? latestAttemptByOrder.get(item.referenceId.toString())
             : undefined
         : undefined;
-      const relatedOrder = (attempt?.order as unknown as {
-        orderNumber?: string;
-        payment?: { provider?: string };
-        user?: { firstName?: string; lastName?: string; mobile?: string } | null;
-      } | undefined) ?? (item.referenceId ? orderById.get(item.referenceId.toString()) : undefined);
+      const relatedOrder = item.referenceType === 'payment'
+        ? attempt?.order as unknown as {
+            orderNumber?: string;
+            payment?: { provider?: string };
+            user?: { firstName?: string; lastName?: string; mobile?: string } | null;
+          } | undefined
+        : item.referenceId ? orderById.get(item.referenceId.toString()) : undefined;
       return {
         ...item,
         amount: item.amount.toString(),
