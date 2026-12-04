@@ -334,7 +334,7 @@ export async function initializeOrderPaymentWithMethod(userId: string, orderId: 
         methodSnapshot: { name: method.name, code: method.code, type: method.type, config: config ?? {} },
         amount: mongoose.Types.Decimal128.fromString(String(order.total)),
         currency: order.currency,
-        status: method.type === 'online' ? 'processing' : 'pending',
+        status: method.type === 'online' || method.type === 'other' ? 'processing' : 'pending',
         gatewayTransactionId,
       }], { session });
 
