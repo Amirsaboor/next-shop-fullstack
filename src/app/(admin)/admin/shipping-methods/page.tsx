@@ -58,12 +58,13 @@ export default function ShippingMethodsPage() {
     if (!Number.isInteger(minDays) || !Number.isInteger(maxDays) || minDays < 1 || maxDays < minDays) { setError('بازه زمان تحویل معتبر نیست.'); return; }
     setSaving(true); setError('');
     try {
-      await request<ShippingMethod>({
+      const response = await request<ShippingMethod>({
         method: editing ? 'put' : 'post',
         url: editing ? '/api/admin/shipping-methods/' + editing._id : '/api/admin/shipping-methods',
         data: { name: form.name, code: form.code.toLowerCase().trim(), description: form.description, price, estimatedMinDays: minDays, estimatedMaxDays: maxDays, sortOrder: Number(form.sortOrder) || 0, isActive: form.isActive },
         errorTitle: editing ? 'ویرایش روش ارسال' : 'ثبت روش ارسال',
       });
+      if (!response?.success) throw new Error('سرور ذخیره روش ارسال را تأیید نکرد.');
       setModalOpen(false);
       showToast('success', editing ? 'روش ارسال ویرایش شد' : 'روش ارسال اضافه شد');
       await load();
@@ -78,7 +79,8 @@ export default function ShippingMethodsPage() {
     if (busyId) return;
     setBusyId(method._id);
     try {
-      await request({ method: 'patch', url: '/api/admin/shipping-methods/' + method._id, data: { isActive: !method.isActive }, errorTitle: 'تغییر وضعیت روش ارسال' });
+      const response = await request({ method: 'patch', url: '/api/admin/shipping-methods/' + method._id, data: { isActive: !method.isActive }, errorTitle: 'تغییر وضعیت روش ارسال' });
+      if (!response?.success) throw new Error('سرور تغییر وضعیت روش ارسال را تأیید نکرد.');
       showToast('success', method.isActive ? 'روش ارسال غیرفعال شد' : 'روش ارسال فعال شد');
       await load();
     } catch (reason) {
