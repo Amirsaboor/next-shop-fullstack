@@ -81,7 +81,11 @@ export async function listFinancialTransactions(options: {
   const relatedOrders = orderIds.length
     ? await Order.find({ _id: { $in: orderIds } }).populate('user', 'firstName lastName mobile').lean()
     : [];
-  const orderById = new Map(relatedOrders.map((order) => [order._id.toString(), order]));
+  const orderById = new Map(relatedOrders.map((order) => [order._id.toString(), order as unknown as {
+    orderNumber?: string;
+    payment?: { provider?: string };
+    user?: { firstName?: string; lastName?: string; mobile?: string } | null;
+  }]));
 
   return {
     items: items.map((item) => {
