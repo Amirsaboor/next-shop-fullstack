@@ -10,6 +10,7 @@ import InventoryReservation from '@/modules/inventory/models/inventory-reservati
 import InventoryTransfer from '@/modules/inventory/models/inventory-transfer.model';
 import Warehouse from '@/modules/inventory/models/warehouse.model';
 import Order from '@/modules/orders/models/order.model';
+import PaymentAttempt from '@/modules/payments/models/payment-attempt.model';
 import Product from '@/modules/products/models/product.model';
 import type { InventoryAdjustmentInput, InventoryTransferInput } from '@/lib/validations/inventory.schema';
 
@@ -424,9 +425,10 @@ export async function expireInventoryReservations(batchSize = 200) {
       }
 
       if (affectedOrderIds.size > 0) {
+        const affectedIds = Array.from(affectedOrderIds);
         await Order.updateMany(
           {
-            _id: { $in: Array.from(affectedOrderIds) },
+            _id: { $in: affectedIds },
             status: 'pending_payment',
             'payment.status': 'pending',
           },
@@ -435,6 +437,16 @@ export async function expireInventoryReservations(batchSize = 200) {
               status: 'cancelled',
               'payment.status': 'cancelled',
             },
+          },
+          { session },
+        );
+        await PaymentAttempt.updateMany(
+          {
+            order: { $in: affectedIds },
+            status: { $in: ['pending', 'processing'] },
+          },
+          {
+            $set: { status: 'rejected', verifiedAt: now },
           },
           { session },
         );
