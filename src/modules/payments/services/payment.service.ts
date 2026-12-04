@@ -203,6 +203,36 @@ export async function confirmOrderPayment(input: ConfirmOrderPaymentInput) {
         throw new AppError('تغییر وضعیت پرداخت سفارش انجام نشد', 409);
       }
 
+      const onlineAttempt = await PaymentAttempt.findOne({
+        order: order._id,
+        'methodSnapshot.type': 'online',
+        status: 'processing',
+      }).sort({ createdAt: -1 }).session(session);
+      if (onlineAttempt) {
+        onlineAttempt.status = 'paid';
+        onlineAttempt.gatewayTransactionId = input.transactionId;
+        onlineAttempt.paidAt = new Date();
+        onlineAttempt.verifiedAt = new Date();
+        await onlineAttempt.save({ session });
+      }
+
+      await FinancialTransaction.create([{
+        account: null,
+        type: 'income',
+        amount: mongoose.Types.Decimal128.fromString(String(order.total)),
+        currency: order.currency,
+        status: 'confirmed',
+        category: 'دریافت سفارش آنلاین',
+        referenceType: onlineAttempt ? 'payment' : 'order',
+        referenceId: onlineAttempt?._id ?? order._id,
+        idempotencyKey: onlineAttempt
+          ? 'payment-attempt:' + onlineAttempt._id.toString()
+          : 'online-order-payment:' + order._id.toString(),
+        note: 'دریافت آنلاین سفارش ' + order.orderNumber,
+        occurredAt: new Date(),
+        confirmedAt: new Date(),
+      }], { session });
+
       confirmedOrder = updatedOrder.toObject();
     });
   } finally {
