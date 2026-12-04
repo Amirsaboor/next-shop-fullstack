@@ -599,11 +599,15 @@ export async function updateAdminOrderDetails(orderId: string, input: AdminOrder
     await session.withTransaction(async () => {
       const order = await Order.findById(orderId).session(session);
       if (!order) throw new AppError('سفارش موردنظر پیدا نشد', 404);
-      if (['cancelled', 'refunded', 'delivered'].includes(order.status)) {
+      if (['cancelled', 'refunded', 'delivered', 'shipped'].includes(order.status)) {
         throw new AppError('ویرایش این سفارش در وضعیت فعلی مجاز نیست', 409);
       }
 
       if (input.shippingAddress) {
+        const existingShipments = await Shipment.find({ order: order._id }).session(session);
+        if (existingShipments.some((shipment) => shipment.status !== 'pending')) {
+          throw new AppError('پس از شروع ارسال، نشانی گیرنده قابل تغییر نیست', 409);
+        }
         Object.assign(order.shippingAddress, input.shippingAddress);
       }
       if (input.customerNote !== undefined) {
