@@ -6,6 +6,7 @@ import mongoose from 'mongoose';
 import { AppError } from '@/lib/errors/app-error';
 import InventoryBalance from '@/modules/inventory/models/inventory-balance.model';
 import InventoryMovement from '@/modules/inventory/models/inventory-movement.model';
+import InventoryReservation from '@/modules/inventory/models/inventory-reservation.model';
 import InventoryTransfer from '@/modules/inventory/models/inventory-transfer.model';
 import Warehouse from '@/modules/inventory/models/warehouse.model';
 import Order from '@/modules/orders/models/order.model';
@@ -97,7 +98,10 @@ export async function adjustInventory(input: InventoryAdjustmentInput, performed
       const warehouse = await Warehouse.findOne({ _id: input.warehouseId, isActive: true }).session(session);
       if (!warehouse) throw new AppError('انبار فعال موردنظر پیدا نشد', 404);
 
-      const product = await Product.findById(input.productId).select('_id hasVariants variants').session(session);
+      const product = (await Product.findById(input.productId).select('_id hasVariants variants').session(session)) as {
+        hasVariants: boolean;
+        variants: Array<{ _id: mongoose.Types.ObjectId }>;
+      } | null;
       if (!product) throw new AppError('محصول موردنظر پیدا نشد', 404);
 
       if (product.hasVariants && !input.variantId) {
@@ -202,7 +206,10 @@ export async function transferInventory(input: InventoryTransferInput, performed
 
       // Validate every product/variant before writing any stock changes.
       for (const item of items) {
-        const product = await Product.findById(item.productId).select('_id hasVariants variants').session(session);
+        const product = (await Product.findById(item.productId).select('_id hasVariants variants').session(session)) as {
+          hasVariants: boolean;
+          variants: Array<{ _id: mongoose.Types.ObjectId }>;
+        } | null;
         if (!product) throw new AppError('یکی از محصولات انتقال پیدا نشد', 404);
         if (product.hasVariants && !item.variantId) {
           throw new AppError('برای محصول دارای تنوع باید تنوع مشخص شود', 400);
