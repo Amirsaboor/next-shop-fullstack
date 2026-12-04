@@ -12,7 +12,7 @@ import InventoryMovement from '@/modules/inventory/models/inventory-movement.mod
 import InventoryReservation from '@/modules/inventory/models/inventory-reservation.model';
 import Shipment from '@/modules/orders/models/shipment.model';
 import PaymentAttempt from '@/modules/payments/models/payment-attempt.model';
-import '@/modules/inventory/models/warehouse.model';
+import Warehouse from '@/modules/inventory/models/warehouse.model';
 import Product from '@/modules/products/models/product.model';
 import User from '@/modules/users/models/user.model';
 import type { CreateOrderInput } from '@/lib/validations/order.schema';
@@ -567,6 +567,289 @@ export async function getAdminOrderById(orderId: string) {
       amount: attempt.amount.toString(),
     })),
   };
+}
+
+
+export type AdminOrderEditInput = {
+  shippingAddress?: Partial<{
+    label: string;
+    recipientName: string;
+    mobile: string;
+    province: string;
+    city: string;
+    postalCode: string;
+    address: string;
+    plaque: string;
+    unit: string;
+  }>;
+  customerNote?: string;
+  allocations?: Array<{
+    orderItemIndex: number;
+    items: Array<{ warehouseId: string; quantity: number }>;
+  }>;
+};
+
+export async function updateAdminOrderDetails(orderId: string, input: AdminOrderEditInput) {
+  if (!mongoose.isObjectIdOrHexString(orderId)) {
+    throw new AppError('شناسه سفارش معتبر نیست', 400);
+  }
+
+  const session = await mongoose.startSession();
+  try {
+    await session.withTransaction(async () => {
+      const order = await Order.findById(orderId).session(session);
+      if (!order) throw new AppError('سفارش موردنظر پیدا نشد', 404);
+      if (['cancelled', 'refunded', 'delivered'].includes(order.status)) {
+        throw new AppError('ویرایش این سفارش در وضعیت فعلی مجاز نیست', 409);
+      }
+
+      if (input.shippingAddress) {
+        Object.assign(order.shippingAddress, input.shippingAddress);
+      }
+      if (input.customerNote !== undefined) {
+        order.customerNote = input.customerNote;
+      }
+
+      if (input.allocations) {
+        const shipments = await Shipment.find({ order: order._id }).session(session);
+        if (shipments.some((shipment) => shipment.status !== 'pending')) {
+          throw new AppError('پس از شروع ارسال، جابه‌جایی انبارهای سفارش مجاز نیست', 409);
+        }
+        if (shipments.some((shipment) => shipment.status === 'cancelled')) {
+          throw new AppError('سفارش دارای محموله لغوشده است و امکان بازتخصیص خودکار ندارد', 409);
+        }
+
+        const reservations = await InventoryReservation.find({
+          order: order._id,
+          status: { $in: ['active', 'confirmed'] },
+        }).session(session);
+        if (reservations.length === 0) {
+          throw new AppError('برای این سفارش رزرو فعالی پیدا نشد؛ جابه‌جایی انبار امن نیست', 409);
+        }
+
+        const allocationByIndex = new Map<number, Map<string, number>>();
+        for (const itemPlan of input.allocations) {
+          if (!Number.isInteger(itemPlan.orderItemIndex) ||
+              itemPlan.orderItemIndex < 0 ||
+              itemPlan.orderItemIndex >= order.items.length ||
+              allocationByIndex.has(itemPlan.orderItemIndex)) {
+            throw new AppError('ساختار تخصیص انبارها معتبر نیست', 400);
+          }
+          const warehouseQuantities = new Map<string, number>();
+          for (const allocation of itemPlan.items) {
+            if (!mongoose.isObjectIdOrHexString(allocation.warehouseId) ||
+                !Number.isSafeInteger(allocation.quantity) ||
+                allocation.quantity < 1 ||
+                warehouseQuantities.has(allocation.warehouseId)) {
+              throw new AppError('مقادیر تخصیص انبار معتبر نیستند', 400);
+            }
+            warehouseQuantities.set(allocation.warehouseId, allocation.quantity);
+          }
+          allocationByIndex.set(itemPlan.orderItemIndex, warehouseQuantities);
+        }
+
+        if (allocationByIndex.size !== order.items.length) {
+          throw new AppError('تخصیص انبار باید برای تمام اقلام سفارش مشخص شود', 400);
+        }
+
+        const warehouseIds = Array.from(new Set(
+          Array.from(allocationByIndex.values()).flatMap((quantities) => Array.from(quantities.keys()))
+        ));
+        const warehouses = await Warehouse.find({
+          _id: { $in: warehouseIds },
+          isActive: true,
+        }).select('_id').session(session).lean();
+        if (warehouses.length !== warehouseIds.length) {
+          throw new AppError('یکی از انبارهای انتخاب‌شده فعال یا معتبر نیست', 409);
+        }
+
+        for (let itemIndex = 0; itemIndex < order.items.length; itemIndex += 1) {
+          const desired = allocationByIndex.get(itemIndex);
+          if (!desired) throw new AppError('تخصیص یکی از اقلام سفارش مشخص نشده است', 400);
+          const allocatedQuantity = Array.from(desired.values()).reduce((sum, quantity) => sum + quantity, 0);
+          if (allocatedQuantity !== order.items[itemIndex].quantity) {
+            throw new AppError('مجموع تخصیص انبارها باید با تعداد هر قلم سفارش برابر باشد', 400);
+          }
+        }
+
+        const targetStatus = reservations.every((reservation) => reservation.status === 'confirmed')
+          ? 'confirmed'
+          : 'active';
+        const now = new Date();
+
+        for (let itemIndex = 0; itemIndex < order.items.length; itemIndex += 1) {
+          const item = order.items[itemIndex];
+          const variantId = item.variant?.id;
+          const variant = variantId && mongoose.isObjectIdOrHexString(variantId)
+            ? new mongoose.Types.ObjectId(variantId)
+            : null;
+          const desired = allocationByIndex.get(itemIndex)!;
+
+          const existingForItem = await InventoryReservation.find({
+            order: order._id,
+            orderItemIndex: itemIndex,
+          }).session(session);
+
+          const existingByWarehouse = new Map(
+            existingForItem.map((reservation) => [reservation.warehouse.toString(), reservation])
+          );
+
+          const allWarehouseIds = new Set([
+            ...existingByWarehouse.keys(),
+            ...desired.keys(),
+          ]);
+
+          for (const warehouseId of allWarehouseIds) {
+            const existing = existingByWarehouse.get(warehouseId);
+            const oldQuantity = existing && ['active', 'confirmed'].includes(existing.status)
+              ? existing.quantity
+              : 0;
+            const newQuantity = desired.get(warehouseId) ?? 0;
+            const delta = newQuantity - oldQuantity;
+            const warehouseObjectId = new mongoose.Types.ObjectId(warehouseId);
+
+            if (delta > 0) {
+              const balance = await InventoryBalance.findOneAndUpdate(
+                {
+                  warehouse: warehouseObjectId,
+                  product: item.product,
+                  variant,
+                  $expr: { $gte: [{ $subtract: ['$quantity', '$reserved'] }, delta] },
+                },
+                { $inc: { reserved: delta } },
+                { new: true, session },
+              );
+              if (!balance) {
+                throw new AppError('موجودی آزاد انبار انتخاب‌شده برای این تخصیص کافی نیست', 409);
+              }
+              await InventoryMovement.create([{
+                warehouse: warehouseObjectId,
+                product: item.product,
+                variant,
+                type: 'reservation',
+                quantity: delta,
+                balanceBefore: balance.quantity,
+                balanceAfter: balance.quantity,
+                referenceType: 'order',
+                referenceId: order._id,
+                note: 'افزایش رزرو در بازتخصیص سفارش ' + order.orderNumber,
+              }], { session });
+            } else if (delta < 0) {
+              const releaseQuantity = Math.abs(delta);
+              const balance = await InventoryBalance.findOneAndUpdate(
+                {
+                  warehouse: warehouseObjectId,
+                  product: item.product,
+                  variant,
+                  reserved: { $gte: releaseQuantity },
+                },
+                { $inc: { reserved: -releaseQuantity } },
+                { new: true, session },
+              );
+              if (!balance) {
+                throw new AppError('آزادسازی رزرو قبلی ممکن نشد؛ موجودی انبار با رزروها سازگار نیست', 409);
+              }
+              await InventoryMovement.create([{
+                warehouse: warehouseObjectId,
+                product: item.product,
+                variant,
+                type: 'reservation_release',
+                quantity: releaseQuantity,
+                balanceBefore: balance.quantity,
+                balanceAfter: balance.quantity,
+                referenceType: 'order',
+                referenceId: order._id,
+                note: 'آزادسازی رزرو در بازتخصیص سفارش ' + order.orderNumber,
+              }], { session });
+            }
+
+            if (newQuantity > 0) {
+              if (existing) {
+                existing.quantity = newQuantity;
+                existing.status = targetStatus;
+                existing.releasedAt = null;
+                existing.expiredAt = null;
+                if (targetStatus === 'confirmed') existing.confirmedAt = existing.confirmedAt ?? now;
+                await existing.save({ session });
+              } else {
+                await InventoryReservation.create([{
+                  order: order._id,
+                  orderItemIndex: itemIndex,
+                  warehouse: warehouseObjectId,
+                  product: item.product,
+                  variant,
+                  quantity: newQuantity,
+                  status: targetStatus,
+                  expiresAt: new Date(Date.now() + 15 * 60 * 1000),
+                  confirmedAt: targetStatus === 'confirmed' ? now : null,
+                }], { session });
+              }
+            } else if (existing && ['active', 'confirmed'].includes(existing.status)) {
+              existing.status = 'released';
+              existing.releasedAt = now;
+              await existing.save({ session });
+            }
+          }
+
+          item.allocations = Array.from(desired.entries()).map(([warehouseId, quantity]) => ({
+            warehouse: new mongoose.Types.ObjectId(warehouseId),
+            quantity,
+          }));
+        }
+
+        await Shipment.deleteMany({ order: order._id, status: 'pending' }, { session });
+
+        const shipmentGroups = new Map<string, {
+          warehouse: mongoose.Types.ObjectId;
+          items: Array<{
+            orderItemIndex: number;
+            product: mongoose.Types.ObjectId;
+            variant: mongoose.Types.ObjectId | null;
+            quantity: number;
+          }>;
+        }>();
+
+        for (let itemIndex = 0; itemIndex < order.items.length; itemIndex += 1) {
+          const item = order.items[itemIndex];
+          const variantId = item.variant?.id;
+          const variant = variantId && mongoose.isObjectIdOrHexString(variantId)
+            ? new mongoose.Types.ObjectId(variantId)
+            : null;
+          for (const allocation of item.allocations) {
+            const warehouseId = allocation.warehouse.toString();
+            const group = shipmentGroups.get(warehouseId) ?? {
+              warehouse: allocation.warehouse,
+              items: [],
+            };
+            group.items.push({
+              orderItemIndex: itemIndex,
+              product: item.product,
+              variant,
+              quantity: allocation.quantity,
+            });
+            shipmentGroups.set(warehouseId, group);
+          }
+        }
+
+        const shipmentDocuments = Array.from(shipmentGroups.values()).map((group) => ({
+          shipmentNumber: 'SHP-' + order.orderNumber.slice(4) + '-' + randomBytes(2).toString('hex').toUpperCase(),
+          order: order._id,
+          warehouse: group.warehouse,
+          items: group.items,
+          status: 'pending',
+        }));
+        if (shipmentDocuments.length) {
+          await Shipment.create(shipmentDocuments, { session });
+        }
+      }
+
+      await order.save({ session });
+    });
+  } finally {
+    await session.endSession();
+  }
+
+  return getAdminOrderById(orderId);
 }
 
 export type AdminShipmentStatus = 'shipped' | 'delivered';
