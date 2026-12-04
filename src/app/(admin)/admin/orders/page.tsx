@@ -53,7 +53,7 @@ type OrderPaymentAttempt = {
   verifiedAt: string | null;
   paidAt: string | null;
 };
-type OrderStatusHistory = { from: OrderStatus; to: OrderStatus; note: string; changedBy: { firstName: string; lastName: string } | null; changedAt: string; source: 'admin' | 'system' };
+type OrderStatusHistory = { from: OrderStatus | null; to: OrderStatus; note: string; changedBy: { firstName: string; lastName: string } | null; changedAt: string; source: 'admin' | 'system' };
 type Order = {
   _id: string;
   orderNumber: string;
@@ -753,7 +753,7 @@ export default function OrdersPage() {
 
                   <section className="rounded-2xl bg-white p-4 dark:bg-white/[0.045]">
                     <div className="flex items-center justify-between gap-3"><div><h3 className="text-xs font-bold">تاریخچه تغییر وضعیت</h3><p className="mt-1 text-[9px] text-[#9299a3]">تمام تغییرات، دلیل آن‌ها و مدیر ثبت‌کننده</p></div><span className="rounded-lg bg-[#f4f2ed] px-2 py-1 text-[9px] dark:bg-white/[0.06]">{formatNumber(selectedOrder.statusHistory?.length ?? 0)} رویداد</span></div>
-                    {(selectedOrder.statusHistory ?? []).length === 0 ? <p className="mt-4 rounded-xl border border-dashed border-[#e5e2dc] p-4 text-center text-[10px] text-[#9299a3] dark:border-white/10">برای این سفارش هنوز تاریخچه‌ای ثبت نشده است.</p> : <ol className="mt-4 space-y-4">{[...(selectedOrder.statusHistory ?? [])].reverse().map((entry,index)=><li key={entry.changedAt+index} className="relative border-r-2 border-[#ffb18f] pr-4"><span className="absolute -right-[5px] top-1 h-2 w-2 rounded-full bg-[#ff5a1f]"/><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-[10px] font-bold">{statusLabels[entry.from]} <span className="px-1 text-[#ff5a1f]">←</span> {statusLabels[entry.to]}</p><time className="text-[9px] text-[#9299a3]">{formatDate(entry.changedAt)}</time></div><p className="mt-2 whitespace-pre-wrap text-[10px] leading-6 text-[#68717d] dark:text-white/65">{entry.note}</p><p className="mt-1 text-[9px] text-[#a0a6af]">{entry.source==='system'?'سیستم':'مدیر'}{entry.changedBy ? ' · '+(entry.changedBy.firstName+' '+entry.changedBy.lastName).trim() : ''}</p></li>)}</ol>}
+                    {(selectedOrder.statusHistory ?? []).length === 0 ? <p className="mt-4 rounded-xl border border-dashed border-[#e5e2dc] p-4 text-center text-[10px] text-[#9299a3] dark:border-white/10">برای این سفارش هنوز تاریخچه‌ای ثبت نشده است.</p> : <ol className="mt-4 space-y-4">{[...(selectedOrder.statusHistory ?? [])].reverse().map((entry,index)=><li key={entry.changedAt+index} className="relative border-r-2 border-[#ffb18f] pr-4"><span className="absolute -right-[5px] top-1 h-2 w-2 rounded-full bg-[#ff5a1f]"/><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-[10px] font-bold">{entry.from ? statusLabels[entry.from]+' ← '+statusLabels[entry.to] : 'ثبت سفارش'}</p><time className="text-[9px] text-[#9299a3]">{formatDate(entry.changedAt)}</time></div><p className="mt-2 whitespace-pre-wrap text-[10px] leading-6 text-[#68717d] dark:text-white/65">{entry.note}</p><p className="mt-1 text-[9px] text-[#a0a6af]">{entry.source==='system'?'سیستم':'مدیر'}{entry.changedBy ? ' · '+(entry.changedBy.firstName+' '+entry.changedBy.lastName).trim() : ''}</p></li>)}</ol>}
                   </section>
 
                   <div className="rounded-2xl bg-white p-4 dark:bg-white/[0.045]">
