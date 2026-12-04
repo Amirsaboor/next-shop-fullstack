@@ -122,6 +122,7 @@ export async function getAdminUserDetails(userId: string, currentAdminRole: 'adm
           $match: {
             user: new mongoose.Types.ObjectId(userId),
             'payment.status': 'paid',
+            status: { $nin: ['cancelled', 'refunded'] },
           },
         },
         { $group: { _id: null, total: { $sum: '$total' } } },
