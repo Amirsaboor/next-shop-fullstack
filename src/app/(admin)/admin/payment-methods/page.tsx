@@ -1,6 +1,7 @@
 'use client';
 
 import AppIcon from '@/components/ui/AppIcon';
+import { useAdminToast } from '@/components/admin/toast-provider';
 import { useRequestClient } from '@/hooks/use-request-client';
 import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -37,11 +38,13 @@ const typeLabels: Record<MethodType,string> = {
 
 export default function PaymentMethodsPage() {
   const request=useRequestClient();
+  const showToast=useAdminToast();
   const [methods,setMethods]=useState<PaymentMethod[]>([]);
   const [form,setForm]=useState<MethodForm>(empty);
   const [editing,setEditing]=useState<PaymentMethod|null>(null);
   const [loading,setLoading]=useState(true);
   const [saving,setSaving]=useState(false);
+  const [busyMethodId,setBusyMethodId]=useState<string|null>(null);
   const [modalOpen,setModalOpen]=useState(false);
   const [mounted,setMounted]=useState(false);
   const [error,setError]=useState('');
@@ -53,9 +56,9 @@ export default function PaymentMethodsPage() {
       const result=await request<PaymentMethod[]>({url:'/api/admin/payment-methods',errorTitle:'دریافت روش‌های پرداخت'});
       setMethods(result?.data??[]);
       setError('');
-    }catch(reason){setError(reason instanceof Error?reason.message:'دریافت روش‌های پرداخت ناموفق بود');}
+    }catch(reason){const message=reason instanceof Error?reason.message:'دریافت روش‌های پرداخت ناموفق بود';setError(message);showToast('error','دریافت روش‌های پرداخت ناموفق بود',message);}
     finally{setLoading(false);}
-  },[request]);
+  },[request,showToast]);
   useEffect(()=>{void load();},[load]);
 
   function openCreate(){
@@ -90,17 +93,20 @@ export default function PaymentMethodsPage() {
         url:editing?'/api/admin/payment-methods/'+editing._id:'/api/admin/payment-methods',
         data:payload,errorTitle:editing?'ویرایش روش پرداخت':'ثبت روش پرداخت',
       });
-      setModalOpen(false);await load();
-    }catch(reason){setError(reason instanceof Error?reason.message:'ذخیره روش پرداخت ناموفق بود');}
+      setModalOpen(false);showToast('success',editing?'روش پرداخت ویرایش شد':'روش پرداخت اضافه شد');await load();
+    }catch(reason){const message=reason instanceof Error?reason.message:'ذخیره روش پرداخت ناموفق بود';setError(message);showToast('error','ذخیره روش پرداخت ناموفق بود',message);}
     finally{setSaving(false);}
   }
 
   async function toggle(method:PaymentMethod){
-    setError('');
+    if(busyMethodId)return;
+    setBusyMethodId(method._id);setError('');
     try{
       await request({method:'patch',url:'/api/admin/payment-methods/'+method._id,data:{isActive:!method.isActive},errorTitle:'تغییر وضعیت روش پرداخت'});
+      showToast('success',method.isActive?'روش پرداخت غیرفعال شد':'روش پرداخت فعال شد');
       await load();
-    }catch(reason){setError(reason instanceof Error?reason.message:'تغییر وضعیت ناموفق بود');}
+    }catch(reason){const message=reason instanceof Error?reason.message:'تغییر وضعیت ناموفق بود';setError(message);showToast('error','تغییر وضعیت روش پرداخت ناموفق بود',message);}
+    finally{setBusyMethodId(null);}
   }
 
   const activeCount=methods.filter((method)=>method.isActive).length;
@@ -110,7 +116,7 @@ export default function PaymentMethodsPage() {
       <div className="pointer-events-none absolute -left-12 -top-20 h-64 w-64 rounded-full border border-[#ff5a1f]/10"/>
       <div className="relative flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
         <div><p className="mb-4 text-[10px] font-semibold text-[#9a9286] dark:text-white/40">تنظیمات فروشگاه / دریافت وجه</p><h1 className="text-2xl font-black text-[#202326] dark:text-[#f3f0e9] sm:text-[30px]">روش‌های پرداخت</h1><p className="mt-3 max-w-xl text-xs leading-7 text-[#77766f] dark:text-white/50">روش‌های قابل انتخاب در زمان ثبت سفارش را مدیریت کنید. اطلاعات هر روش در سفارش‌های قدیمی به‌صورت Snapshot حفظ خواهد شد.</p></div>
-        <button type="button" onClick={openCreate} className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-[#ff5a1f] px-5 text-xs font-bold text-white shadow-lg shadow-[#ff5a1f]/20 transition hover:bg-[#ed4d15]"><AppIcon name="plus" size={16}/>افزودن روش پرداخت</button>
+        <button type="button" disabled={saving||busyMethodId!==null} onClick={openCreate} className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-[#ff5a1f] px-5 text-xs font-bold text-white shadow-lg shadow-[#ff5a1f]/20 transition hover:bg-[#ed4d15]"><AppIcon name="plus" size={16}/>افزودن روش پرداخت</button>
       </div>
     </header>
 
@@ -126,7 +132,7 @@ export default function PaymentMethodsPage() {
       {loading?<div className="space-y-3 p-5">{[1,2,3].map((n)=><div key={n} className="h-20 animate-pulse rounded-xl bg-[#f2f1ed] dark:bg-white/[0.04]"/>)}</div>:methods.length===0?<div className="px-6 py-16 text-center"><AppIcon name="layers" size={28} className="mx-auto text-[#aaa69c]"/><h3 className="mt-4 text-sm font-bold dark:text-white">روش پرداختی ثبت نشده است</h3><button type="button" onClick={openCreate} className="mt-4 text-xs font-bold text-[#ff5a1f]">افزودن اولین روش</button></div>:<div className="divide-y divide-[#efede8] dark:divide-white/[0.06]">
         {methods.map((method)=><article key={method._id} className="flex flex-col gap-4 px-5 py-5 transition hover:bg-[#fcfbf8] dark:hover:bg-white/[0.02] sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <div className="flex min-w-0 items-start gap-4"><div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#f3f0e9] text-[#4c5352] dark:bg-white/[0.06] dark:text-white/60"><AppIcon name={method.type==='crypto'?'box':method.type==='online'?'activity':method.type==='cod'?'truck':'layers'} size={19}/></div><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h3 className="text-sm font-extrabold text-[#252a2d] dark:text-white">{method.name}</h3><span className="rounded-md bg-[#f3f1ec] px-2 py-1 font-mono text-[9px] text-[#77766f] dark:bg-white/[0.07] dark:text-white/50">{method.code}</span><span className={method.isActive?'rounded-full bg-emerald-50 px-2 py-1 text-[9px] font-bold text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300':'rounded-full bg-[#f0efec] px-2 py-1 text-[9px] font-bold text-[#77766f] dark:bg-white/[0.07] dark:text-white/45'}>{method.isActive?'فعال':'غیرفعال'}</span></div><p className="mt-2 text-[10px] text-[#85837c] dark:text-white/45">{typeLabels[method.type]}</p><p className="mt-1 truncate text-[10px] text-[#a09d95] dark:text-white/35">{method.description||'توضیحی ثبت نشده است'}</p></div></div>
-          <div className="flex shrink-0 items-center gap-2 pr-[60px] sm:pr-0"><button type="button" onClick={()=>openEdit(method)} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#e7e4dc] px-3 text-[10px] font-semibold text-[#5d625f] hover:border-[#ffb69b] hover:text-[#ed571f] dark:border-white/10 dark:text-white/65"><AppIcon name="edit" size={13}/>ویرایش</button><button type="button" onClick={()=>void toggle(method)} className="h-9 rounded-lg border border-[#e7e4dc] px-3 text-[10px] font-semibold text-[#5d625f] hover:border-rose-200 hover:text-rose-600 dark:border-white/10 dark:text-white/65">{method.isActive?'غیرفعال‌سازی':'فعال‌سازی'}</button></div>
+          <div className="flex shrink-0 items-center gap-2 pr-[60px] sm:pr-0"><button type="button" onClick={()=>openEdit(method)} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#e7e4dc] px-3 text-[10px] font-semibold text-[#5d625f] hover:border-[#ffb69b] hover:text-[#ed571f] dark:border-white/10 dark:text-white/65"><AppIcon name="edit" size={13}/>ویرایش</button><button type="button" disabled={saving||busyMethodId!==null} onClick={()=>void toggle(method)} className="h-9 rounded-lg border border-[#e7e4dc] px-3 text-[10px] font-semibold text-[#5d625f] hover:border-rose-200 hover:text-rose-600 dark:border-white/10 dark:text-white/65">{method.isActive?'غیرفعال‌سازی':'فعال‌سازی'}</button></div>
         </article>)}
       </div>}
     </section>
