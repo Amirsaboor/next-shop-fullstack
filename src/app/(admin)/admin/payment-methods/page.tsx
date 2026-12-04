@@ -56,7 +56,7 @@ export default function PaymentMethodsPage() {
       const result=await request<PaymentMethod[]>({url:'/api/admin/payment-methods',errorTitle:'دریافت روش‌های پرداخت'});
       setMethods(result?.data??[]);
       setError('');
-    }catch(reason){const message=reason instanceof Error?reason.message:'دریافت روش‌های پرداخت ناموفق بود';setError(message);showToast('error','دریافت روش‌های پرداخت ناموفق بود',message);}
+    }catch(reason){const message=reason instanceof Error?reason.message:'دریافت روش‌های پرداخت ناموفق بود';setError(message);}
     finally{setLoading(false);}
   },[request,showToast]);
   useEffect(()=>{void load();},[load]);
@@ -95,7 +95,7 @@ export default function PaymentMethodsPage() {
       });
       if (!response?.success) throw new Error('سرور ذخیره روش پرداخت را تأیید نکرد.');
       setModalOpen(false);showToast('success',editing?'روش پرداخت ویرایش شد':'روش پرداخت اضافه شد');await load();
-    }catch(reason){const message=reason instanceof Error?reason.message:'ذخیره روش پرداخت ناموفق بود';setError(message);showToast('error','ذخیره روش پرداخت ناموفق بود',message);}
+    }catch(reason){const message=reason instanceof Error?reason.message:'ذخیره روش پرداخت ناموفق بود';setError(message);}
     finally{setSaving(false);}
   }
 
@@ -107,7 +107,7 @@ export default function PaymentMethodsPage() {
       if (!response?.success) throw new Error('سرور تغییر وضعیت روش پرداخت را تأیید نکرد.');
       showToast('success',method.isActive?'روش پرداخت غیرفعال شد':'روش پرداخت فعال شد');
       await load();
-    }catch(reason){const message=reason instanceof Error?reason.message:'تغییر وضعیت ناموفق بود';setError(message);showToast('error','تغییر وضعیت روش پرداخت ناموفق بود',message);}
+    }catch(reason){const message=reason instanceof Error?reason.message:'تغییر وضعیت ناموفق بود';setError(message);}
     finally{setBusyMethodId(null);}
   }
 
