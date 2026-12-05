@@ -137,14 +137,20 @@ export default function CategoryManager({ parentId = null, initialParentId = nul
     }
   }, [categoryById, getCategoryLevel, initialParentId, loading, parentOptions, selectedLevel, selectedParentId, viewMode]);
 
+  const searchableCategories = useMemo(() => (
+    viewMode === 'levels'
+      ? categories.filter((category) => getCategoryLevel(category) > 0)
+      : visibleCategories
+  ), [categories, getCategoryLevel, viewMode, visibleCategories]);
+
   const filteredCategories = useMemo(() => {
     const query = searchQuery.trim().toLocaleLowerCase('fa');
     if (!query) return visibleCategories;
 
-    return visibleCategories.filter((category) =>
+    return searchableCategories.filter((category) =>
       category.name.toLocaleLowerCase('fa').includes(query),
     );
-  }, [searchQuery, visibleCategories]);
+  }, [searchQuery, searchableCategories, visibleCategories]);
 
   const activeCount = filteredCategories.filter((category) => category.isActive).length;
 
@@ -336,7 +342,7 @@ export default function CategoryManager({ parentId = null, initialParentId = nul
               type="search"
               value={searchQuery}
               onChange={(event) => setSearchQuery(event.target.value)}
-              placeholder={viewMode === 'levels' ? 'جستجو در نام زیرگروه‌ها...' : 'جستجو در نام گروه‌ها...'}
+              placeholder={viewMode === 'levels' ? 'جستجو در همه زیرگروه‌ها...' : 'جستجو در نام گروه‌ها...'}
               aria-label="جستجو بر اساس نام دسته‌بندی"
               className="h-10 w-full rounded-xl border border-[#e7e9ed] bg-[#fafbfc] px-3 text-xs text-[#303740] outline-none transition focus:border-[#ff9b78] focus:bg-white dark:border-white/10 dark:bg-[#1d222a] dark:text-white dark:focus:bg-[#20242c]"
             />
@@ -352,7 +358,7 @@ export default function CategoryManager({ parentId = null, initialParentId = nul
           </div>
           {searchQuery.trim() && (
             <p className="mt-2 text-[10px] text-[#9299a3]">
-              {filteredCategories.length.toLocaleString('fa-IR')} نتیجه از {visibleCategories.length.toLocaleString('fa-IR')} دسته‌بندی
+              {filteredCategories.length.toLocaleString('fa-IR')} نتیجه از {searchableCategories.length.toLocaleString('fa-IR')} دسته‌بندی
             </p>
           )}
         </div>
