@@ -103,12 +103,12 @@ export default function CategoryManager({ parentId = null, viewMode = 'tree' }: 
     [categories, getCategoryLevel, selectedLevel]);
 
   const visibleCategories = useMemo(() => (viewMode === 'levels'
-    ? categories.filter((category) => getCategoryLevel(category) === selectedLevel)
+    ? categories.filter((category) => getCategoryLevel(category) === selectedLevel && String(category.parent ?? '') === selectedParentId)
     : categories.filter((category) => parentId
       ? String(category.parent ?? '') === parentId
       : !category.parent))
     .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name, 'fa')),
-    [categories, getCategoryLevel, parentId, selectedLevel, viewMode]);
+    [categories, getCategoryLevel, parentId, selectedLevel, selectedParentId, viewMode]);
 
   useEffect(() => {
     if (viewMode !== 'levels') return;
@@ -285,7 +285,7 @@ export default function CategoryManager({ parentId = null, viewMode = 'tree' }: 
         {error && <p className="m-4 rounded-lg bg-rose-50 p-3 text-xs text-rose-600 dark:bg-rose-500/10 dark:text-rose-300">{error}</p>}
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[850px] border-separate border-spacing-0 text-right">
+          <table className="w-full min-w-[1050px] border-separate border-spacing-0 text-right">
             <thead>
               <tr className="bg-[#f7f8fa] text-[10px] text-[#9299a3] dark:bg-white/[0.035]">
                 {['عنوان دسته‌بندی', ...(viewMode === 'levels' ? ['سطح و مسیر والد'] : []), 'نامک (Slug)', 'زیر‌دسته‌ها', 'وضعیت', 'مدیریت محصولات', 'عملیات'].map((label) => (
