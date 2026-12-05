@@ -11,10 +11,10 @@ export type MenuItemInput = {
 
 const menuItemSchema: z.ZodType<MenuItemInput> = z.lazy(() =>
   z.object({
-    _id: z.string().regex(/^[a-f\\d]{24}$/i).optional(),
+    _id: z.string().regex(/^[a-f\d]{24}$/i).optional(),
     label: z.string().trim().min(1, 'عنوان آیتم الزامی است').max(80),
     href: z.string().trim().min(1, 'آدرس آیتم الزامی است').max(500)
-      .refine((value) => (value.startsWith('/') && !value.startsWith('//')) || /^https?:\\/\\//i.test(value), 'آدرس باید داخلی یا با http/https باشد'),
+      .refine((value) => (value.startsWith('/') && !value.startsWith('//')) || /^https?:\/\//i.test(value), 'آدرس باید داخلی یا با http/https باشد'),
     target: z.enum(['_self', '_blank']).default('_self'),
     isActive: z.boolean().default(true),
     children: z.array(menuItemSchema).max(30).default([]),
