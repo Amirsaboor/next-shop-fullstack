@@ -22,6 +22,50 @@
   box-sizing: border-box;
 }
 
+/* Consistent, slim scrollbars across the application (Firefox + Chromium). */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #b9bec5 transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: #b9bec5;
+  background-clip: padding-box;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: #ed5728;
+  background-clip: padding-box;
+}
+
+.dark *,
+.admin-theme.dark * {
+  scrollbar-color: #50575b transparent;
+}
+
+.dark *::-webkit-scrollbar-thumb,
+.admin-theme.dark *::-webkit-scrollbar-thumb {
+  background: #50575b;
+  background-clip: padding-box;
+}
+
+.dark *::-webkit-scrollbar-thumb:hover,
+.admin-theme.dark *::-webkit-scrollbar-thumb:hover {
+  background: #ff7043;
+  background-clip: padding-box;
+}
+
 html {
   background: var(--background);
 }
