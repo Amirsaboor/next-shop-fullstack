@@ -91,7 +91,8 @@ export default function ProductsManager({ editorOnly = false, editorProductId, i
   const [categorySearch,setCategorySearch] = useState('');
   const categoryPickerRef = useRef<HTMLDivElement>(null);
   const categoryDropdownRef = useRef<HTMLDivElement>(null);
-  const [categoryPickerPosition, setCategoryPickerPosition] = useState<{ top: number; left: number; width: number } | null>(null);
+  const productModalRef = useRef<HTMLElement>(null);
+  const [categoryPickerPosition, setCategoryPickerPosition] = useState<{ top: number; left: number; width: number; maxHeight: number } | null>(null);
   const [quickAttributeName,setQuickAttributeName] = useState('');
   const [quickAttributeSlug,setQuickAttributeSlug] = useState('');
   const [quickAttributeValues,setQuickAttributeValues] = useState('');
@@ -105,16 +106,23 @@ export default function ProductsManager({ editorOnly = false, editorProductId, i
       const anchor = categoryPickerRef.current?.getBoundingClientRect();
       if (!anchor) return;
 
-      const panelHeight = Math.min(320, window.innerHeight - 24);
-      const spaceBelow = window.innerHeight - anchor.bottom;
-      const top = spaceBelow >= panelHeight + 8
+      const modalBounds = productModalRef.current?.getBoundingClientRect();
+      const safeTop = modalBounds ? modalBounds.top + 132 : 12;
+      const safeBottom = modalBounds ? modalBounds.bottom - 76 : window.innerHeight - 12;
+      const spaceBelow = Math.max(0, safeBottom - anchor.bottom - 8);
+      const spaceAbove = Math.max(0, anchor.top - safeTop - 8);
+      const openBelow = spaceBelow >= spaceAbove || spaceAbove < 140;
+      const availableSpace = openBelow ? spaceBelow : spaceAbove;
+      const maxHeight = Math.max(100, Math.min(320, availableSpace));
+      const top = openBelow
         ? anchor.bottom + 8
-        : Math.max(12, anchor.top - panelHeight - 8);
+        : anchor.top - maxHeight - 8;
 
       setCategoryPickerPosition({
         top,
         left: Math.max(8, Math.min(anchor.left, window.innerWidth - anchor.width - 8)),
         width: Math.min(anchor.width, window.innerWidth - 16),
+        maxHeight,
       });
     };
 
@@ -336,7 +344,7 @@ export default function ProductsManager({ editorOnly = false, editorProductId, i
   const quickAttributeModal = quickAttributeOpen ? <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/55 p-4" onMouseDown={(e)=>{if(e.target===e.currentTarget)setQuickAttributeOpen(false);}}><div dir="rtl" className="w-full max-w-lg rounded-2xl bg-white p-5 text-[#202326] shadow-2xl dark:bg-[#20242c] dark:text-white"><div className="flex items-center justify-between"><h3 className="text-sm font-extrabold">تعریف ویژگی جدید</h3><button type="button" onClick={()=>setQuickAttributeOpen(false)} className="text-2xl text-[#9299a3]">×</button></div><div className="mt-4 grid gap-3 sm:grid-cols-2"><label className={field}>نام ویژگی<input value={quickAttributeName} onChange={(e)=>setQuickAttributeName(e.target.value)} className={input} placeholder="نوع اتصال"/></label><label className={field}>شناسه انگلیسی<input value={quickAttributeSlug} onChange={(e)=>setQuickAttributeSlug(e.target.value)} className={input} dir="ltr" placeholder="connection-type"/></label><label className={field+ " sm:col-span-2"}>مقادیر جداشده با ویرگول<input value={quickAttributeValues} onChange={(e)=>setQuickAttributeValues(e.target.value)} className={input} placeholder="Bluetooth، USB، بی‌سیم"/></label></div><p className="mt-2 text-[9px] text-[#9299a3]">هر مقدار پس از ثبت به‌صورت مستقل ذخیره می‌شود.</p><div className="mt-5 flex justify-end gap-2"><button type="button" onClick={()=>setQuickAttributeOpen(false)} className={button+" border border-[#e3e5e8] dark:border-white/10"}>انصراف</button><button type="button" onClick={()=>void createAttributeInline()} className={button+" bg-[#ff5a1f] text-white"}>ثبت و انتخاب ویژگی</button></div></div></div> : null;
 
   const modal = mode ? <div className={editorOnly ? "w-full" : "fixed inset-0 z-[100] flex items-center justify-center bg-black/55 p-2 backdrop-blur-sm sm:p-5"} onMouseDown={(e)=>{if(!editorOnly&&e.target===e.currentTarget&&!saving&&!uploading)close();}}>
-    <section dir="rtl" className={editorOnly ? "relative flex min-h-[70vh] w-full flex-col overflow-hidden rounded-2xl border border-[#e6e2da] bg-[#fbfaf7] text-[#202326] dark:border-white/10 dark:bg-[#1b2025] dark:text-white" : "relative flex min-h-[min(88dvh,760px)] max-h-[96dvh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-[#e6e2da] bg-[#fbfaf7] text-[#202326] shadow-2xl dark:border-white/10 dark:bg-[#1b2025] dark:text-white"}>
+    <section ref={productModalRef} dir="rtl" className={editorOnly ? "relative flex min-h-[70vh] w-full flex-col overflow-hidden rounded-2xl border border-[#e6e2da] bg-[#fbfaf7] text-[#202326] dark:border-white/10 dark:bg-[#1b2025] dark:text-white" : "relative flex min-h-[min(88dvh,760px)] max-h-[96dvh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-[#e6e2da] bg-[#fbfaf7] text-[#202326] shadow-2xl dark:border-white/10 dark:bg-[#1b2025] dark:text-white"}>
       <header className="flex shrink-0 items-center justify-between border-b border-[#e9e6df] px-4 py-4 dark:border-white/10 sm:px-6"><div><p className="text-[10px] text-[#9299a3]">{mode==='create'?'محصول جدید':mode==='edit'?'ویرایش محصول':'جزئیات محصول'}</p><h2 className="mt-1 text-base font-extrabold">{mode==='create'?'افزودن محصول':selected?.name ?? 'محصول'}</h2></div><button type="button" onClick={close} className="h-10 w-10 rounded-full text-2xl text-[#9299a3] hover:bg-[#f0ede7] hover:text-rose-500 dark:hover:bg-white/10">×</button></header>
       {mode==='view' ? <div className="min-h-0 flex-1 overflow-y-auto p-5">
         {detailsLoading ? <div className="h-40 animate-pulse rounded-xl bg-[#eceae5] dark:bg-white/[0.05]" /> : selected && <div className="grid gap-5 md:grid-cols-[200px_1fr]"><div>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={selected.images?.[0]?.url ?? '/images/products/dfault-product-image.png'} alt={selected.name} className="aspect-square w-full rounded-xl border border-[#e7e4dd] bg-white object-contain dark:border-white/10 dark:bg-white/[0.04]"/><p className="mt-3 text-xs font-bold">{selected.name}</p><p className="mt-1 text-[10px] text-[#9299a3]">{selected.productCode}</p></div><div className="grid content-start gap-3 sm:grid-cols-2">{[['قیمت فروش',money(selected.price)],['قیمت قبل تخفیف',selected.compareAtPrice==null?'—':money(selected.compareAtPrice)],['دسته‌بندی‌ها',selected.categories?.map((item)=>typeof item==='string'?item:item.name).join('، ') ?? '—'],['برند',selected.brand ?? '—'],['موجودی',nf.format(stockOf(selected))],['وضعیت',selected.isActive?'فعال':'غیرفعال'],['عنوان سئو',selected.seoTitle ?? '—'],['توضیحات متا',selected.metaDescription ?? '—']].map(([label,value])=><div key={label} className="rounded-xl border border-[#e9e6df] bg-white p-3 dark:border-white/10 dark:bg-white/[0.025]"><p className="text-[9px] text-[#9299a3]">{label}</p><p className="mt-2 break-words text-xs font-semibold">{value}</p></div>)}<div className="rounded-xl border border-[#e9e6df] bg-white p-3 text-xs leading-7 dark:border-white/10 dark:bg-white/[0.025] sm:col-span-2">{selected.description || selected.summary || 'توضیحی ثبت نشده است.'}</div></div></div>}
@@ -357,7 +365,7 @@ export default function ProductsManager({ editorOnly = false, editorProductId, i
                   <AppIcon name="chevron" size={15} className="-rotate-90"/>
                 </button>
                 {categoryPickerOpen && categoryPickerPosition && createPortal(
-                  <div ref={categoryDropdownRef} style={{ position: 'fixed', top: categoryPickerPosition.top, left: categoryPickerPosition.left, width: categoryPickerPosition.width, maxHeight: 'min(320px, calc(100dvh - 24px))' }} className="z-[130] overflow-hidden rounded-xl border border-[#e7e9ed] bg-white shadow-xl dark:border-white/10 dark:bg-[#20242c]">
+                  <div ref={categoryDropdownRef} style={{ position: 'fixed', top: categoryPickerPosition.top, left: categoryPickerPosition.left, width: categoryPickerPosition.width, maxHeight: categoryPickerPosition.maxHeight }} className="z-[130] overflow-hidden rounded-xl border border-[#e7e9ed] bg-white shadow-xl dark:border-white/10 dark:bg-[#20242c]">
                     <div className="border-b border-[#edf0f3] p-3 dark:border-white/10">
                       <input autoFocus type="search" value={categorySearch} onChange={(event) => setCategorySearch(event.target.value)} placeholder="جستجوی نام دسته‌بندی..." className={input} aria-label="جستجوی دسته‌بندی‌ها"/>
                       <div className="mt-2 flex items-center justify-between text-[9px] text-[#9299a3]">
@@ -365,7 +373,7 @@ export default function ProductsManager({ editorOnly = false, editorProductId, i
                         {form.categories.length > 0 && <button type="button" onClick={() => update('categories', [])} className="font-semibold text-[#e94b12] dark:text-[#ff9b78]">پاک‌کردن انتخاب‌ها</button>}
                       </div>
                     </div>
-                    <div role="listbox" aria-multiselectable="true" className="max-h-56 overflow-y-auto p-2">
+                    <div role="listbox" aria-multiselectable="true" style={{ maxHeight: Math.max(48, categoryPickerPosition.maxHeight - 92) }} className="overflow-y-auto overscroll-contain p-2">
                       {filteredCategoryOptions.map((item) => <label key={item._id} className="flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2.5 text-[10px] text-[#59616c] hover:bg-[#f7f5f0] dark:text-white/75 dark:hover:bg-white/[0.05]">
                         <input type="checkbox" checked={form.categories.includes(item._id)} disabled={!item.isActive && !form.categories.includes(item._id)} onChange={(event) => update('categories', event.target.checked ? [...form.categories, item._id] : form.categories.filter((id) => id !== item._id))} className="h-4 w-4 accent-[#ff5a1f]"/>
                         <span className="min-w-0 flex-1">{item.label}</span>
