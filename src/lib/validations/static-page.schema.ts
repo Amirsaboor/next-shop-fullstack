@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 const pageContentSchema = z.object({
   type: z.literal('doc'),
+  attrs: z.record(z.string(), z.unknown()).optional(),
   content: z.array(z.unknown()),
 }).strict();
 
