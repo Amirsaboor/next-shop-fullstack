@@ -99,10 +99,7 @@ export default function ProductsManager({ editorOnly = false, editorProductId, i
 
   useEffect(() => { setMounted(true); },[]);
   useEffect(() => {
-    if (!categoryPickerOpen) {
-      setCategoryPickerPosition(null);
-      return;
-    }
+    if (!categoryPickerOpen) return;
 
     const updatePosition = () => {
       const anchor = categoryPickerRef.current?.getBoundingClientRect();
