@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRequestClient } from '@/hooks/use-request-client';
 
 type Category = {
@@ -25,7 +25,7 @@ const emptyForm: CategoryForm = { name: '', slug: '', description: '' };
 const inputClass =
   'h-11 w-full rounded-xl border border-[#e7e9ed] bg-white px-3 text-xs text-[#303740] outline-none focus:border-[#ff9b78] dark:border-white/10 dark:bg-[#1d222a] dark:text-white';
 
-export default function CategoryManager({ parentId = null, viewMode = 'tree' }: { parentId?: string | null; viewMode?: 'tree' | 'levels' }) {
+export default function CategoryManager({ parentId = null, initialParentId = null, viewMode = 'tree' }: { parentId?: string | null; initialParentId?: string | null; viewMode?: 'tree' | 'levels' }) {
   const request = useRequestClient();
   const [categories, setCategories] = useState<Category[]>([]);
   const [form, setForm] = useState<CategoryForm>(emptyForm);
@@ -35,7 +35,8 @@ export default function CategoryManager({ parentId = null, viewMode = 'tree' }: 
   const [error, setError] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedLevel, setSelectedLevel] = useState(1);
-  const [selectedParentId, setSelectedParentId] = useState('');
+  const [selectedParentId, setSelectedParentId] = useState(initialParentId ?? '');
+  const initialParentApplied = useRef(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -112,10 +113,19 @@ export default function CategoryManager({ parentId = null, viewMode = 'tree' }: 
 
   useEffect(() => {
     if (viewMode !== 'levels') return;
+    if (!initialParentApplied.current && !loading) {
+      initialParentApplied.current = true;
+      const initialParent = initialParentId ? categoryById.get(initialParentId) : null;
+      if (initialParent) {
+        setSelectedLevel(getCategoryLevel(initialParent) + 1);
+        setSelectedParentId(initialParent._id);
+        return;
+      }
+    }
     if (!parentOptions.some((category) => category._id === selectedParentId)) {
       setSelectedParentId(parentOptions[0]?._id ?? '');
     }
-  }, [parentOptions, selectedParentId, viewMode]);
+  }, [categoryById, getCategoryLevel, initialParentId, loading, parentOptions, selectedParentId, viewMode]);
 
   const activeCount = visibleCategories.filter((category) => category.isActive).length;
 
