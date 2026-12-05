@@ -324,10 +324,10 @@ export default function StaticPagesPage() {
                   <button type="button" disabled={busyId !== null || loadingPageId !== null} onClick={() => void openEdit(page._id)} className="h-9 rounded-lg border border-[#e5e0d7] px-3 text-[10px] font-bold transition hover:border-[#ffb69c] hover:text-[#ff5a1f] disabled:opacity-40 dark:border-white/10">
                     {loadingPageId === page._id ? 'در حال دریافت...' : 'ویرایش'}
                   </button>
-                  <button type="button" disabled={busyId !== null || pageLoading} onClick={() => void changeStatus(page)} className="h-9 rounded-lg bg-[#f3f0e9] px-3 text-[10px] font-bold transition hover:bg-[#ebe6dc] disabled:opacity-40 dark:bg-white/[0.06] dark:hover:bg-white/10">
+                  <button type="button" disabled={busyId !== null || loadingPageId !== null} onClick={() => void changeStatus(page)} className="h-9 rounded-lg bg-[#f3f0e9] px-3 text-[10px] font-bold transition hover:bg-[#ebe6dc] disabled:opacity-40 dark:bg-white/[0.06] dark:hover:bg-white/10">
                     {busyId === page._id ? 'در حال انجام...' : page.status === 'published' ? 'انتقال به پیش‌نویس' : 'انتشار'}
                   </button>
-                  <button type="button" disabled={busyId !== null || pageLoading} onClick={() => void deletePage(page)} className="h-9 rounded-lg border border-rose-200 px-3 text-[10px] font-bold text-rose-600 transition hover:bg-rose-50 disabled:opacity-40 dark:border-rose-500/20 dark:hover:bg-rose-500/10">
+                  <button type="button" disabled={busyId !== null || loadingPageId !== null} onClick={() => void deletePage(page)} className="h-9 rounded-lg border border-rose-200 px-3 text-[10px] font-bold text-rose-600 transition hover:bg-rose-50 disabled:opacity-40 dark:border-rose-500/20 dark:hover:bg-rose-500/10">
                     حذف
                   </button>
                 </div>
