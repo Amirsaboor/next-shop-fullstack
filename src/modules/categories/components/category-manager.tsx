@@ -58,7 +58,7 @@ export default function CategoryManager({ parentId = null, initialParentId = nul
     void load();
   }, [load]);
 
-  const categoryById = useMemo(() => new Map(categories.map((category) => [category._id, category])), [categories]);
+  const categoryById = useMemo(() => new Map(categories.map((category) => [category._id, category] as const)), [categories]);
 
   const getCategoryLevel = useCallback((category: Category) => {
     let level = 0;
