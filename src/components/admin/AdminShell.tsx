@@ -26,6 +26,7 @@ function getPageTitle(pathname: string) {
   if (pathname.startsWith('/admin/finance')) return 'مدیریت مالی';
   if (pathname.startsWith('/admin/payments')) return 'بررسی پرداخت‌ها';
   if (pathname.startsWith('/admin/users')) return 'کاربران';
+  if (pathname.startsWith('/admin/pages')) return 'مدیریت صفحات ثابت';
   return 'داشبورد';
 }
 
@@ -55,6 +56,7 @@ const menuItems: MenuItem[] = [
   { label: 'انبارها', href: '/admin/warehouses', icon: 'box' },
   { label: 'روش‌های ارسال', href: '/admin/shipping-methods', icon: 'truck' },
   { label: 'کاربران', href: '/admin/users', icon: 'users' },
+  { label: 'مدیریت صفحات', href: '/admin/pages', icon: 'file' },
 ];
 
 export default function AdminShell({ children }: { children: ReactNode }) {
