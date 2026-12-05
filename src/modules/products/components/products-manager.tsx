@@ -87,12 +87,23 @@ export default function ProductsManager({ editorOnly = false, editorProductId, i
   const [detailsLoading,setDetailsLoading] = useState(false);
   const [archiveConfirm,setArchiveConfirm] = useState(false);
   const [quickAttributeOpen,setQuickAttributeOpen] = useState(false);
+  const [categoryPickerOpen,setCategoryPickerOpen] = useState(false);
+  const [categorySearch,setCategorySearch] = useState('');
+  const categoryPickerRef = useRef<HTMLDivElement>(null);
   const [quickAttributeName,setQuickAttributeName] = useState('');
   const [quickAttributeSlug,setQuickAttributeSlug] = useState('');
   const [quickAttributeValues,setQuickAttributeValues] = useState('');
   const [mounted,setMounted] = useState(false);
 
   useEffect(() => { setMounted(true); },[]);
+  useEffect(() => {
+    if (!categoryPickerOpen) return;
+    const handlePointerDown = (event: PointerEvent) => {
+      if (!categoryPickerRef.current?.contains(event.target as Node)) setCategoryPickerOpen(false);
+    };
+    document.addEventListener('pointerdown', handlePointerDown);
+    return () => document.removeEventListener('pointerdown', handlePointerDown);
+  }, [categoryPickerOpen]);
   useEffect(() => {
     setFilters((current) => ({ ...current, category: initialCategoryId ?? '' }));
     setApplied((current) => ({ ...current, category: initialCategoryId ?? '' }));
@@ -274,6 +285,10 @@ export default function ProductsManager({ editorOnly = false, editorProductId, i
     const parent = categories.find((candidate) => candidate._id===item.parent);
     return {...item,label:parent ? parent.name+' / '+item.name : item.name};
   });
+  const filteredCategoryOptions = categoryOptions.filter((item) =>
+    item.label.toLocaleLowerCase('fa').includes(categorySearch.trim().toLocaleLowerCase('fa')),
+  );
+  const selectedCategoryOptions = categoryOptions.filter((item) => form.categories.includes(item._id));
 
   const quickAttributeModal = quickAttributeOpen ? <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/55 p-4" onMouseDown={(e)=>{if(e.target===e.currentTarget)setQuickAttributeOpen(false);}}><div dir="rtl" className="w-full max-w-lg rounded-2xl bg-white p-5 text-[#202326] shadow-2xl dark:bg-[#20242c] dark:text-white"><div className="flex items-center justify-between"><h3 className="text-sm font-extrabold">تعریف ویژگی جدید</h3><button type="button" onClick={()=>setQuickAttributeOpen(false)} className="text-2xl text-[#9299a3]">×</button></div><div className="mt-4 grid gap-3 sm:grid-cols-2"><label className={field}>نام ویژگی<input value={quickAttributeName} onChange={(e)=>setQuickAttributeName(e.target.value)} className={input} placeholder="نوع اتصال"/></label><label className={field}>شناسه انگلیسی<input value={quickAttributeSlug} onChange={(e)=>setQuickAttributeSlug(e.target.value)} className={input} dir="ltr" placeholder="connection-type"/></label><label className={field+ " sm:col-span-2"}>مقادیر جداشده با ویرگول<input value={quickAttributeValues} onChange={(e)=>setQuickAttributeValues(e.target.value)} className={input} placeholder="Bluetooth، USB، بی‌سیم"/></label></div><p className="mt-2 text-[9px] text-[#9299a3]">هر مقدار پس از ثبت به‌صورت مستقل ذخیره می‌شود.</p><div className="mt-5 flex justify-end gap-2"><button type="button" onClick={()=>setQuickAttributeOpen(false)} className={button+" border border-[#e3e5e8] dark:border-white/10"}>انصراف</button><button type="button" onClick={()=>void createAttributeInline()} className={button+" bg-[#ff5a1f] text-white"}>ثبت و انتخاب ویژگی</button></div></div></div> : null;
 
@@ -286,7 +301,38 @@ export default function ProductsManager({ editorOnly = false, editorProductId, i
         <ProductWizardNavigation steps={steps} activeStep={step} onStepChange={setStep} />
         <form id="product-wizard" onSubmit={submit} className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
           {detailsLoading ? <div className="h-40 animate-pulse rounded-xl bg-[#eceae5] dark:bg-white/[0.05]"/> : <>
-            {step===0 && <section className="space-y-5"><div><h3 className="text-sm font-extrabold">اطلاعات پایه</h3><p className="mt-1 text-[10px] text-[#9299a3]">شناسه و دسته‌هایی که محصول در آن‌ها نمایش داده می‌شود.</p></div><div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"><label className={field}>نام محصول <span className="text-rose-500">*</span><input required value={form.name} onChange={(e)=>update('name',e.target.value)} className={input}/></label><label className={field}>کد محصول <span className="text-rose-500">*</span><input required value={form.productCode} onChange={(e)=>update('productCode',e.target.value)} className={input} dir="ltr"/></label><label className={field}>شناسه URL <span className="text-rose-500">*</span><input required pattern="[a-zA-Z0-9-]+" value={form.slug} onChange={(e)=>update('slug',e.target.value)} className={input} dir="ltr"/></label><label className={field}>برند<select value={form.brandId} onChange={(e)=>update('brandId',e.target.value)} className={input}><option value="">بدون برند</option>{brands.map((item)=><option key={item._id} value={item._id} disabled={!item.isActive && item._id !== form.brandId}>{item.name}{item.isActive ? '' : ' (غیرفعال)'}</option>)}</select></label><label className={field}>ترتیب نمایش<input type="number" min="0" value={form.sortOrder} onChange={(e)=>update('sortOrder',e.target.value)} className={input}/></label></div><div><div className="mb-2 flex justify-between"><p className="text-xs font-bold">دسته‌بندی‌ها <span className="text-rose-500">*</span></p><span className="text-[10px] text-[#9299a3]">{nf.format(form.categories.length)} انتخاب</span></div><div className="grid gap-2 rounded-xl border border-[#e7e4dd] bg-white p-3 dark:border-white/10 dark:bg-white/[0.02] sm:grid-cols-2 lg:grid-cols-3">{categoryOptions.map((item)=><label key={item._id} className="flex items-center gap-2 rounded-lg px-2 py-2 text-[10px] text-[#59616c] hover:bg-[#f7f5f0] dark:text-white/70 dark:hover:bg-white/[0.04]"><input type="checkbox" checked={form.categories.includes(item._id)} disabled={!item.isActive && !form.categories.includes(item._id)} onChange={(e)=>update('categories',e.target.checked?[...form.categories,item._id]:form.categories.filter((id)=>id!==item._id))} className="accent-[#ff5a1f]"/>{item.label}</label>)}</div><p className="mt-2 text-[9px] text-[#9299a3]">انتخاب هر دسته مستقل است و زیرشاخه‌ها خودکار انتخاب نمی‌شوند.</p></div></section>}
+            {step===0 && <section className="space-y-5"><div><h3 className="text-sm font-extrabold">اطلاعات پایه</h3><p className="mt-1 text-[10px] text-[#9299a3]">شناسه و دسته‌هایی که محصول در آن‌ها نمایش داده می‌شود.</p></div><div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"><label className={field}>نام محصول <span className="text-rose-500">*</span><input required value={form.name} onChange={(e)=>update('name',e.target.value)} className={input}/></label><label className={field}>کد محصول <span className="text-rose-500">*</span><input required value={form.productCode} onChange={(e)=>update('productCode',e.target.value)} className={input} dir="ltr"/></label><label className={field}>شناسه URL <span className="text-rose-500">*</span><input required pattern="[a-zA-Z0-9-]+" value={form.slug} onChange={(e)=>update('slug',e.target.value)} className={input} dir="ltr"/></label><label className={field}>برند<select value={form.brandId} onChange={(e)=>update('brandId',e.target.value)} className={input}><option value="">بدون برند</option>{brands.map((item)=><option key={item._id} value={item._id} disabled={!item.isActive && item._id !== form.brandId}>{item.name}{item.isActive ? '' : ' (غیرفعال)'}</option>)}</select></label><label className={field}>ترتیب نمایش<input type="number" min="0" value={form.sortOrder} onChange={(e)=>update('sortOrder',e.target.value)} className={input}/></label></div><div>
+              <div className="mb-2 flex items-center justify-between">
+                <p className="text-xs font-bold">دسته‌بندی‌ها <span className="text-rose-500">*</span></p>
+                <span className="text-[10px] text-[#9299a3]">{nf.format(form.categories.length)} انتخاب</span>
+              </div>
+              <div ref={categoryPickerRef} className="relative">
+                <button type="button" aria-expanded={categoryPickerOpen} aria-haspopup="listbox" onClick={() => setCategoryPickerOpen((open) => !open)} className={input + ' flex h-auto min-h-11 items-center justify-between gap-3 py-2 text-right'}>
+                  <span className="flex min-w-0 flex-wrap gap-1.5">
+                    {selectedCategoryOptions.length ? selectedCategoryOptions.map((item) => <span key={item._id} className="max-w-full truncate rounded-md bg-[#fff0e9] px-2 py-1 text-[9px] font-semibold text-[#e94b12] dark:bg-[#ff5a1f]/10 dark:text-[#ff9b78]">{item.label}</span>) : <span className="text-[#9299a3]">انتخاب یک یا چند دسته‌بندی...</span>}
+                  </span>
+                  <AppIcon name="chevron-down" size={15}/>
+                </button>
+                {categoryPickerOpen && <div className="absolute inset-x-0 top-full z-40 mt-2 overflow-hidden rounded-xl border border-[#e7e9ed] bg-white shadow-xl dark:border-white/10 dark:bg-[#20242c]">
+                  <div className="border-b border-[#edf0f3] p-3 dark:border-white/10">
+                    <input autoFocus type="search" value={categorySearch} onChange={(event) => setCategorySearch(event.target.value)} placeholder="جستجوی نام دسته‌بندی..." className={input} aria-label="جستجوی دسته‌بندی‌ها"/>
+                    <div className="mt-2 flex items-center justify-between text-[9px] text-[#9299a3]">
+                      <span>{nf.format(filteredCategoryOptions.length)} دسته‌بندی</span>
+                      {form.categories.length > 0 && <button type="button" onClick={() => update('categories', [])} className="font-semibold text-[#e94b12] dark:text-[#ff9b78]">پاک‌کردن انتخاب‌ها</button>}
+                    </div>
+                  </div>
+                  <div role="listbox" aria-multiselectable="true" className="max-h-56 overflow-y-auto p-2">
+                    {filteredCategoryOptions.map((item) => <label key={item._id} className="flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2.5 text-[10px] text-[#59616c] hover:bg-[#f7f5f0] dark:text-white/75 dark:hover:bg-white/[0.05]">
+                      <input type="checkbox" checked={form.categories.includes(item._id)} disabled={!item.isActive && !form.categories.includes(item._id)} onChange={(event) => update('categories', event.target.checked ? [...form.categories, item._id] : form.categories.filter((id) => id !== item._id))} className="h-4 w-4 accent-[#ff5a1f]"/>
+                      <span className="min-w-0 flex-1">{item.label}</span>
+                      {!item.isActive && <span className="text-[9px] text-[#9299a3]">غیرفعال</span>}
+                    </label>)}
+                    {filteredCategoryOptions.length === 0 && <p className="px-3 py-8 text-center text-[10px] text-[#9299a3]">دسته‌بندی‌ای با این نام پیدا نشد.</p>}
+                  </div>
+                </div>}
+              </div>
+              <p className="mt-2 text-[9px] text-[#9299a3]">می‌توانید چند دسته را انتخاب کنید. انتخاب هر دسته مستقل است و زیرشاخه‌ها خودکار انتخاب نمی‌شوند.</p>
+            </div></section>}
             {step===1 && <section className="space-y-5"><div><h3 className="text-sm font-extrabold">قیمت و تنوع</h3><p className="mt-1 text-[10px] text-[#9299a3]">قیمت تخفیف‌خورده در Backend محاسبه و به پایین‌ترین هزار تومان تبدیل می‌شود.</p></div><div className="grid gap-4 sm:grid-cols-3"><label className={field}>قیمت قبل تخفیف {form.discountPercent !== '' && <span className="text-rose-500">*</span>}<input type="number" min="0" required={form.discountPercent !== ''} value={form.compareAtPrice} onChange={(e)=>update('compareAtPrice',e.target.value)} className={input} dir="ltr"/></label><label className={field}>درصد تخفیف<input type="number" min="0" max="100" step="0.01" value={form.discountPercent} onChange={(e)=>update('discountPercent',e.target.value)} className={input} dir="ltr"/></label><label className={field}>قیمت فروش <span className="text-rose-500">*</span><input type="number" min="0" required={form.discountPercent === ''} value={salePrice ?? form.price} disabled={salePrice!==null} onChange={(e)=>update('price',e.target.value)} className={input} dir="ltr"/></label></div>{salePrice!==null&&<div className="rounded-xl border border-[#f5c2ad] bg-[#fff4ee] p-4 dark:border-[#ff5a1f]/20 dark:bg-[#ff5a1f]/[0.07]"><p className="text-[10px] text-[#a75a3b]">قیمت نهایی پس از حذف رقم‌های کمتر از هزار</p><p className="mt-1 text-xl font-black text-[#d94a17]">{money(salePrice)}</p></div>}<div className="flex flex-wrap gap-5"><label className="flex items-center gap-2 text-[10px]"><input type="checkbox" checked={form.hasVariants} onChange={(e)=>update('hasVariants',e.target.checked)} className="accent-[#ff5a1f]"/>محصول دارای تنوع</label><label className="flex items-center gap-2 text-[10px]"><input type="checkbox" checked={form.isFeatured} onChange={(e)=>update('isFeatured',e.target.checked)} className="accent-[#ff5a1f]"/>محصول ویژه</label>{mode==='edit'&&<label className="flex items-center gap-2 text-[10px]"><input type="checkbox" checked={form.isActive} onChange={(e)=>update('isActive',e.target.checked)} className="accent-[#ff5a1f]"/>فعال</label>}</div>{!form.hasVariants ? null : (
   <div className="space-y-3">
     <div className="flex flex-wrap items-center justify-between gap-2"><b className="text-xs">تنوع‌ها</b><button type="button" onClick={()=>update('variants',[...form.variants,{name:'',sku:'',price:salePrice ?? (Number(form.price) || 0),stock:0,isActive:true}])} className="text-[10px] font-bold text-[#ff5a1f]">+ افزودن تنوع</button></div>
