@@ -27,6 +27,7 @@ function getPageTitle(pathname: string) {
   if (pathname.startsWith('/admin/payments')) return 'بررسی پرداخت‌ها';
   if (pathname.startsWith('/admin/users')) return 'کاربران';
   if (pathname.startsWith('/admin/pages')) return 'مدیریت صفحات ثابت';
+  if (pathname.startsWith('/admin/menus')) return 'مدیریت منوها';
   return 'داشبورد';
 }
 
@@ -57,6 +58,7 @@ const menuItems: MenuItem[] = [
   { label: 'روش‌های ارسال', href: '/admin/shipping-methods', icon: 'truck' },
   { label: 'کاربران', href: '/admin/users', icon: 'users' },
   { label: 'مدیریت صفحات', href: '/admin/pages', icon: 'file' },
+  { label: 'مدیریت منوها', href: '/admin/menus', icon: 'menu' },
 ];
 
 export default function AdminShell({ children }: { children: ReactNode }) {
@@ -105,7 +107,7 @@ export default function AdminShell({ children }: { children: ReactNode }) {
     try {
       const response = await fetch('/api/auth/logout', { method: 'POST' });
       if (!response.ok) throw new Error('خروج از حساب انجام نشد؛ دوباره تلاش کنید.');
-      router.replace('/');
+      router.replace('/login');
       router.refresh();
     } catch (error) {
       const message = error instanceof Error ? error.message : 'خروج از حساب ناموفق بود.';

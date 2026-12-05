@@ -16,7 +16,7 @@ async function AdminLayoutContent({ children }: { children: ReactNode }) {
   } catch (error) {
     // Redirect unauthenticated, inactive, or non-admin users to the home page.
     if (error instanceof AppError && [401, 403, 404].includes(error.statusCode)) {
-      redirect('/');
+      redirect('/login');
     }
 
     // Database and unexpected server errors should remain visible to error handling.
