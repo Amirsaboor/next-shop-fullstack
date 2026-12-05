@@ -7,7 +7,7 @@ import { requireAdmin } from '@/lib/auth/require-admin';
 import Attribute from '@/modules/attributes/models/attribute.model';
 import ProductFilterConfig from '@/modules/products/models/product-filter-config.model';
 
-const objectIdSchema = z.string().regex(/^[a-f\\d]{24}$/i, 'شناسه ویژگی معتبر نیست');
+const objectIdSchema = z.string().regex(/^[a-f\d]{24}$/i, 'شناسه ویژگی معتبر نیست');
 
 const conditionSchema = z.object({
   attributeId: objectIdSchema,
@@ -77,7 +77,7 @@ export async function PUT(request: Request) {
       return NextResponse.json({ success: false, message: 'یکی از ویژگی‌های انتخاب‌شده وجود ندارد یا غیرفعال است' }, { status: 400 });
     }
 
-    const attributeMap = new Map(attributes.map((attribute) => [attribute._id.toString(), attribute.values]));
+    const attributeMap = new Map<string, string[]>(attributes.map((attribute) => [attribute._id.toString(), attribute.values] as const));
     for (const condition of conditions) {
       const allowedValues = attributeMap.get(condition.attributeId) ?? [];
       if (condition.values.some((value) => !allowedValues.includes(value))) {
