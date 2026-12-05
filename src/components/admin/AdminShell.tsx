@@ -28,6 +28,7 @@ function getPageTitle(pathname: string) {
   if (pathname.startsWith('/admin/users')) return 'کاربران';
   if (pathname.startsWith('/admin/pages')) return 'مدیریت صفحات ثابت';
   if (pathname.startsWith('/admin/menus')) return 'مدیریت منوها';
+  if (pathname.startsWith('/admin/discounts')) return 'مدیریت تخفیف‌ها';
   return 'داشبورد';
 }
 
@@ -54,6 +55,7 @@ const menuItems: MenuItem[] = [
     ],
   },
   { label: 'سفارش‌ها', href: '/admin/orders', icon: 'receipt' },
+  { label: 'تخفیف‌ها', href: '/admin/discounts', icon: 'activity' },
   { label: 'انبارها', href: '/admin/warehouses', icon: 'box' },
   { label: 'روش‌های ارسال', href: '/admin/shipping-methods', icon: 'truck' },
   { label: 'کاربران', href: '/admin/users', icon: 'users' },
