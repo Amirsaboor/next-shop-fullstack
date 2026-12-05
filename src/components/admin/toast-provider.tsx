@@ -38,7 +38,7 @@ export default function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={{ showToast }}>
       {children}
-      <div dir="rtl" className="pointer-events-none fixed left-4 top-4 z-[200] flex w-[min(92vw,380px)] flex-col gap-2" aria-live="polite" aria-atomic="false">
+      <div dir="rtl" className="pointer-events-none fixed left-4 top-4 z-[10000] flex w-[min(92vw,380px)] flex-col gap-2" aria-live="polite" aria-atomic="false">
         {items.map((item) => (
           <div key={item.id} role={item.kind === 'error' || item.kind === 'warning' ? 'alert' : 'status'} className="pointer-events-auto flex items-start gap-3 rounded-2xl border border-[#e7e2d9] bg-white p-4 text-[#202326] shadow-[0_12px_40px_rgba(20,24,28,.16)] dark:border-white/10 dark:bg-[#202526] dark:text-white">
             <span className={'mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full ' + (item.kind === 'success' ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10' : item.kind === 'error' ? 'bg-rose-50 text-rose-600 dark:bg-rose-500/10' : item.kind === 'warning' ? 'bg-amber-50 text-amber-700 dark:bg-amber-500/10' : 'bg-[#fff0e9] text-[#ff5a1f]')}>
