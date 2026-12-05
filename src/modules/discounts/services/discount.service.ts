@@ -84,7 +84,7 @@ export async function updateDiscount(id: string, input: UpdateDiscountInput) {
   } as Pick<CreateDiscountInput, 'scope' | 'targetIds' | 'startsAt' | 'endsAt'>;
 
   if (input.scope !== undefined || input.targetIds !== undefined) await validateTargets(next.scope, next.targetIds);
-  if (input.scope !== undefined || input.targetIds !== undefined || input.startsAt !== undefined || input.endsAt !== undefined) {
+  if (input.isActive === true || input.scope !== undefined || input.targetIds !== undefined || input.startsAt !== undefined || input.endsAt !== undefined) {
     if (input.isActive !== false) await ensureNoOverlap(next, id);
   }
 

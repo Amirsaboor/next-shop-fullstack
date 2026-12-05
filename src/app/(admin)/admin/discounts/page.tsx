@@ -27,6 +27,11 @@ const scopeLabels: Record<Scope, string> = {
 };
 const numberFormat = new Intl.NumberFormat('fa-IR');
 
+function toDateTimeLocal(value: string) {
+  const date = new Date(value);
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+}
+
 export default function DiscountsPage() {
   const request = useRequestClient();
   const [items, setItems] = useState<Discount[]>([]);
@@ -85,8 +90,8 @@ export default function DiscountsPage() {
     setForm({
       title: item.title, code: item.code ?? '', type: item.type, value: String(item.value),
       scope: item.scope, targetIds: item.targetIds.map(String),
-      startsAt: new Date(item.startsAt).toISOString().slice(0, 16),
-      endsAt: new Date(item.endsAt).toISOString().slice(0, 16),
+      startsAt: toDateTimeLocal(item.startsAt),
+      endsAt: toDateTimeLocal(item.endsAt),
       minOrderAmount: String(item.minOrderAmount ?? 0),
       maxDiscountAmount: item.maxDiscountAmount == null ? '' : String(item.maxDiscountAmount),
       usageLimit: item.usageLimit == null ? '' : String(item.usageLimit),
