@@ -126,9 +126,9 @@ function renderNode(node: ContentNode, key: string): ReactNode {
     case 'tableRow':
       return <tr key={key}>{children}</tr>;
     case 'tableHeader':
-      return <th key={key} className="border border-[#ded9cf] bg-[#f5f3ed] p-3 text-right font-bold dark:border-white/15 dark:bg-white/[0.06]">{children}</th>;
+      return <th key={key} style={{ ...style, backgroundColor: safeColor(attrs.backgroundColor) }} className="border border-[#ded9cf] bg-[#f5f3ed] p-3 text-right font-bold dark:border-white/15 dark:bg-white/[0.06]">{children}</th>;
     case 'tableCell':
-      return <td key={key} className="border border-[#ded9cf] p-3 dark:border-white/15">{children}</td>;
+      return <td key={key} style={{ ...style, backgroundColor: safeColor(attrs.backgroundColor) }} className="border border-[#ded9cf] p-3 dark:border-white/15">{children}</td>;
     default:
       return <div key={key}>{children}</div>;
   }

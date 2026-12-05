@@ -71,6 +71,36 @@ const TextIndent = Extension.create({
   },
 });
 
+const StyledTableCell = TableCell.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      backgroundColor: {
+        default: null,
+        parseHTML: (element) => element.style.backgroundColor || null,
+        renderHTML: (attributes) => attributes.backgroundColor
+          ? { style: `background-color: ${attributes.backgroundColor};` }
+          : {},
+      },
+    };
+  },
+});
+
+const StyledTableHeader = TableHeader.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      backgroundColor: {
+        default: null,
+        parseHTML: (element) => element.style.backgroundColor || null,
+        renderHTML: (attributes) => attributes.backgroundColor
+          ? { style: `background-color: ${attributes.backgroundColor};` }
+          : {},
+      },
+    };
+  },
+});
+
 const ImageWithCaption = Image.extend({
   addAttributes() {
     return {
@@ -143,8 +173,8 @@ export default function StaticPageEditor({ content, onChange }: StaticPageEditor
       ImageWithCaption.configure({ allowBase64: false, inline: false }),
       Table.configure({ resizable: true }),
       TableRow,
-      TableHeader,
-      TableCell,
+      StyledTableHeader,
+      StyledTableCell,
     ],
     content,
     textDirection: 'rtl',
@@ -347,6 +377,15 @@ export default function StaticPageEditor({ content, onChange }: StaticPageEditor
         <ToolButton label="ستون+" title="افزودن ستون بعد" disabled={!editor.can().addColumnAfter()} onClick={() => editor.chain().focus().addColumnAfter().run()} />
         <ToolButton label="−ستون" title="حذف ستون" disabled={!editor.can().deleteColumn()} onClick={() => editor.chain().focus().deleteColumn().run()} />
         <ToolButton label="حذف جدول" title="حذف جدول" disabled={!editor.can().deleteTable()} onClick={() => editor.chain().focus().deleteTable().run()} />
+        <ToolButton label="ادغام سلول" title="ادغام سلول‌های انتخاب‌شده" disabled={!editor.can().mergeCells()} onClick={() => editor.chain().focus().mergeCells().run()} />
+        <ToolButton label="تقسیم سلول" title="تقسیم سلول ادغام‌شده" disabled={!editor.can().splitCell()} onClick={() => editor.chain().focus().splitCell().run()} />
+        <label className="flex h-9 items-center gap-1 rounded-lg border border-transparent px-2 text-[10px] text-[#60666b] hover:bg-[#f5f3ed] dark:text-white/65 dark:hover:bg-white/[0.06]">
+          رنگ سلول
+          <input aria-label="رنگ پس‌زمینه سلول جدول" type="color" disabled={!editor.isActive('tableCell') && !editor.isActive('tableHeader')} className="h-6 w-6 cursor-pointer border-0 bg-transparent p-0 disabled:cursor-not-allowed disabled:opacity-40" onChange={(event) => {
+            const cellType = editor.isActive('tableHeader') ? 'tableHeader' : 'tableCell';
+            editor.chain().focus().updateAttributes(cellType, { backgroundColor: event.target.value }).run();
+          }} />
+        </label>
         <span className="mx-1 h-6 w-px bg-[#e5e0d7] dark:bg-white/10" />
 
         <ToolButton label="خط" title="خط جداکننده" onClick={() => editor.chain().focus().setHorizontalRule().run()} />
