@@ -101,9 +101,15 @@ export async function createCategory(input: CreateCategoryInput) {
     await validateParent(input.parent);
   }
 
+  const slug = input.slug.trim().toLowerCase();
+  const existingSlug = await Category.exists({ slug });
+  if (existingSlug) {
+    throw new AppError('این نامک قبلاً برای دسته‌بندی دیگری ثبت شده است', 409);
+  }
+
   const category = await Category.create({
     ...input,
-    slug: input.slug.toLowerCase(),
+    slug,
   });
 
   return category.toObject();
@@ -120,6 +126,14 @@ export async function updateCategory(id: string, input: UpdateCategoryInput) {
 
   if (input.parent) {
     await validateParent(input.parent, id);
+  }
+
+  if (input.slug !== undefined) {
+    const slug = input.slug.trim().toLowerCase();
+    const duplicateSlug = await Category.exists({ slug, _id: { $ne: id } });
+    if (duplicateSlug) {
+      throw new AppError('این نامک قبلاً برای دسته‌بندی دیگری ثبت شده است', 409);
+    }
   }
 
   if (input.isActive === false) {
