@@ -310,7 +310,7 @@ export default function UsersPage() {
   }, [requestClient, selected]);
 
   useEffect(() => {
-    if (!selected || activeTab !== 'orders') return;
+    if (!selected || selected.role !== 'customer' || activeTab !== 'orders') return;
 
     const selectedUserId = selected._id;
     let isCurrent = true;
@@ -359,6 +359,19 @@ export default function UsersPage() {
     setPage(1);
   };
 
+  const detailTabs = selected?.role === 'customer'
+    ? [
+        ['overview', 'نمای کلی'],
+        ['account', 'اطلاعات حساب'],
+        ['addresses', 'آدرس‌ها'],
+        ['cart', 'سبد خرید'],
+        ['orders', 'سفارش‌ها'],
+      ] as const
+    : [
+        ['overview', 'نمای کلی'],
+        ['account', 'اطلاعات حساب'],
+      ] as const;
+
   return (
     <div className="space-y-6" dir="rtl">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -378,7 +391,8 @@ export default function UsersPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button
+          {canManageSuperAdmins && (
+<button
             type="button"
             onClick={() => {
               setSelected(null);
@@ -391,6 +405,7 @@ export default function UsersPage() {
             <AppIcon name="plus" size={15} />
             افزودن کاربر
           </button>
+          )}
           <div className="rounded-xl border border-[#e8eaee] bg-white/70 px-4 py-2.5 text-[11px] text-[#657080] dark:border-white/10 dark:bg-white/[0.04] dark:text-white/65">
           تعداد کل کاربران:
           <strong className="mr-2 text-[#ff5a1f]">{formatNumber(pagination.total)}</strong>
@@ -437,10 +452,8 @@ export default function UsersPage() {
             >
               <option value="all">همه نقش‌ها</option>
               <option value="customer">مشتری</option>
-              {canManageSuperAdmins && <>
-                <option value="admin">مدیر</option>
-                <option value="super_admin">مدیر ارشد</option>
-              </>}
+              <option value="admin">مدیر</option>
+              <option value="super_admin">مدیر ارشد</option>
             </select>
 
             <select
@@ -676,7 +689,7 @@ export default function UsersPage() {
               </div>
               <div className="flex w-full items-center gap-2 sm:w-auto sm:justify-end">
                 {modalMode === 'view' && selected && selected._id !== currentAdminId &&
-                  (selected.role === 'customer' || canManageSuperAdmins) && (
+                  canManageSuperAdmins && (
                     <button
                       type="button"
                       onClick={() => {
@@ -688,7 +701,8 @@ export default function UsersPage() {
                       حذف کاربر
                     </button>
                   )}
-                {modalMode === 'view' && selected && userDetails && !(selected.role === 'super_admin' && !canManageSuperAdmins) && (
+                {modalMode === 'view' && selected && userDetails &&
+                  (selected.role === 'customer' || canManageSuperAdmins) && (
                   <button
                     type="button"
                     onClick={() => {
@@ -779,13 +793,7 @@ export default function UsersPage() {
             {modalMode === 'view' && (
             <>
             <div className="-mx-1 mt-4 flex flex-nowrap gap-2 overflow-x-auto overscroll-x-contain border-b border-[#e9ebef] px-1 pb-3 dark:border-white/10 sm:mt-5 sm:flex-wrap sm:overflow-visible sm:pb-4">
-              {([
-                ['overview', 'نمای کلی'],
-                ['account', 'اطلاعات حساب'],
-                ['addresses', 'آدرس‌ها'],
-                ['cart', 'سبد خرید'],
-                ['orders', 'سفارش‌ها'],
-              ] as const).map(([tab, label]) => (
+              {detailTabs.map(([tab, label]) => (
                 <button
                   key={tab}
                   type="button"
@@ -992,7 +1000,7 @@ export default function UsersPage() {
                       username: formValues.username,
                       mobile: formValues.mobile,
                       email: formValues.email,
-                      role: formValues.role,
+                      ...(canManageSuperAdmins ? { role: formValues.role } : {}),
                       ...(!isCreate ? { isActive: formValues.isActive } : {}),
                       ...(isCreate ? { password: formValues.password } : {}),
                     };
@@ -1060,9 +1068,10 @@ export default function UsersPage() {
                       />
                     </label>
                   )}
-                  <label className="block space-y-2 text-[10px] font-semibold text-[#68717d] dark:text-white/65">
-                    نقش کاربر
-                    <select
+                  {canManageSuperAdmins && (
+                    <label className="block space-y-2 text-[10px] font-semibold text-[#68717d] dark:text-white/65">
+                      نقش کاربر
+                      <select
                       value={formValues.role}
                       onChange={(event) => setFormValues((current) => ({ ...current, role: event.target.value as UserRole }))}
                       className="h-11 w-full rounded-xl border border-[#e5e8ed] bg-white px-3 text-xs font-normal text-[#252a31] outline-none focus:border-[#ff9b78] dark:border-white/10 dark:bg-[#20242c] dark:text-white"
@@ -1070,8 +1079,9 @@ export default function UsersPage() {
                       <option value="customer">مشتری</option>
                       <option value="admin">مدیر</option>
                       {canManageSuperAdmins && <option value="super_admin">مدیر ارشد</option>}
-                    </select>
-                  </label>
+                      </select>
+                    </label>
+                  )}
                   {modalMode === 'edit' && (
                     <label className="block space-y-2 text-[10px] font-semibold text-[#68717d] dark:text-white/65">
                       وضعیت حساب

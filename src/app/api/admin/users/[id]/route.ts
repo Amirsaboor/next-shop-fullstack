@@ -15,7 +15,7 @@ export async function GET(_request: Request, { params }: RouteContext) {
   try {
     const admin = await requireAdmin();
     const { id } = await params;
-    const user = await getAdminUserDetails(id, admin.user.role);
+    const user = await getAdminUserDetails(id);
 
     return NextResponse.json({ success: true, data: user });
   } catch (error) {

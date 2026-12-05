@@ -59,6 +59,12 @@ const createSchema = z.object({
 export async function POST(request: Request) {
   try {
     const admin = await requireAdmin();
+    if (admin.user.role !== 'super_admin') {
+      return NextResponse.json(
+        { success: false, message: 'فقط مدیر ارشد اجازه ایجاد حساب کاربری دارد' },
+        { status: 403 },
+      );
+    }
     const body: unknown = await request.json();
     const validation = createSchema.safeParse(body);
 

@@ -21,9 +21,7 @@ export async function getAdminUsers(options: {
   const limit = Math.min(100, Math.max(1, Math.floor(options.limit ?? 12)));
   const filter: Record<string, unknown> = { deletedAt: null };
 
-  if (options.currentAdminRole !== 'super_admin') {
-    filter.role = options.role === 'all' || options.role === 'customer' || !options.role ? 'customer' : '__restricted__';
-  } else if (options.role && options.role !== 'all') {
+  if (options.role && options.role !== 'all') {
     filter.role = options.role;
   }
   if (options.status === 'active') filter.isActive = true;
@@ -91,7 +89,7 @@ export async function updateUserStatus(
 }
 
 
-export async function getAdminUserDetails(userId: string, currentAdminRole: 'admin' | 'super_admin') {
+export async function getAdminUserDetails(userId: string) {
   if (!mongoose.isObjectIdOrHexString(userId)) {
     throw new AppError('شناسه کاربر معتبر نیست', 400);
   }
@@ -101,10 +99,6 @@ export async function getAdminUserDetails(userId: string, currentAdminRole: 'adm
     .lean();
 
   if (!user) throw new AppError('کاربر موردنظر پیدا نشد', 404);
-  if (currentAdminRole !== 'super_admin' && user.role !== 'customer') {
-    throw new AppError('دسترسی به اطلاعات حساب مدیران فقط برای مدیر ارشد مجاز است', 403);
-  }
-
   const [addresses, cart, totalOrders, deliveredOrders, paidAmount, latestOrder] =
     await Promise.all([
       Address.find({ user: userId }).sort({ isDefault: -1, createdAt: -1 }).lean(),
@@ -243,6 +237,9 @@ export async function createAdminUser(
   input: AdminUserInput & { password: string },
   currentAdminRole: 'admin' | 'super_admin',
 ) {
+  if (currentAdminRole !== 'super_admin') {
+    throw new AppError('فقط مدیر ارشد اجازه ایجاد حساب کاربری دارد', 403);
+  }
   const fields = normalizeAdminUserInput(input);
   const role = input.role ?? 'customer';
 
@@ -287,8 +284,8 @@ export async function updateAdminUser(
     throw new AppError('مدیر عادی فقط می‌تواند اطلاعات مشتریان را ویرایش کند', 403);
   }
 
-  if (input.role === 'super_admin' && currentAdminRole !== 'super_admin') {
-    throw new AppError('فقط مدیر ارشد می‌تواند نقش مدیر ارشد را اختصاص دهد', 403);
+  if (currentAdminRole !== 'super_admin' && input.role !== undefined) {
+    throw new AppError('مدیر عادی اجازه تغییر نقش کاربران را ندارد', 403);
   }
 
   if (input.isActive === false && userId === currentAdminId) {
@@ -336,6 +333,9 @@ export async function deleteAdminUser(
   currentAdminId: string,
   currentAdminRole: 'admin' | 'super_admin',
 ) {
+  if (currentAdminRole !== 'super_admin') {
+    throw new AppError('فقط مدیر ارشد اجازه حذف حساب کاربران را دارد', 403);
+  }
   if (!mongoose.isObjectIdOrHexString(userId)) {
     throw new AppError('شناسه کاربر معتبر نیست', 400);
   }
