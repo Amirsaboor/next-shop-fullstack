@@ -242,7 +242,7 @@ export default function BrandsPage() {
                 {brands.map((brand) => (
                   <div
                     key={brand._id}
-                    className="grid grid-cols-[minmax(160px,1.2fr)_minmax(150px,1fr)_minmax(110px,.7fr)_minmax(190px,auto)] items-center gap-4 px-5 py-4"
+                    className="grid grid-cols-[minmax(150px,1.1fr)_minmax(130px,1fr)_minmax(90px,.7fr)_minmax(150px,auto)_minmax(190px,auto)] items-center gap-4 px-5 py-4"
                   >
                     <p className="min-w-0 truncate text-xs font-bold text-[#303740] dark:text-white">
                       {brand.name}
