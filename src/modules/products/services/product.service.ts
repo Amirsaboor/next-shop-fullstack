@@ -208,6 +208,25 @@ async function attachInventoryStock<T extends InventoryAwareProduct>(products: T
   });
 }
 
+async function getCategoryAndDescendantIds(categoryId: string): Promise<string[]> {
+  const categoryIds = [categoryId];
+  const visited = new Set(categoryIds);
+  let parentIds = [categoryId];
+
+  while (parentIds.length > 0) {
+    const children = await Category.find({ parent: { $in: parentIds } }).select('_id').lean();
+    const nextParentIds = children
+      .map((category) => category._id.toString())
+      .filter((id) => !visited.has(id));
+
+    nextParentIds.forEach((id) => visited.add(id));
+    categoryIds.push(...nextParentIds);
+    parentIds = nextParentIds;
+  }
+
+  return categoryIds;
+}
+
 export async function getProducts(options: GetProductsOptions = {}) {
   const page = Math.max(1, Math.floor(options.page ?? 1));
   const limit = Math.min(100, Math.max(1, Math.floor(options.limit ?? 12)));
@@ -215,7 +234,11 @@ export async function getProducts(options: GetProductsOptions = {}) {
 
   if (options.category) {
     if (!mongoose.isObjectIdOrHexString(options.category)) throw new AppError('شناسه دسته‌بندی معتبر نیست', 400);
-    filter.$or = [{ categories: options.category }, { category: options.category }];
+    const categoryIds = await getCategoryAndDescendantIds(options.category);
+    filter.$or = [
+      { categories: { $in: categoryIds } },
+      { category: { $in: categoryIds } },
+    ];
   }
 
   if (options.brand) {
