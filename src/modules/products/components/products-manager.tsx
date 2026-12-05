@@ -90,6 +90,8 @@ export default function ProductsManager({ editorOnly = false, editorProductId, i
   const [categoryPickerOpen,setCategoryPickerOpen] = useState(false);
   const [categorySearch,setCategorySearch] = useState('');
   const categoryPickerRef = useRef<HTMLDivElement>(null);
+  const categoryDropdownRef = useRef<HTMLDivElement>(null);
+  const [categoryPickerPosition, setCategoryPickerPosition] = useState<{ top: number; left: number; width: number } | null>(null);
   const [quickAttributeName,setQuickAttributeName] = useState('');
   const [quickAttributeSlug,setQuickAttributeSlug] = useState('');
   const [quickAttributeValues,setQuickAttributeValues] = useState('');
@@ -97,13 +99,57 @@ export default function ProductsManager({ editorOnly = false, editorProductId, i
 
   useEffect(() => { setMounted(true); },[]);
   useEffect(() => {
-    if (!categoryPickerOpen) return;
-    const handlePointerDown = (event: PointerEvent) => {
-      if (!categoryPickerRef.current?.contains(event.target as Node)) setCategoryPickerOpen(false);
+    if (!categoryPickerOpen) {
+      setCategoryPickerPosition(null);
+      return;
+    }
+
+    const updatePosition = () => {
+      const anchor = categoryPickerRef.current?.getBoundingClientRect();
+      if (!anchor) return;
+
+      const panelHeight = Math.min(320, window.innerHeight - 24);
+      const spaceBelow = window.innerHeight - anchor.bottom;
+      const top = spaceBelow >= panelHeight + 8
+        ? anchor.bottom + 8
+        : Math.max(12, anchor.top - panelHeight - 8);
+
+      setCategoryPickerPosition({
+        top,
+        left: Math.max(8, Math.min(anchor.left, window.innerWidth - anchor.width - 8)),
+        width: Math.min(anchor.width, window.innerWidth - 16),
+      });
     };
+
+    const handlePointerDown = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (!categoryPickerRef.current?.contains(target) && !categoryDropdownRef.current?.contains(target)) {
+        setCategoryPickerOpen(false);
+      }
+    };
+
+    updatePosition();
     document.addEventListener('pointerdown', handlePointerDown);
-    return () => document.removeEventListener('pointerdown', handlePointerDown);
+    window.addEventListener('resize', updatePosition);
+    window.addEventListener('scroll', updatePosition, true);
+
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      window.removeEventListener('resize', updatePosition);
+      window.removeEventListener('scroll', updatePosition, true);
+    };
   }, [categoryPickerOpen]);
+
+  useEffect(() => {
+    if (!mode || editorOnly) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [mode, editorOnly]);
   useEffect(() => {
     setFilters((current) => ({ ...current, category: initialCategoryId ?? '' }));
     setApplied((current) => ({ ...current, category: initialCategoryId ?? '' }));
@@ -313,23 +359,26 @@ export default function ProductsManager({ editorOnly = false, editorProductId, i
                   </span>
                   <AppIcon name="chevron" size={15} className="-rotate-90"/>
                 </button>
-                {categoryPickerOpen && <div className="absolute inset-x-0 top-full z-40 mt-2 overflow-hidden rounded-xl border border-[#e7e9ed] bg-white shadow-xl dark:border-white/10 dark:bg-[#20242c]">
-                  <div className="border-b border-[#edf0f3] p-3 dark:border-white/10">
-                    <input autoFocus type="search" value={categorySearch} onChange={(event) => setCategorySearch(event.target.value)} placeholder="جستجوی نام دسته‌بندی..." className={input} aria-label="جستجوی دسته‌بندی‌ها"/>
-                    <div className="mt-2 flex items-center justify-between text-[9px] text-[#9299a3]">
-                      <span>{nf.format(filteredCategoryOptions.length)} دسته‌بندی</span>
-                      {form.categories.length > 0 && <button type="button" onClick={() => update('categories', [])} className="font-semibold text-[#e94b12] dark:text-[#ff9b78]">پاک‌کردن انتخاب‌ها</button>}
+                {categoryPickerOpen && categoryPickerPosition && createPortal(
+                  <div ref={categoryDropdownRef} style={{ position: 'fixed', top: categoryPickerPosition.top, left: categoryPickerPosition.left, width: categoryPickerPosition.width, maxHeight: 'min(320px, calc(100dvh - 24px))' }} className="z-[130] overflow-hidden rounded-xl border border-[#e7e9ed] bg-white shadow-xl dark:border-white/10 dark:bg-[#20242c]">
+                    <div className="border-b border-[#edf0f3] p-3 dark:border-white/10">
+                      <input autoFocus type="search" value={categorySearch} onChange={(event) => setCategorySearch(event.target.value)} placeholder="جستجوی نام دسته‌بندی..." className={input} aria-label="جستجوی دسته‌بندی‌ها"/>
+                      <div className="mt-2 flex items-center justify-between text-[9px] text-[#9299a3]">
+                        <span>{nf.format(filteredCategoryOptions.length)} دسته‌بندی</span>
+                        {form.categories.length > 0 && <button type="button" onClick={() => update('categories', [])} className="font-semibold text-[#e94b12] dark:text-[#ff9b78]">پاک‌کردن انتخاب‌ها</button>}
+                      </div>
                     </div>
-                  </div>
-                  <div role="listbox" aria-multiselectable="true" className="max-h-56 overflow-y-auto p-2">
-                    {filteredCategoryOptions.map((item) => <label key={item._id} className="flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2.5 text-[10px] text-[#59616c] hover:bg-[#f7f5f0] dark:text-white/75 dark:hover:bg-white/[0.05]">
-                      <input type="checkbox" checked={form.categories.includes(item._id)} disabled={!item.isActive && !form.categories.includes(item._id)} onChange={(event) => update('categories', event.target.checked ? [...form.categories, item._id] : form.categories.filter((id) => id !== item._id))} className="h-4 w-4 accent-[#ff5a1f]"/>
-                      <span className="min-w-0 flex-1">{item.label}</span>
-                      {!item.isActive && <span className="text-[9px] text-[#9299a3]">غیرفعال</span>}
-                    </label>)}
-                    {filteredCategoryOptions.length === 0 && <p className="px-3 py-8 text-center text-[10px] text-[#9299a3]">دسته‌بندی‌ای با این نام پیدا نشد.</p>}
-                  </div>
-                </div>}
+                    <div role="listbox" aria-multiselectable="true" className="max-h-56 overflow-y-auto p-2">
+                      {filteredCategoryOptions.map((item) => <label key={item._id} className="flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2.5 text-[10px] text-[#59616c] hover:bg-[#f7f5f0] dark:text-white/75 dark:hover:bg-white/[0.05]">
+                        <input type="checkbox" checked={form.categories.includes(item._id)} disabled={!item.isActive && !form.categories.includes(item._id)} onChange={(event) => update('categories', event.target.checked ? [...form.categories, item._id] : form.categories.filter((id) => id !== item._id))} className="h-4 w-4 accent-[#ff5a1f]"/>
+                        <span className="min-w-0 flex-1">{item.label}</span>
+                        {!item.isActive && <span className="text-[9px] text-[#9299a3]">غیرفعال</span>}
+                      </label>)}
+                      {filteredCategoryOptions.length === 0 && <p className="px-3 py-8 text-center text-[10px] text-[#9299a3]">دسته‌بندی‌ای با این نام پیدا نشد.</p>}
+                    </div>
+                  </div>,
+                  document.body,
+                )}
               </div>
               <p className="mt-2 text-[9px] text-[#9299a3]">می‌توانید چند دسته را انتخاب کنید. انتخاب هر دسته مستقل است و زیرشاخه‌ها خودکار انتخاب نمی‌شوند.</p>
             </div></section>}
