@@ -77,8 +77,9 @@ export default function StaticPagesPage() {
     if (appliedSearch) params.set('q', appliedSearch);
 
     try {
+      const query = params.toString();
       const result = await request<StaticPage[]>({
-        url: '/api/admin/pages' + (params.size ? '?' + params.toString() : ''),
+        url: '/api/admin/pages' + (query ? '?' + query : ''),
         errorTitle: 'دریافت صفحات ثابت',
       });
       setPages(result?.data ?? []);
