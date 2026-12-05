@@ -55,6 +55,7 @@ export type GetProductsOptions = {
   page?: number;
   limit?: number;
   category?: string;
+  brand?: string;
   search?: string;
   minPrice?: number;
   maxPrice?: number;
@@ -215,6 +216,11 @@ export async function getProducts(options: GetProductsOptions = {}) {
   if (options.category) {
     if (!mongoose.isObjectIdOrHexString(options.category)) throw new AppError('شناسه دسته‌بندی معتبر نیست', 400);
     filter.$or = [{ categories: options.category }, { category: options.category }];
+  }
+
+  if (options.brand) {
+    if (!mongoose.isObjectIdOrHexString(options.brand)) throw new AppError('شناسه برند معتبر نیست', 400);
+    filter.brandId = options.brand;
   }
 
   const searchTerm = options.search?.trim();
