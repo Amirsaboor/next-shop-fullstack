@@ -63,6 +63,7 @@ export type GetProductsOptions = {
   featured?: boolean;
   isActive?: boolean;
   includeInactive?: boolean;
+  includeCategoryDescendants?: boolean;
 };
 
 function validateProductId(id: string) {
@@ -234,7 +235,9 @@ export async function getProducts(options: GetProductsOptions = {}) {
 
   if (options.category) {
     if (!mongoose.isObjectIdOrHexString(options.category)) throw new AppError('شناسه دسته‌بندی معتبر نیست', 400);
-    const categoryIds = await getCategoryAndDescendantIds(options.category);
+    const categoryIds = options.includeCategoryDescendants
+      ? await getCategoryAndDescendantIds(options.category)
+      : [options.category];
     filter.$or = [
       { categories: { $in: categoryIds } },
       { category: { $in: categoryIds } },
