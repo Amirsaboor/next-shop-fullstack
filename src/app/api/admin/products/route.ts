@@ -29,6 +29,7 @@ export async function GET(request: Request) {
     const result = await getProducts({
       ...filters,
       includeInactive: status === 'all',
+      includeCategoryDescendants: true,
       isActive: status === 'active' ? true : status === 'inactive' ? false : undefined,
     });
 
