@@ -111,6 +111,7 @@ export const productQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(12),
   category: objectIdSchema.optional(),
+  brand: objectIdSchema.optional(),
   search: z.string().trim().max(120).optional(),
   minPrice: z.coerce.number().finite().min(0).optional(),
   maxPrice: z.coerce.number().finite().min(0).optional(),
