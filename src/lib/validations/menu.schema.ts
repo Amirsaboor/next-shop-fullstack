@@ -15,10 +15,10 @@ export type MenuItemInput = {
 
 const menuItemSchema: z.ZodType<MenuItemInput> = z.lazy(() =>
   z.object({
-    _id: z.string().regex(/^[a-f\\d]{24}$/i).optional(),
+    _id: z.string().regex(/^[a-f\d]{24}$/i).optional(),
     label: z.string().trim().min(1, 'عنوان آیتم الزامی است').max(80),
     targetType: z.enum(['category', 'brand', 'page', 'custom']).default('custom'),
-    targetId: z.string().regex(/^[a-f\\d]{24}$/i, 'مقصد انتخاب‌شده معتبر نیست').optional(),
+    targetId: z.string().regex(/^[a-f\d]{24}$/i, 'مقصد انتخاب‌شده معتبر نیست').optional(),
     href: z.string().trim().max(500).default(''),
     target: z.enum(['_self', '_blank']).default('_self'),
     isActive: z.boolean().default(true),
