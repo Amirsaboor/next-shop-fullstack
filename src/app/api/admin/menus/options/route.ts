@@ -29,29 +29,39 @@ export async function GET(request: Request) {
 
       function getPath(category: CategoryOption, visited = new Set<string>()): string {
         const id = category._id.toString();
+        if (visited.has(id)) return category.slug;
+        visited.add(id);
+
+        const parentId = category.parent ? String(category.parent) : '';
+        const parent = parentId ? categoryById.get(parentId) : undefined;
+        return parent ? getPath(parent, visited) + '/' + category.slug : category.slug;
+      }
+
+      const data = categories.map((category) => ({
+        id: category._id.toString(),
+        label: getLabel(category),
+        href: '/categories/' + getPath(category),
+      }));
+
+      function getLabel(category: CategoryOption, visited = new Set<string>()): string {
+        const id = category._id.toString();
         if (visited.has(id)) return category.name;
         visited.add(id);
 
         const parentId = category.parent ? String(category.parent) : '';
         const parent = parentId ? categoryById.get(parentId) : undefined;
-        return parent ? getPath(parent, visited) + ' / ' + category.name : category.name;
+        return parent ? getLabel(parent, visited) + ' / ' + category.name : category.name;
       }
-
-      const data = categories.map((category) => ({
-        id: category._id.toString(),
-        label: getPath(category),
-        href: '/products?category=' + category._id.toString(),
-      }));
 
       return NextResponse.json({ success: true, data });
     }
 
     if (type === 'brand') {
-      const brands = await Brand.find({ isActive: true }).sort({ sortOrder: 1, name: 1 }).select('name').lean();
+      const brands = await Brand.find({ isActive: true }).sort({ sortOrder: 1, name: 1 }).select('name slug').lean();
       const data = brands.map((brand) => ({
         id: String(brand._id),
         label: brand.name,
-        href: '/products?brand=' + String(brand._id),
+        href: '/brands/' + brand.slug,
       }));
 
       return NextResponse.json({ success: true, data });

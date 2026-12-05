@@ -6,7 +6,18 @@ import StaticPage from '@/modules/pages/models/static-page.model';
 import Menu from '../models/menu.model';
 import type { MenuItemInput, SaveMenuInput } from '@/lib/validations/menu.schema';
 
-type MenuDestination = {
+type CategoryDestination = {
+  _id: unknown;
+  slug: string;
+  parent: unknown;
+};
+
+type BrandDestination = {
+  _id: unknown;
+  slug: string;
+};
+
+type PageDestination = {
   _id: unknown;
   slug: string;
 };
@@ -19,33 +30,59 @@ function collectTargetIds(items: MenuItemInput[], targetType: MenuItemInput['tar
   return result;
 }
 
+function createCategoryPathMap(categories: CategoryDestination[]) {
+  const categoryMap = new Map(categories.map((category) => [String(category._id), category]));
+  const pathMap = new Map<string, string>();
+
+  function getPath(category: CategoryDestination, visited = new Set<string>()): string {
+    const id = String(category._id);
+    if (visited.has(id)) return category.slug;
+
+    visited.add(id);
+    const parentId = category.parent ? String(category.parent) : '';
+    const parent = parentId ? categoryMap.get(parentId) : undefined;
+
+    return parent ? getPath(parent, visited) + '/' + category.slug : category.slug;
+  }
+
+  for (const category of categories) {
+    pathMap.set(String(category._id), getPath(category));
+  }
+
+  return pathMap;
+}
+
 async function resolveMenuItems(items: MenuItemInput[], keepInvalid = false): Promise<MenuItemInput[]> {
   const categoryIds = collectTargetIds(items, 'category');
   const brandIds = collectTargetIds(items, 'brand');
   const pageIds = collectTargetIds(items, 'page');
 
   const [categories, brands, pages] = await Promise.all([
-    categoryIds.length ? Category.find({ _id: { $in: categoryIds }, isActive: true }).select('_id').lean() : [],
-    brandIds.length ? Brand.find({ _id: { $in: brandIds }, isActive: true }).select('_id').lean() : [],
-    pageIds.length ? StaticPage.find({ _id: { $in: pageIds }, status: 'published' }).select('_id slug').lean() : [],
+    categoryIds.length
+      ? Category.find({ isActive: true }).select('_id slug parent').lean()
+      : [],
+    brandIds.length
+      ? Brand.find({ _id: { $in: brandIds }, isActive: true }).select('_id slug').lean()
+      : [],
+    pageIds.length
+      ? StaticPage.find({ _id: { $in: pageIds }, status: 'published' }).select('_id slug').lean()
+      : [],
   ]);
 
-  const categoryMap = new Set(categories.map((item) => String(item._id)));
-  const brandMap = new Set(brands.map((item) => String(item._id)));
-  const pageMap = new Map((pages as MenuDestination[]).map((item) => [String(item._id), item.slug]));
+  const categoryPathMap = createCategoryPathMap(categories as unknown as CategoryDestination[]);
+  const brandMap = new Map((brands as unknown as BrandDestination[]).map((item) => [String(item._id), item.slug]));
+  const pageMap = new Map((pages as unknown as PageDestination[]).map((item) => [String(item._id), item.slug]));
 
   function resolve(itemsToResolve: MenuItemInput[]): MenuItemInput[] {
     return itemsToResolve.flatMap((item) => {
       let href = item.href;
 
       if (item.targetType === 'category') {
-        href = item.targetId && categoryMap.has(String(item.targetId))
-          ? '/products?category=' + String(item.targetId)
-          : '';
+        const path = item.targetId ? categoryPathMap.get(String(item.targetId)) : undefined;
+        href = path ? '/categories/' + path : '';
       } else if (item.targetType === 'brand') {
-        href = item.targetId && brandMap.has(String(item.targetId))
-          ? '/products?brand=' + String(item.targetId)
-          : '';
+        const slug = item.targetId ? brandMap.get(String(item.targetId)) : undefined;
+        href = slug ? '/brands/' + slug : '';
       } else if (item.targetType === 'page') {
         const slug = item.targetId ? pageMap.get(String(item.targetId)) : undefined;
         href = slug ? '/pages/' + slug : '';
@@ -100,8 +137,7 @@ export async function saveMenu(input: SaveMenuInput) {
 function findInvalidDestination(original: MenuItemInput[], resolved: MenuItemInput[]): boolean {
   if (original.length !== resolved.length) return true;
   return original.some((item, index) =>
-    item.targetType !== 'custom' &&
-    !resolved[index]?.href ||
+    (item.targetType !== 'custom' && !resolved[index]?.href) ||
     findInvalidDestination(item.children ?? [], resolved[index]?.children ?? []),
   );
 }
