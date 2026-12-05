@@ -42,8 +42,6 @@ const menuItems: MenuItem[] = [
       { label: 'ویژگی‌ها', href: '/admin/attributes', icon: 'settings' },
     ],
   },
-  { label: 'سفارش‌ها', href: '/admin/orders', icon: 'receipt' },
-  { label: 'انبارها', href: '/admin/warehouses', icon: 'box' },
   {
     label: 'مالی و حسابداری',
     icon: 'activity',
@@ -53,6 +51,8 @@ const menuItems: MenuItem[] = [
       { label: 'روش‌های پرداخت', href: '/admin/payment-methods', icon: 'layers' },
     ],
   },
+  { label: 'سفارش‌ها', href: '/admin/orders', icon: 'receipt' },
+  { label: 'انبارها', href: '/admin/warehouses', icon: 'box' },
   { label: 'روش‌های ارسال', href: '/admin/shipping-methods', icon: 'truck' },
   { label: 'کاربران', href: '/admin/users', icon: 'users' },
 ];
