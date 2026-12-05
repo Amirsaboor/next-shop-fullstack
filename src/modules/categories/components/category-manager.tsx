@@ -154,7 +154,7 @@ export default function CategoryManager({ parentId = null }: { parentId?: string
     }
   }
 
-  if (parentId && !loading && !parentCategory) {
+  if (parentId && !loading && !parentCategory && !error) {
     return (
       <div dir="rtl" className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-sm text-rose-700 dark:border-rose-500/20 dark:bg-rose-500/10 dark:text-rose-300">
         دسته‌بندی والد پیدا نشد.
