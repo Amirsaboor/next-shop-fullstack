@@ -34,6 +34,7 @@ export default function CategoryManager({ parentId = null, initialParentId = nul
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
   const [selectedLevel, setSelectedLevel] = useState(1);
   // هر سطح انتخاب والد خودش را نگه می‌دارد تا جابه‌جایی بین تب‌ها انتخاب قبلی را پاک نکند.
   const [selectedParents, setSelectedParents] = useState<Record<number, string>>({});
@@ -136,7 +137,16 @@ export default function CategoryManager({ parentId = null, initialParentId = nul
     }
   }, [categoryById, getCategoryLevel, initialParentId, loading, parentOptions, selectedLevel, selectedParentId, viewMode]);
 
-  const activeCount = visibleCategories.filter((category) => category.isActive).length;
+  const filteredCategories = useMemo(() => {
+    const query = searchQuery.trim().toLocaleLowerCase('fa');
+    if (!query) return visibleCategories;
+
+    return visibleCategories.filter((category) =>
+      category.name.toLocaleLowerCase('fa').includes(query),
+    );
+  }, [searchQuery, visibleCategories]);
+
+  const activeCount = filteredCategories.filter((category) => category.isActive).length;
 
   function openCreate() {
     setEditing(null);
@@ -295,7 +305,7 @@ export default function CategoryManager({ parentId = null, initialParentId = nul
       <div className="grid gap-3 sm:grid-cols-3">
         <div className="rounded-2xl border border-[#e9ebef] bg-white p-4 dark:border-white/10 dark:bg-[#20242c]">
           <p className="text-[10px] text-[#9299a3]">تعداد این سطح</p>
-          <strong className="mt-2 block text-2xl text-[#252a31] dark:text-white">{visibleCategories.length.toLocaleString('fa-IR')}</strong>
+          <strong className="mt-2 block text-2xl text-[#252a31] dark:text-white">{filteredCategories.length.toLocaleString('fa-IR')}</strong>
         </div>
         <div className="rounded-2xl border border-[#e9ebef] bg-white p-4 dark:border-white/10 dark:bg-[#20242c]">
           <p className="text-[10px] text-[#9299a3]">دسته‌بندی‌های فعال</p>
@@ -309,7 +319,7 @@ export default function CategoryManager({ parentId = null, initialParentId = nul
 
       <section className="overflow-hidden rounded-2xl border border-[#e9ebef] bg-white dark:border-white/10 dark:bg-[#20242c]">
         <div className="flex flex-col gap-2 border-b border-[#edf0f3] px-5 py-4 dark:border-white/10 sm:flex-row sm:items-center sm:justify-between">
-          <div>
+          <div className="min-w-0 flex-1">
             <h2 className="text-sm font-bold text-[#303740] dark:text-white">فهرست دسته‌بندی‌ها</h2>
             <p className="mt-1 text-[10px] text-[#9299a3]">نامک‌ها باید انگلیسی، معنادار و یکتا باشند.</p>
           </div>
@@ -317,6 +327,33 @@ export default function CategoryManager({ parentId = null, initialParentId = nul
             <Link href="/admin/groups" className="text-[10px] font-bold text-[#e94b12] hover:underline dark:text-[#ff8c63]">
               بازگشت به دسته‌بندی‌های اصلی
             </Link>
+          )}
+        </div>
+
+        <div className="border-b border-[#edf0f3] px-5 py-3 dark:border-white/10">
+          <div className="relative max-w-md">
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)}
+              placeholder={viewMode === 'levels' ? 'جستجو در نام زیرگروه‌ها...' : 'جستجو در نام گروه‌ها...'}
+              aria-label="جستجو بر اساس نام دسته‌بندی"
+              className="h-10 w-full rounded-xl border border-[#e7e9ed] bg-[#fafbfc] px-3 text-xs text-[#303740] outline-none transition focus:border-[#ff9b78] focus:bg-white dark:border-white/10 dark:bg-[#1d222a] dark:text-white dark:focus:bg-[#20242c]"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-[10px] font-semibold text-[#e94b12] hover:underline dark:text-[#ff8c63]"
+              >
+                پاک‌کردن
+              </button>
+            )}
+          </div>
+          {searchQuery.trim() && (
+            <p className="mt-2 text-[10px] text-[#9299a3]">
+              {filteredCategories.length.toLocaleString('fa-IR')} نتیجه از {visibleCategories.length.toLocaleString('fa-IR')} دسته‌بندی
+            </p>
           )}
         </div>
 
@@ -341,7 +378,7 @@ export default function CategoryManager({ parentId = null, initialParentId = nul
                   ))}
                 </tr>
               ))}
-              {!loading && visibleCategories.map((category) => {
+              {!loading && filteredCategories.map((category) => {
                 const childCount = categories.filter((item) => String(item.parent ?? '') === category._id).length;
                 return (
                   <tr key={category._id} className="text-[11px] hover:bg-[#fffaf7] dark:hover:bg-white/[0.025]">
@@ -376,8 +413,12 @@ export default function CategoryManager({ parentId = null, initialParentId = nul
                   </tr>
                 );
               })}
-              {!loading && visibleCategories.length === 0 && (
-                <tr><td colSpan={viewMode === 'levels' ? 7 : 6} className="px-4 py-14 text-center text-xs text-[#9299a3]">در این سطح دسته‌بندی‌ای ثبت نشده است.</td></tr>
+              {!loading && filteredCategories.length === 0 && (
+                <tr>
+                  <td colSpan={viewMode === 'levels' ? 7 : 6} className="px-4 py-14 text-center text-xs text-[#9299a3]">
+                    {searchQuery.trim() ? 'دسته‌بندی‌ای با این نام پیدا نشد.' : 'در این بخش دسته‌بندی‌ای ثبت نشده است.'}
+                  </td>
+                </tr>
               )}
             </tbody>
           </table>
