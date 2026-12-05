@@ -311,7 +311,7 @@ export default function ProductsManager({ editorOnly = false, editorProductId, i
                   <span className="flex min-w-0 flex-wrap gap-1.5">
                     {selectedCategoryOptions.length ? selectedCategoryOptions.map((item) => <span key={item._id} className="max-w-full truncate rounded-md bg-[#fff0e9] px-2 py-1 text-[9px] font-semibold text-[#e94b12] dark:bg-[#ff5a1f]/10 dark:text-[#ff9b78]">{item.label}</span>) : <span className="text-[#9299a3]">انتخاب یک یا چند دسته‌بندی...</span>}
                   </span>
-                  <AppIcon name="chevron-down" size={15}/>
+                  <AppIcon name="chevron" size={15} className="-rotate-90"/>
                 </button>
                 {categoryPickerOpen && <div className="absolute inset-x-0 top-full z-40 mt-2 overflow-hidden rounded-xl border border-[#e7e9ed] bg-white shadow-xl dark:border-white/10 dark:bg-[#20242c]">
                   <div className="border-b border-[#edf0f3] p-3 dark:border-white/10">
