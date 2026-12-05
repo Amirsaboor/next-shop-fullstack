@@ -60,9 +60,9 @@ function toForm(product: Product): Form {
   };
 }
 
-export type ProductsPageProps = { editorOnly?: boolean; editorProductId?: string; onEditorCancel?: () => void; onProductSaved?: () => void; onInventoryChanged?: () => void };
+export type ProductsPageProps = { editorOnly?: boolean; editorProductId?: string; initialBrandId?: string; onEditorCancel?: () => void; onProductSaved?: () => void; onInventoryChanged?: () => void };
 
-export default function ProductsManager({ editorOnly = false, editorProductId, onEditorCancel, onProductSaved, onInventoryChanged }: ProductsPageProps) {
+export default function ProductsManager({ editorOnly = false, editorProductId, initialBrandId, onEditorCancel, onProductSaved, onInventoryChanged }: ProductsPageProps) {
   const request = useRequestClient();
   const showToast = useToast();
   const requestId = useRef(0);
@@ -136,6 +136,7 @@ export default function ProductsManager({ editorOnly = false, editorProductId, o
     const params = new URLSearchParams({page:String(page),limit:applied.limit,status:applied.status,sort:applied.sort});
     if (applied.search.trim()) params.set('search',applied.search.trim());
     if (applied.category) params.set('category',applied.category);
+    if (initialBrandId) params.set('brand',initialBrandId);
     try {
       const result = await request<Product[]>({url:'/api/admin/products?'+params.toString(),errorTitle:'دریافت محصولات'});
       if (id !== requestId.current) return;
@@ -146,7 +147,7 @@ export default function ProductsManager({ editorOnly = false, editorProductId, o
       setProducts([]);
       setError(reason instanceof Error ? reason.message : 'دریافت محصولات ناموفق بود');
     } finally { if (id === requestId.current) setLoading(false); }
-  },[request,page,applied]);
+  },[request,page,applied,initialBrandId]);
   useEffect(() => { if (!editorOnly) void load(); },[load,reload,editorOnly]);
 
   function update<K extends keyof Form>(key:K,value:Form[K]) { setForm((current) => ({...current,[key]:value})); }
@@ -319,6 +320,7 @@ export default function ProductsManager({ editorOnly = false, editorProductId, o
 
   return <div dir="rtl" className="space-y-6">
     <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"><div><div className="mb-2 flex items-center gap-2 text-[11px] text-[#9299a3]"><Link href="/admin" className="hover:text-[#ff5a1f]">داشبورد</Link><span>/</span><span className="text-[#ff5a1f]">محصولات</span></div><h1 className="text-2xl font-extrabold text-[#17191d] dark:text-white">مدیریت محصولات</h1><p className="mt-2 text-xs text-[#8d949e]">مدیریت اطلاعات، قیمت‌گذاری، تصاویر و سئوی محصولات</p></div><div className="flex gap-2 self-start"><button type="button" onClick={()=>setReload((v)=>v+1)} className={button+' border border-[#e7e9ed] bg-white text-[#626c79] dark:border-white/10 dark:bg-white/[0.04] dark:text-white/65'}><AppIcon name="activity" size={14}/>بروزرسانی</button><button type="button" onClick={openCreate} className={button+' bg-[#ff5a1f] text-white'}><AppIcon name="plus" size={14}/>افزودن محصول</button></div></header>
+    {initialBrandId && <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#ff5a1f]/20 bg-[#fff7f2] px-4 py-3 text-xs dark:bg-[#ff5a1f]/[0.07]"><p className="text-[#8b4a31] dark:text-[#ffb394]">نمایش محصولات برند: <strong>{brands.find((brand) => brand._id === initialBrandId)?.name ?? initialBrandId}</strong></p><Link href="/admin/products" className="font-bold text-[#e94b12] hover:underline dark:text-[#ff8c63]">نمایش همه محصولات</Link></div>}
     <section className="overflow-hidden rounded-2xl border border-[#e9ebef] bg-white dark:border-white/10 dark:bg-[#20242c]">
       <div className="flex items-center justify-between border-b border-[#edf0f3] px-5 py-4 dark:border-white/10"><div><h2 className="text-sm font-bold text-[#252a31] dark:text-white">فهرست محصولات</h2><p className="mt-1 text-[10px] text-[#9299a3]">{loading?'در حال دریافت...':nf.format(pagination.total)+' محصول'}</p></div><span className="text-[10px] text-[#9299a3]">اطلاعات پایگاه داده</span></div>
       <div className="grid gap-3 border-b border-[#edf0f3] p-4 dark:border-white/10 sm:grid-cols-2 xl:grid-cols-[1.7fr_1fr_.8fr_.9fr_auto]"><input value={filters.search} onChange={(e)=>setFilters((v)=>({...v,search:e.target.value}))} onKeyDown={(e)=>{if(e.key==='Enter'){setPage(1);setApplied({...filters});}}} placeholder="نام یا کد محصول..." className={input}/><select value={filters.category} onChange={(e)=>setFilters((v)=>({...v,category:e.target.value}))} className={input}><option value="">همه دسته‌بندی‌ها</option>{categoryOptions.map((item)=><option key={item._id} value={item._id}>{item.label}</option>)}</select><select value={filters.status} onChange={(e)=>setFilters((v)=>({...v,status:e.target.value}))} className={input}><option value="all">همه وضعیت‌ها</option><option value="active">فعال</option><option value="inactive">غیرفعال</option></select><select value={filters.sort} onChange={(e)=>setFilters((v)=>({...v,sort:e.target.value}))} className={input}><option value="newest">جدیدترین</option><option value="oldest">قدیمی‌ترین</option><option value="price-asc">ارزان‌ترین</option><option value="price-desc">گران‌ترین</option><option value="name">نام</option></select><div className="flex gap-2"><button type="button" onClick={()=>{setPage(1);setApplied({...filters});}} className="h-11 flex-1 rounded-xl bg-[#17191d] px-4 text-[10px] font-bold text-white dark:bg-[#ff5a1f]">اعمال</button><button type="button" onClick={()=>{setFilters(initialFilters);setApplied(initialFilters);setPage(1);}} className="h-11 w-11 rounded-xl border border-[#e7e9ed] dark:border-white/10"><AppIcon name="close" size={14}/></button></div></div>

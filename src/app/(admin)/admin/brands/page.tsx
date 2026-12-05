@@ -1,6 +1,7 @@
 'use client';
 
 import AppIcon from '@/components/ui/AppIcon';
+import Link from 'next/link';
 import { useRequestClient } from '@/hooks/use-request-client';
 import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -217,11 +218,12 @@ export default function BrandsPage() {
           <span className="text-[10px] text-[#9299a3]">{brands.length} برند</span>
         </div>
         <div className="overflow-x-auto">
-          <div className="min-w-[700px]">
-            <div className="grid grid-cols-[minmax(160px,1.2fr)_minmax(150px,1fr)_minmax(110px,.7fr)_minmax(190px,auto)] items-center gap-4 border-b border-[#edf0f3] bg-[#f7f8fa] px-5 py-3 text-[10px] font-semibold text-[#9299a3] dark:border-white/10 dark:bg-white/[0.03]">
+          <div className="min-w-[850px]">
+            <div className="grid grid-cols-[minmax(150px,1.1fr)_minmax(130px,1fr)_minmax(90px,.7fr)_minmax(150px,auto)_minmax(190px,auto)] items-center gap-4 border-b border-[#edf0f3] bg-[#f7f8fa] px-5 py-3 text-[10px] font-semibold text-[#9299a3] dark:border-white/10 dark:bg-white/[0.03]">
               <span>نام برند</span>
               <span>شناسه برند</span>
               <span>وضعیت</span>
+              <span>محصولات</span>
               <span>عملیات</span>
             </div>
             {loading ? (
@@ -258,6 +260,15 @@ export default function BrandsPage() {
                       >
                         {brand.isActive ? 'فعال' : 'غیرفعال'}
                       </span>
+                    </div>
+                    <div>
+                      <Link
+                        href={`/admin/products?brand=${brand._id}`}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#fff0e9] px-3 py-2 text-[10px] font-semibold text-[#e94b12] dark:bg-[#ff5a1f]/10 dark:text-[#ff8c63]"
+                      >
+                        <AppIcon name="package" size={13} />
+                        مشاهده محصولات
+                      </Link>
                     </div>
                     <div className="flex items-center gap-1.5">
                       <button
