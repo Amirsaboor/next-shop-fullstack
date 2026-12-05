@@ -63,7 +63,7 @@ export default function StaticPagesPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [pageLoading, setPageLoading] = useState(false);
+  const [loadingPageId, setLoadingPageId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState('');
@@ -102,7 +102,7 @@ export default function StaticPagesPage() {
   }
 
   async function openEdit(id: string) {
-    setPageLoading(true);
+    setLoadingPageId(id);
     setError('');
 
     try {
@@ -125,7 +125,7 @@ export default function StaticPagesPage() {
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'دریافت صفحه ناموفق بود.');
     } finally {
-      setPageLoading(false);
+      setLoadingPageId(null);
     }
   }
 
@@ -320,8 +320,8 @@ export default function StaticPagesPage() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-                  <button type="button" disabled={busyId !== null || pageLoading} onClick={() => void openEdit(page._id)} className="h-9 rounded-lg border border-[#e5e0d7] px-3 text-[10px] font-bold transition hover:border-[#ffb69c] hover:text-[#ff5a1f] disabled:opacity-40 dark:border-white/10">
-                    {pageLoading && busyId === page._id ? 'در حال دریافت...' : 'ویرایش'}
+                  <button type="button" disabled={busyId !== null || loadingPageId !== null} onClick={() => void openEdit(page._id)} className="h-9 rounded-lg border border-[#e5e0d7] px-3 text-[10px] font-bold transition hover:border-[#ffb69c] hover:text-[#ff5a1f] disabled:opacity-40 dark:border-white/10">
+                    {loadingPageId === page._id ? 'در حال دریافت...' : 'ویرایش'}
                   </button>
                   <button type="button" disabled={busyId !== null || pageLoading} onClick={() => void changeStatus(page)} className="h-9 rounded-lg bg-[#f3f0e9] px-3 text-[10px] font-bold transition hover:bg-[#ebe6dc] disabled:opacity-40 dark:bg-white/[0.06] dark:hover:bg-white/10">
                     {busyId === page._id ? 'در حال انجام...' : page.status === 'published' ? 'انتقال به پیش‌نویس' : 'انتشار'}
