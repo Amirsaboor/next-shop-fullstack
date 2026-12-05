@@ -54,6 +54,14 @@ function createId() {
   return typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID().replaceAll('-', '').slice(0, 24) : Math.random().toString(16).slice(2, 26).padEnd(24, '0');
 }
 
+function ensureItemIds(items: MenuItem[]): MenuItem[] {
+  return items.map((item) => ({
+    ...item,
+    _id: item._id || createId(),
+    children: ensureItemIds(item.children ?? []),
+  }));
+}
+
 export default function MenusPage() {
   const request = useRequestClient();
   const [location, setLocation] = useState<MenuLocation>('header');
@@ -72,7 +80,11 @@ export default function MenusPage() {
     setError('');
     try {
       const result = await request<MenuData>({ url: '/api/admin/menus', errorTitle: 'دریافت منوها' });
-      setMenus(result?.data ?? emptyMenus);
+      const data = result?.data ?? emptyMenus;
+      setMenus({
+        header: ensureItemIds(data.header),
+        footer: ensureItemIds(data.footer),
+      });
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'دریافت منوها ناموفق بود.');
     } finally {
