@@ -23,9 +23,11 @@
 }
 
 /* Consistent, slim scrollbars across the application (Firefox + Chromium). */
-* {
-  scrollbar-width: thin;
-  scrollbar-color: #b9bec5 transparent;
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #b9bec5 transparent;
+  }
 }
 
 *::-webkit-scrollbar {
@@ -49,9 +51,11 @@
   background-clip: padding-box;
 }
 
-.dark *,
-.admin-theme.dark * {
-  scrollbar-color: #50575b transparent;
+@supports not selector(::-webkit-scrollbar) {
+  .dark *,
+  .admin-theme.dark * {
+    scrollbar-color: #50575b transparent;
+  }
 }
 
 .dark *::-webkit-scrollbar-thumb,
@@ -189,9 +193,14 @@ button {
 
 /* Order details modal: slim scrollbar tuned for both admin themes. */
 .order-modal-scroll {
-  scrollbar-width: thin;
-  scrollbar-color: #c8cbd0 transparent;
   overscroll-behavior: contain;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  .order-modal-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: #c8cbd0 transparent;
+  }
 }
 
 .order-modal-scroll::-webkit-scrollbar {
@@ -215,8 +224,10 @@ button {
   background-clip: padding-box;
 }
 
-.dark .order-modal-scroll {
-  scrollbar-color: #50575b transparent;
+@supports not selector(::-webkit-scrollbar) {
+  .dark .order-modal-scroll {
+    scrollbar-color: #50575b transparent;
+  }
 }
 
 .dark .order-modal-scroll::-webkit-scrollbar-thumb {
