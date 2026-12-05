@@ -1,9 +1,9 @@
 import mongoose from 'mongoose';
 
 import { AppError } from '@/lib/errors/app-error';
+import type { CreateStaticPageInput, UpdateStaticPageInput } from '@/lib/validations/static-page.schema';
 
 import StaticPage from '../models/static-page.model';
-import type { CreateStaticPageInput, UpdateStaticPageInput } from '@/lib/validations/static-page.schema';
 
 function validatePageId(id: string) {
   if (!mongoose.isObjectIdOrHexString(id)) {
@@ -27,13 +27,9 @@ export async function getStaticPages(filters: {
 
 export async function getStaticPageById(id: string) {
   validatePageId(id);
-
   const page = await StaticPage.findById(id).lean();
 
-  if (!page) {
-    throw new AppError('صفحه پیدا نشد', 404);
-  }
-
+  if (!page) throw new AppError('صفحه پیدا نشد', 404);
   return page;
 }
 
@@ -51,10 +47,7 @@ export async function updateStaticPage(id: string, input: UpdateStaticPageInput)
   validatePageId(id);
 
   const existingPage = await StaticPage.findById(id).select('status').lean();
-
-  if (!existingPage) {
-    throw new AppError('صفحه پیدا نشد', 404);
-  }
+  if (!existingPage) throw new AppError('صفحه پیدا نشد', 404);
 
   const updateData = {
     ...input,
@@ -71,21 +64,14 @@ export async function updateStaticPage(id: string, input: UpdateStaticPageInput)
     { new: true, runValidators: true },
   ).lean();
 
-  if (!page) {
-    throw new AppError('صفحه پیدا نشد', 404);
-  }
-
+  if (!page) throw new AppError('صفحه پیدا نشد', 404);
   return page;
 }
 
 export async function deleteStaticPage(id: string) {
   validatePageId(id);
-
   const page = await StaticPage.findByIdAndDelete(id).select('_id').lean();
 
-  if (!page) {
-    throw new AppError('صفحه پیدا نشد', 404);
-  }
-
+  if (!page) throw new AppError('صفحه پیدا نشد', 404);
   return { id: String(page._id) };
 }

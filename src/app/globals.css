@@ -1,0 +1,186 @@
+@import 'tailwindcss';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --background: #f5f6f8;
+  --foreground: #121417;
+  --brand: #ff5a1f;
+  --panel: #ffffff;
+  --muted: #8b9099;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-brand: var(--brand);
+  --font-sans: var(--font-vazirmatn), Arial, sans-serif;
+  --font-mono: var(--font-geist-mono), monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--background);
+}
+
+body {
+  min-height: 100vh;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-vazirmatn), Tahoma, Arial, sans-serif;
+  font-feature-settings: 'ss01';
+}
+
+/* Keep the Persian font consistent inside the admin UI, including
+   components that explicitly use Tailwind's font-sans utility. */
+.admin-theme,
+.admin-theme :where(*) {
+  font-family: var(--font-vazirmatn), Tahoma, Arial, sans-serif;
+}
+
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button {
+  cursor: pointer;
+}
+
+::selection {
+  color: #fff;
+  background: var(--brand);
+}
+
+
+/* Admin visual system: warm editorial surfaces in light mode, quiet graphite in dark mode. */
+.admin-theme {
+  --admin-canvas: #f3f1ec;
+  --admin-surface: #faf9f6;
+  --admin-surface-raised: #ffffff;
+  --admin-border: #e7e2d9;
+  --admin-ink: #202326;
+  --admin-muted: #777a78;
+  --admin-accent: #ed5728;
+  --admin-accent-soft: #fff0e9;
+  background: var(--admin-canvas);
+  color: var(--admin-ink);
+}
+.admin-theme.dark {
+  --admin-canvas: #111416;
+  --admin-surface: #191d1f;
+  --admin-surface-raised: #202526;
+  --admin-border: #303638;
+  --admin-ink: #f1eee8;
+  --admin-muted: #a0a5a2;
+  --admin-accent: #ff7043;
+  --admin-accent-soft: #38241d;
+  background: var(--admin-canvas);
+  color: var(--admin-ink);
+}
+.admin-theme article.rounded-2xl,
+.admin-theme section.rounded-2xl {
+  border-color: var(--admin-border) !important;
+  background-color: var(--admin-surface) !important;
+  box-shadow: 0 10px 30px rgb(34 30 24 / 4%);
+  backdrop-filter: none;
+}
+.admin-theme.dark article.rounded-2xl,
+.admin-theme.dark section.rounded-2xl {
+  box-shadow: 0 12px 32px rgb(0 0 0 / 14%);
+}
+.admin-theme table thead tr {
+  background: color-mix(in srgb, var(--admin-ink) 3%, var(--admin-surface)) !important;
+}
+.admin-theme table tbody tr {
+  transition: background-color 160ms ease;
+}
+.admin-theme input,
+.admin-theme select,
+.admin-theme textarea {
+  border-color: var(--admin-border);
+  background-color: var(--admin-surface-raised);
+  color: var(--admin-ink);
+}
+.admin-theme.dark input,
+.admin-theme.dark select,
+.admin-theme.dark textarea {
+  background-color: var(--admin-surface-raised);
+}
+.admin-theme input::placeholder,
+.admin-theme textarea::placeholder {
+  color: var(--admin-muted);
+  opacity: .72;
+}
+.admin-theme input:focus,
+.admin-theme select:focus,
+.admin-theme textarea:focus {
+  border-color: var(--admin-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--admin-accent) 13%, transparent);
+}
+.admin-theme button,
+.admin-theme a {
+  transition-duration: 160ms;
+}
+.admin-theme :where(h1, h2, h3) {
+  letter-spacing: -.025em;
+}
+.admin-theme :where(th) {
+  font-weight: 600;
+}
+@media (prefers-reduced-motion: reduce) {
+  .admin-theme *,
+  .admin-theme *::before,
+  .admin-theme *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
+
+
+/* Order details modal: slim scrollbar tuned for both admin themes. */
+.order-modal-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #c8cbd0 transparent;
+  overscroll-behavior: contain;
+}
+
+.order-modal-scroll::-webkit-scrollbar {
+  width: 7px;
+}
+
+.order-modal-scroll::-webkit-scrollbar-track {
+  background: transparent;
+  margin-block: 14px;
+}
+
+.order-modal-scroll::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: #c8cbd0;
+  background-clip: padding-box;
+}
+
+.order-modal-scroll::-webkit-scrollbar-thumb:hover {
+  background: #ed5728;
+  background-clip: padding-box;
+}
+
+.dark .order-modal-scroll {
+  scrollbar-color: #50575b transparent;
+}
+
+.dark .order-modal-scroll::-webkit-scrollbar-thumb {
+  background: #50575b;
+  background-clip: padding-box;
+}
+
+.dark .order-modal-scroll::-webkit-scrollbar-thumb:hover {
+  background: #ff7043;
+  background-clip: padding-box;
+}
