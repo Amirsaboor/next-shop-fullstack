@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { cache } from 'react';
+import { Suspense, cache } from 'react';
 import { notFound } from 'next/navigation';
 import { connection } from 'next/server';
 
@@ -38,7 +38,27 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   };
 }
 
-export default async function StaticPageRoute({ params }: PageProps) {
+function StaticPageFallback() {
+  return (
+    <main dir="rtl" className="min-h-screen bg-[#f7f6f2] px-4 py-10 dark:bg-[#111416] sm:px-6 sm:py-16">
+      <article
+        aria-busy="true"
+        className="mx-auto w-full max-w-4xl rounded-2xl border border-[#e7e2d9] bg-white px-5 py-8 dark:border-white/10 dark:bg-[#1b2021] sm:px-10 sm:py-12"
+      >
+        <div className="mb-8 space-y-3 border-b border-[#eeeae2] pb-6 dark:border-white/10">
+          <div className="h-7 w-2/5 animate-pulse rounded bg-[#e9e7e2] dark:bg-white/10" />
+        </div>
+        <div className="space-y-3">
+          <div className="h-4 w-full animate-pulse rounded bg-[#eeece7] dark:bg-white/10" />
+          <div className="h-4 w-11/12 animate-pulse rounded bg-[#eeece7] dark:bg-white/10" />
+          <div className="h-4 w-4/5 animate-pulse rounded bg-[#eeece7] dark:bg-white/10" />
+        </div>
+      </article>
+    </main>
+  );
+}
+
+async function StaticPageContentRoute({ params }: PageProps) {
   const { slug } = await params;
   const page = await getPage(slug);
 
@@ -53,5 +73,13 @@ export default async function StaticPageRoute({ params }: PageProps) {
         <StaticPageContent content={page.content} />
       </article>
     </main>
+  );
+}
+
+export default function StaticPageRoute({ params }: PageProps) {
+  return (
+    <Suspense fallback={<StaticPageFallback />}>
+      <StaticPageContentRoute params={params} />
+    </Suspense>
   );
 }
