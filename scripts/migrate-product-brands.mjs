@@ -19,7 +19,7 @@ function createBrandSlug(name) {
 
   return transliterated
     .normalize('NFKD')
-    .replace(/\\p{M}/gu, '')
+    .replace(/\p{M}/gu, '')
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
 }
@@ -129,7 +129,7 @@ async function migrateBrands() {
 
     console.log('Brand migration completed:', {
       brands: slugChanges.length,
-      updatedMenuLinks: slugMap.size,
+      brandSlugMappings: slugMap.size,
       linkedProducts,
       slugChanges: slugChanges.filter((item) => item.oldSlug !== item.newSlug),
       unchangedSlugs: slugChanges.filter((item) => item.oldSlug === item.newSlug).length,
