@@ -3,7 +3,9 @@ import mongoose, { Schema } from 'mongoose';
 const menuItemSchema = new Schema(
   {
     label: { type: String, required: true, trim: true, maxlength: 80 },
-    href: { type: String, required: true, trim: true, maxlength: 500 },
+    targetType: { type: String, enum: ['category', 'brand', 'page', 'custom'], default: 'custom' },
+    targetId: { type: Schema.Types.ObjectId, default: null },
+    href: { type: String, default: '', trim: true, maxlength: 500 },
     target: { type: String, enum: ['_self', '_blank'], default: '_self' },
     isActive: { type: Boolean, default: true },
     children: { type: [Schema.Types.Mixed], default: [] },
