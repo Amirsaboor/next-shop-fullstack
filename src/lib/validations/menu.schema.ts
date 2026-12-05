@@ -27,7 +27,7 @@ const menuItemSchema: z.ZodType<MenuItemInput> = z.lazy(() =>
     if (item.targetType === 'custom') {
       if (!item.href) {
         context.addIssue({ code: 'custom', path: ['href'], message: 'آدرس لینک سفارشی الزامی است' });
-      } else if (!((item.href.startsWith('/') && !item.href.startsWith('//')) || /^https?:\\/\\//i.test(item.href))) {
+      } else if (!((item.href.startsWith('/') && !item.href.startsWith('//')) || item.href.startsWith('http://') || item.href.startsWith('https://'))) {
         context.addIssue({ code: 'custom', path: ['href'], message: 'آدرس باید داخلی یا با http/https باشد' });
       }
     } else if (!item.targetId) {
