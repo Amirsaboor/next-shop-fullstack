@@ -50,10 +50,18 @@ export async function createStaticPage(input: CreateStaticPageInput) {
 export async function updateStaticPage(id: string, input: UpdateStaticPageInput) {
   validatePageId(id);
 
+  const existingPage = await StaticPage.findById(id).select('status').lean();
+
+  if (!existingPage) {
+    throw new AppError('صفحه پیدا نشد', 404);
+  }
+
   const updateData = {
     ...input,
     ...(input.slug ? { slug: input.slug.toLowerCase() } : {}),
-    ...(input.status === 'published' ? { publishedAt: new Date() } : {}),
+    ...(input.status === 'published' && existingPage.status !== 'published'
+      ? { publishedAt: new Date() }
+      : {}),
     ...(input.status === 'draft' ? { publishedAt: null } : {}),
   };
 
