@@ -75,3 +75,16 @@ export async function deleteStaticPage(id: string) {
   if (!page) throw new AppError('صفحه پیدا نشد', 404);
   return { id: String(page._id) };
 }
+
+export async function getPublishedStaticPageBySlug(slug: string) {
+  const page = await StaticPage.findOne({
+    slug: slug.toLowerCase(),
+    status: 'published',
+  }).lean();
+
+  if (!page) {
+    throw new AppError('صفحه پیدا نشد', 404);
+  }
+
+  return page;
+}
