@@ -348,7 +348,7 @@ export default function StaticPagesPage() {
                           title="باز کردن صفحه در تب جدید"
                         >
                           /pages/{page.slug}
-                          <AppIcon name="external-link" size={12} />
+                          <AppIcon name="link" size={12} />
                         </a>
                       ) : (
                         <span dir="ltr" className="font-mono text-[10px] text-[#aaa69c]">/pages/{page.slug}</span>

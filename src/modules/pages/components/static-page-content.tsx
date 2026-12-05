@@ -9,7 +9,7 @@ type ContentNode = JSONContent & {
 function safeHref(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   const href = value.trim();
-  if (href.startsWith('/') || /^(https?:|mailto:|tel:)/i.test(href)) return href;
+  if ((href.startsWith('/') && !href.startsWith('//')) || /^(https?:|mailto:|tel:)/i.test(href)) return href;
   return null;
 }
 
@@ -32,7 +32,7 @@ function getTextStyle(attrs?: Record<string, unknown>): CSSProperties {
   const lineHeight = typeof attrs.lineHeight === 'string' && /^(1|1\.\d{1,2}|2)$/.test(attrs.lineHeight)
     ? attrs.lineHeight
     : undefined;
-  const fontFamily = typeof attrs.fontFamily === 'string' && /^(Arial|Tahoma|Georgia|monospace|sans-serif|serif)(,.*)?$/i.test(attrs.fontFamily)
+  const fontFamily = typeof attrs.fontFamily === 'string' && /^(var\(--font-[a-z-]+\)|Arial|Tahoma|Georgia|monospace|sans-serif|serif)(,.*)?$/i.test(attrs.fontFamily)
     ? attrs.fontFamily
     : undefined;
 
@@ -73,7 +73,7 @@ function renderNode(node: ContentNode, key: string): ReactNode {
   if (node.type === 'text') return renderText(node, key);
 
   const attrs = node.attrs ?? {};
-  const children = (node.content ?? []).map((child, index) => renderNode(child as ContentNode, \`\${key}-\${index}\`));
+  const children = (node.content ?? []).map((child, index) => renderNode(child as ContentNode, `${key}-${index}`));
   const direction = attrs.textDirection === 'rtl' || attrs.textDirection === 'ltr' || attrs.textDirection === 'auto'
     ? attrs.textDirection
     : undefined;

@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { connection } from 'next/server';
 
 import { connectToDatabase } from '@/lib/db/connect';
+import { AppError } from '@/lib/errors/app-error';
 import { getPublishedStaticPageBySlug } from '@/modules/pages/services/static-page.service';
 import StaticPageContent from '@/modules/pages/components/static-page-content';
 
@@ -19,8 +20,9 @@ const getPage = cache(async (slug: string) => {
 
   try {
     return await getPublishedStaticPageBySlug(slug);
-  } catch {
-    return null;
+  } catch (error) {
+    if (error instanceof AppError && error.statusCode === 404) return null;
+    throw error;
   }
 });
 
