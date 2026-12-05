@@ -106,12 +106,12 @@ export default function CategoryManager({ parentId = null, initialParentId = nul
     [categories, getCategoryLevel, selectedLevel]);
 
   const visibleCategories = useMemo(() => (viewMode === 'levels'
-    ? categories.filter((category) => getCategoryLevel(category) === selectedLevel && String(category.parent ?? '') === selectedParentId)
+    ? categories.filter((category) => getCategoryLevel(category) === selectedLevel)
     : categories.filter((category) => parentId
       ? String(category.parent ?? '') === parentId
       : !category.parent))
     .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name, 'fa')),
-    [categories, getCategoryLevel, parentId, selectedLevel, selectedParentId, viewMode]);
+    [categories, getCategoryLevel, parentId, selectedLevel, viewMode]);
 
   useEffect(() => {
     if (viewMode !== 'levels' || loading) return;
@@ -286,25 +286,9 @@ export default function CategoryManager({ parentId = null, initialParentId = nul
               );
             })}
           </div>
-          <div className="mt-4 rounded-xl bg-[#f7f8fa] p-3 dark:bg-white/[0.035]">
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-              <label htmlFor="category-level-parent" className="shrink-0 text-[10px] font-semibold text-[#68717d] dark:text-white/60">نمایش زیرمجموعه‌های والد:</label>
-              <select
-                id="category-level-parent"
-                value={selectedParentId}
-                onChange={(event) => setSelectedParents((current) => ({ ...current, [selectedLevel]: event.target.value }))}
-                className="h-10 min-w-0 flex-1 rounded-xl border border-[#e7e9ed] bg-white px-3 text-xs dark:border-white/10 dark:bg-[#1d222a] dark:text-white"
-              >
-                {parentOptions.length === 0 && <option value="">والدی در سطح قبل وجود ندارد</option>}
-                {parentOptions.map((category) => <option key={category._id} value={category._id}>{getCategoryPath(category)}</option>)}
-              </select>
-            </div>
-            <p className="mt-2 text-[10px] text-[#9299a3]">
-              {selectedParentId && categoryById.has(selectedParentId)
-                ? 'مسیر انتخاب‌شده: ' + getCategoryPath(categoryById.get(selectedParentId)!)
-                : 'برای این سطح هنوز والد قابل انتخابی وجود ندارد.'}
-            </p>
-          </div>
+          <p className="mt-4 rounded-xl bg-[#f7f8fa] px-3 py-3 text-[10px] leading-6 text-[#68717d] dark:bg-white/[0.035] dark:text-white/60">
+            همه دسته‌های این سطح، بدون تفکیک والد، در جدول نمایش داده می‌شوند. مسیر هر دسته مشخص می‌کند زیرمجموعه کدام گروه است.
+          </p>
         </section>
       )}
 
@@ -412,7 +396,7 @@ export default function CategoryManager({ parentId = null, initialParentId = nul
               </div>
               <button type="button" disabled={saving} onClick={() => setModalOpen(false)} className="text-2xl text-[#9299a3]">×</button>
             </div>
-            {!editing && viewMode === 'levels' && <label className="mb-4 block space-y-2 text-[10px] font-semibold text-[#68717d] dark:text-white/60">گروه والد <span className="text-rose-500">*</span><select required value={selectedParentId} onChange={(event) => setSelectedParentId(event.target.value)} className={inputClass}><option value="">انتخاب گروه والد</option>{parentOptions.map((category) => <option key={category._id} value={category._id}>{getCategoryPath(category)}</option>)}</select></label>}
+            {!editing && viewMode === 'levels' && <label className="mb-4 block space-y-2 text-[10px] font-semibold text-[#68717d] dark:text-white/60">گروه والد <span className="text-rose-500">*</span><select required value={selectedParentId} onChange={(event) => setSelectedParents((current) => ({ ...current, [selectedLevel]: event.target.value }))} className={inputClass}><option value="">انتخاب گروه والد</option>{parentOptions.map((category) => <option key={category._id} value={category._id}>{getCategoryPath(category)}</option>)}</select></label>}
             <label className="mb-4 block space-y-2 text-[10px] font-semibold text-[#68717d] dark:text-white/60">
               عنوان فارسی <span className="text-rose-500">*</span>
               <input required minLength={2} maxLength={100} value={form.name} onChange={(event) => setForm((value) => ({ ...value, name: event.target.value }))} className={inputClass} placeholder="مثلاً لپ‌تاپ" />
