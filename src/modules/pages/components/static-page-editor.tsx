@@ -5,6 +5,9 @@ import Image from '@tiptap/extension-image';
 import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table';
 import { EditorContent, useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
+import { useRef, useState } from 'react';
+
+import { useRequestClient } from '@/hooks/use-request-client';
 
 type StaticPageEditorProps = {
   content: JSONContent;
@@ -27,6 +30,7 @@ function ToolButton({ label, title, active = false, disabled = false, onClick }:
       aria-label={title}
       aria-pressed={active}
       disabled={disabled}
+      onMouseDown={(event) => event.preventDefault()}
       onClick={onClick}
       className={`flex h-9 min-w-9 items-center justify-center rounded-lg border px-2 text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-35 ${
         active
@@ -40,6 +44,11 @@ function ToolButton({ label, title, active = false, disabled = false, onClick }:
 }
 
 export default function StaticPageEditor({ content, onChange }: StaticPageEditorProps) {
+  const request = useRequestClient();
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  const imagePositionRef = useRef<number | null>(null);
+  const [uploadingImage, setUploadingImage] = useState(false);
+
   const editor = useEditor({
     immediatelyRender: false,
     extensions: [
@@ -63,6 +72,21 @@ export default function StaticPageEditor({ content, onChange }: StaticPageEditor
     onUpdate: ({ editor: currentEditor }) => onChange(currentEditor.getJSON()),
   });
 
+  function toggleList(type: 'bullet' | 'ordered') {
+    if (!editor) return;
+
+    const chain = editor.chain().focus();
+    if (editor.isActive('heading')) {
+      chain.splitBlock();
+    }
+
+    if (type === 'bullet') {
+      chain.toggleBulletList().run();
+    } else {
+      chain.toggleOrderedList().run();
+    }
+  }
+
   function addLink() {
     if (!editor) return;
 
@@ -83,19 +107,38 @@ export default function StaticPageEditor({ content, onChange }: StaticPageEditor
     editor.chain().focus().extendMarkRange('link').setLink({ href: value }).run();
   }
 
-  function addImage() {
+  function chooseImage() {
+    if (!editor || uploadingImage) return;
+    imagePositionRef.current = editor.state.selection.from;
+    imageInputRef.current?.click();
+  }
+
+  async function uploadImage(file: File) {
     if (!editor) return;
 
-    const src = window.prompt('آدرس تصویر را وارد کنید:');
-    if (!src?.trim()) return;
+    setUploadingImage(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
 
-    const value = src.trim();
-    if (!value.startsWith('/') && !/^https?:\/\//i.test(value)) {
-      window.alert('آدرس تصویر باید یک مسیر داخلی یا آدرس HTTP/HTTPS باشد.');
-      return;
+      const result = await request<{ url: string }>({
+        method: 'post',
+        url: '/api/admin/pages/upload',
+        data: formData,
+        errorTitle: 'بارگذاری تصویر صفحه',
+      });
+
+      const imageUrl = result?.data?.url;
+      if (!imageUrl) return;
+
+      const position = imagePositionRef.current;
+      const chain = editor.chain().focus();
+      if (position !== null) chain.setTextSelection(position);
+      chain.setImage({ src: imageUrl, alt: file.name }).run();
+    } finally {
+      setUploadingImage(false);
+      imagePositionRef.current = null;
     }
-
-    editor.chain().focus().setImage({ src: value, alt: '' }).run();
   }
 
   if (!editor) {
@@ -115,12 +158,23 @@ export default function StaticPageEditor({ content, onChange }: StaticPageEditor
         <ToolButton label="H2" title="تیتر دوم" active={editor.isActive('heading', { level: 2 })} onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()} />
         <ToolButton label="H3" title="تیتر سوم" active={editor.isActive('heading', { level: 3 })} onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()} />
         <span className="mx-1 h-6 w-px bg-[#e5e0d7] dark:bg-white/10" />
-        <ToolButton label="• فهرست" title="فهرست نشانه‌دار" active={editor.isActive('bulletList')} onClick={() => editor.chain().focus().toggleBulletList().run()} />
-        <ToolButton label="۱. فهرست" title="فهرست شماره‌دار" active={editor.isActive('orderedList')} onClick={() => editor.chain().focus().toggleOrderedList().run()} />
+        <ToolButton label="• فهرست" title="فهرست نشانه‌دار" active={editor.isActive('bulletList')} onClick={() => toggleList('bullet')} />
+        <ToolButton label="۱. فهرست" title="فهرست شماره‌دار" active={editor.isActive('orderedList')} onClick={() => toggleList('ordered')} />
         <ToolButton label="نقل‌قول" title="نقل‌قول" active={editor.isActive('blockquote')} onClick={() => editor.chain().focus().toggleBlockquote().run()} />
         <span className="mx-1 h-6 w-px bg-[#e5e0d7] dark:bg-white/10" />
         <ToolButton label="لینک" title="افزودن یا حذف لینک" active={editor.isActive('link')} onClick={addLink} />
-        <ToolButton label="تصویر" title="افزودن تصویر با آدرس" onClick={addImage} />
+        <ToolButton label={uploadingImage ? 'در حال بارگذاری…' : 'تصویر'} title="انتخاب و بارگذاری تصویر" disabled={uploadingImage} onClick={chooseImage} />
+        <input
+          ref={imageInputRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+          className="hidden"
+          onChange={(event) => {
+            const file = event.currentTarget.files?.[0];
+            if (file) void uploadImage(file);
+            event.currentTarget.value = '';
+          }}
+        />
         <ToolButton label="جدول" title="درج جدول سه در سه" onClick={() => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()} />
         <ToolButton label="خط" title="خط جداکننده" onClick={() => editor.chain().focus().setHorizontalRule().run()} />
         <span className="mx-1 h-6 w-px bg-[#e5e0d7] dark:bg-white/10" />
@@ -134,7 +188,7 @@ export default function StaticPageEditor({ content, onChange }: StaticPageEditor
 
       <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-[#eae6de] bg-[#faf9f6] px-4 py-3 text-[10px] text-[#929087] dark:border-white/10 dark:bg-white/[0.025]">
         <span>محتوا به‌صورت ساختار JSON ذخیره می‌شود.</span>
-        <span>برای درج تصویر، فعلاً باید آدرس تصویر را وارد کنید.</span>
+        <span>تصاویر از سیستم انتخاب و در سرور بارگذاری می‌شوند (حداکثر ۵ مگابایت).</span>
       </footer>
     </section>
   );
