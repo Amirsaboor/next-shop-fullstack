@@ -95,7 +95,7 @@ export default function AdminShell({ children }: { children: ReactNode }) {
       pathname.startsWith('/admin/groups') ||
       pathname.startsWith('/admin/subgroups') ||
       pathname.startsWith('/admin/brands') ||
-      pathname.startsWith('/admin/attributes') ||
+      pathname.startsWith('/admin/attributes')
     ) {
       setProductsMenuOpen(true);
     }
