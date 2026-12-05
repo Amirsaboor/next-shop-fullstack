@@ -1,5 +1,5 @@
 import { Suspense } from 'react';
-import ProductsManager, { type ProductsPageProps } from '@/modules/products/components/products-manager';
+import ProductsManager from '@/modules/products/components/products-manager';
 
 type ProductsRouteProps = {
   searchParams: Promise<{ brand?: string | string[]; category?: string | string[] }>;
