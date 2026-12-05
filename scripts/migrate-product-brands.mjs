@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import Brand from '../src/modules/brands/models/brand.model.ts';
 import Product from '../src/modules/products/models/product.model.ts';
+import Menu from '../src/modules/menus/models/menu.model.ts';
 
 const persianToLatin = {
   'آ': 'a', 'ا': 'a', 'ب': 'b', 'پ': 'p', 'ت': 't', 'ث': 's',
@@ -21,6 +22,25 @@ function createBrandSlug(name) {
     .replace(/[\\u0300-\\u036f]/g, '')
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
+}
+
+function updateBrandMenuLinks(items, slugMap) {
+  return items.map((item) => {
+    const oldPrefix = '/brands/';
+    let href = item.href;
+
+    if (typeof href === 'string' && href.startsWith(oldPrefix)) {
+      const oldSlug = href.slice(oldPrefix.length).split(/[?#]/)[0];
+      const newSlug = slugMap.get(oldSlug);
+      if (newSlug) href = oldPrefix + newSlug + href.slice(oldPrefix.length + oldSlug.length);
+    }
+
+    return {
+      ...item,
+      href,
+      children: updateBrandMenuLinks(Array.isArray(item.children) ? item.children : [], slugMap),
+    };
+  });
 }
 
 async function migrateBrands() {
@@ -93,8 +113,23 @@ async function migrateBrands() {
       );
     }
 
+    const slugMap = new Map(
+      slugChanges
+        .filter((item) => item.oldSlug !== item.newSlug)
+        .map((item) => [item.oldSlug, item.newSlug]),
+    );
+
+    if (slugMap.size > 0) {
+      const menus = await Menu.find();
+      for (const menu of menus) {
+        menu.items = updateBrandMenuLinks(menu.items, slugMap);
+        await menu.save();
+      }
+    }
+
     console.log('Brand migration completed:', {
       brands: slugChanges.length,
+      updatedMenuLinks: slugMap.size,
       linkedProducts,
       slugChanges: slugChanges.filter((item) => item.oldSlug !== item.newSlug),
       unchangedSlugs: slugChanges.filter((item) => item.oldSlug === item.newSlug).length,
