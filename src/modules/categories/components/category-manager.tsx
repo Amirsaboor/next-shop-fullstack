@@ -35,7 +35,9 @@ export default function CategoryManager({ parentId = null, initialParentId = nul
   const [error, setError] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedLevel, setSelectedLevel] = useState(1);
-  const [selectedParentId, setSelectedParentId] = useState(initialParentId ?? '');
+  // هر سطح انتخاب والد خودش را نگه می‌دارد تا جابه‌جایی بین تب‌ها انتخاب قبلی را پاک نکند.
+  const [selectedParents, setSelectedParents] = useState<Record<number, string>>({});
+  const selectedParentId = selectedParents[selectedLevel] ?? '';
   const initialParentApplied = useRef(false);
 
   const load = useCallback(async () => {
@@ -112,20 +114,27 @@ export default function CategoryManager({ parentId = null, initialParentId = nul
     [categories, getCategoryLevel, parentId, selectedLevel, selectedParentId, viewMode]);
 
   useEffect(() => {
-    if (viewMode !== 'levels') return;
-    if (!initialParentApplied.current && !loading) {
+    if (viewMode !== 'levels' || loading) return;
+
+    if (!initialParentApplied.current) {
       initialParentApplied.current = true;
       const initialParent = initialParentId ? categoryById.get(initialParentId) : null;
       if (initialParent) {
-        setSelectedLevel(getCategoryLevel(initialParent) + 1);
-        setSelectedParentId(initialParent._id);
+        const targetLevel = getCategoryLevel(initialParent) + 1;
+        setSelectedLevel(targetLevel);
+        setSelectedParents((current) => ({ ...current, [targetLevel]: initialParent._id }));
         return;
       }
     }
-    if (!parentOptions.some((category) => category._id === selectedParentId)) {
-      setSelectedParentId(parentOptions[0]?._id ?? '');
+
+    // فقط برای سطحی که هنوز انتخابی ندارد، اولین والد معتبر را پیش‌فرض می‌کنیم.
+    // انتخاب‌های قبلی سطوح دیگر دست‌نخورده باقی می‌مانند.
+    if (!selectedParentId && parentOptions.length > 0) {
+      setSelectedParents((current) => current[selectedLevel]
+        ? current
+        : { ...current, [selectedLevel]: parentOptions[0]._id });
     }
-  }, [categoryById, getCategoryLevel, initialParentId, loading, parentOptions, selectedParentId, viewMode]);
+  }, [categoryById, getCategoryLevel, initialParentId, loading, parentOptions, selectedLevel, selectedParentId, viewMode]);
 
   const activeCount = visibleCategories.filter((category) => category.isActive).length;
 
@@ -249,17 +258,52 @@ export default function CategoryManager({ parentId = null, initialParentId = nul
 
       {viewMode === 'levels' && (
         <section className="rounded-2xl border border-[#e9ebef] bg-white p-4 dark:border-white/10 dark:bg-[#20242c]">
-          <h2 className="text-xs font-bold text-[#303740] dark:text-white">سطح دسته‌بندی</h2>
-          <p className="mt-1 text-[10px] text-[#9299a3]">تب‌ها بر اساس عمق واقعی دسته‌ها ساخته شده‌اند.</p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {categoryLevels.map((level) => <button key={level} type="button" onClick={() => setSelectedLevel(level)} className={selectedLevel === level ? 'rounded-xl bg-[#ff5a1f] px-4 py-2.5 text-[11px] font-bold text-white' : 'rounded-xl border border-[#e7e9ed] px-4 py-2.5 text-[11px] font-semibold text-[#68717d] dark:border-white/10 dark:text-white/65'}>سطح {level.toLocaleString('fa-IR')}</button>)}
+          <div className="flex flex-col gap-1">
+            <h2 className="text-xs font-bold text-[#303740] dark:text-white">ساختار دسته‌بندی</h2>
+            <p className="text-[10px] text-[#9299a3]">ابتدا سطح را انتخاب کنید، سپس والد همان سطح را مشخص کنید.</p>
           </div>
-          <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
-            <label htmlFor="category-level-parent" className="text-[10px] font-semibold text-[#68717d] dark:text-white/60">والد این سطح:</label>
-            <select id="category-level-parent" value={selectedParentId} onChange={(event) => setSelectedParentId(event.target.value)} className="h-10 min-w-0 rounded-xl border border-[#e7e9ed] bg-white px-3 text-xs dark:border-white/10 dark:bg-[#1d222a] dark:text-white sm:min-w-[260px]">
-              {parentOptions.length === 0 && <option value="">والدی در سطح قبل وجود ندارد</option>}
-              {parentOptions.map((category) => <option key={category._id} value={category._id}>{getCategoryPath(category)}</option>)}
-            </select>
+          <div className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+            {categoryLevels.map((level) => {
+              const levelCount = categories.filter((category) => getCategoryLevel(category) === level).length;
+              const isSelected = selectedLevel === level;
+              return (
+                <button
+                  key={level}
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() => setSelectedLevel(level)}
+                  className={isSelected
+                    ? 'flex min-w-[112px] items-center justify-between gap-3 rounded-xl border border-[#ff5a1f] bg-[#fff3ed] px-4 py-3 text-right dark:bg-[#ff5a1f]/10'
+                    : 'flex min-w-[112px] items-center justify-between gap-3 rounded-xl border border-[#e7e9ed] bg-white px-4 py-3 text-right hover:border-[#ffb394] dark:border-white/10 dark:bg-[#1d222a]'}
+                >
+                  <span className={isSelected ? 'text-[11px] font-bold text-[#e94b12] dark:text-[#ff8c63]' : 'text-[11px] font-semibold text-[#68717d] dark:text-white/65'}>
+                    سطح {level.toLocaleString('fa-IR')}
+                  </span>
+                  <span className={isSelected ? 'rounded-md bg-white px-2 py-1 text-[10px] font-bold text-[#e94b12] dark:bg-white/10 dark:text-[#ff8c63]' : 'rounded-md bg-[#f3f4f6] px-2 py-1 text-[10px] text-[#68717d] dark:bg-white/[0.07] dark:text-white/60'}>
+                    {levelCount.toLocaleString('fa-IR')}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <div className="mt-4 rounded-xl bg-[#f7f8fa] p-3 dark:bg-white/[0.035]">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <label htmlFor="category-level-parent" className="shrink-0 text-[10px] font-semibold text-[#68717d] dark:text-white/60">نمایش زیرمجموعه‌های والد:</label>
+              <select
+                id="category-level-parent"
+                value={selectedParentId}
+                onChange={(event) => setSelectedParents((current) => ({ ...current, [selectedLevel]: event.target.value }))}
+                className="h-10 min-w-0 flex-1 rounded-xl border border-[#e7e9ed] bg-white px-3 text-xs dark:border-white/10 dark:bg-[#1d222a] dark:text-white"
+              >
+                {parentOptions.length === 0 && <option value="">والدی در سطح قبل وجود ندارد</option>}
+                {parentOptions.map((category) => <option key={category._id} value={category._id}>{getCategoryPath(category)}</option>)}
+              </select>
+            </div>
+            <p className="mt-2 text-[10px] text-[#9299a3]">
+              {selectedParentId && categoryById.has(selectedParentId)
+                ? 'مسیر انتخاب‌شده: ' + getCategoryPath(categoryById.get(selectedParentId)!)
+                : 'برای این سطح هنوز والد قابل انتخابی وجود ندارد.'}
+            </p>
           </div>
         </section>
       )}
