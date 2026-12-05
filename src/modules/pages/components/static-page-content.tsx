@@ -29,6 +29,7 @@ function getTextStyle(attrs?: Record<string, unknown>): CSSProperties {
   const color = safeColor(attrs.color);
   const backgroundColor = safeColor(attrs.backgroundColor);
   const fontSize = safeSize(attrs.fontSize);
+  const indent = Number(attrs.indent);
   const lineHeight = typeof attrs.lineHeight === 'string' && /^(1|1\.\d{1,2}|2)$/.test(attrs.lineHeight)
     ? attrs.lineHeight
     : undefined;
@@ -41,6 +42,7 @@ function getTextStyle(attrs?: Record<string, unknown>): CSSProperties {
   if (fontSize) style.fontSize = fontSize;
   if (lineHeight) style.lineHeight = lineHeight;
   if (fontFamily) style.fontFamily = fontFamily;
+  if (Number.isFinite(indent) && indent > 0) style.marginInlineStart = `${Math.min(indent, 4)}rem`;
   return style;
 }
 
@@ -126,9 +128,9 @@ function renderNode(node: ContentNode, key: string): ReactNode {
     case 'tableRow':
       return <tr key={key}>{children}</tr>;
     case 'tableHeader':
-      return <th key={key} style={{ ...style, backgroundColor: safeColor(attrs.backgroundColor) }} className="border border-[#ded9cf] bg-[#f5f3ed] p-3 text-right font-bold dark:border-white/15 dark:bg-white/[0.06]">{children}</th>;
+      return <th key={key} colSpan={typeof attrs.colspan === 'number' ? attrs.colspan : undefined} rowSpan={typeof attrs.rowspan === 'number' ? attrs.rowspan : undefined} style={{ ...style, backgroundColor: safeColor(attrs.backgroundColor) }} className="border border-[#ded9cf] bg-[#f5f3ed] p-3 text-right font-bold dark:border-white/15 dark:bg-white/[0.06]">{children}</th>;
     case 'tableCell':
-      return <td key={key} style={{ ...style, backgroundColor: safeColor(attrs.backgroundColor) }} className="border border-[#ded9cf] p-3 dark:border-white/15">{children}</td>;
+      return <td key={key} colSpan={typeof attrs.colspan === 'number' ? attrs.colspan : undefined} rowSpan={typeof attrs.rowspan === 'number' ? attrs.rowspan : undefined} style={{ ...style, backgroundColor: safeColor(attrs.backgroundColor) }} className="border border-[#ded9cf] p-3 dark:border-white/15">{children}</td>;
     default:
       return <div key={key}>{children}</div>;
   }
