@@ -13,7 +13,7 @@ type MenuDestination = {
 
 function collectTargetIds(items: MenuItemInput[], targetType: MenuItemInput['targetType'], result: string[] = []) {
   for (const item of items) {
-    if (item.targetType === targetType && item.targetId) result.push(item.targetId);
+    if (item.targetType === targetType && item.targetId) result.push(String(item.targetId));
     collectTargetIds(item.children ?? [], targetType, result);
   }
   return result;
@@ -39,15 +39,15 @@ async function resolveMenuItems(items: MenuItemInput[], keepInvalid = false): Pr
       let href = item.href;
 
       if (item.targetType === 'category') {
-        href = item.targetId && categoryMap.has(item.targetId)
-          ? '/products?category=' + item.targetId
+        href = item.targetId && categoryMap.has(String(item.targetId))
+          ? '/products?category=' + String(item.targetId)
           : '';
       } else if (item.targetType === 'brand') {
-        href = item.targetId && brandMap.has(item.targetId)
-          ? '/products?brand=' + item.targetId
+        href = item.targetId && brandMap.has(String(item.targetId))
+          ? '/products?brand=' + String(item.targetId)
           : '';
       } else if (item.targetType === 'page') {
-        const slug = item.targetId ? pageMap.get(item.targetId) : undefined;
+        const slug = item.targetId ? pageMap.get(String(item.targetId)) : undefined;
         href = slug ? '/pages/' + slug : '';
       }
 
