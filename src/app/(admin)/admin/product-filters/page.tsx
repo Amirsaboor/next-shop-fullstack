@@ -132,7 +132,7 @@ export default function ProductFiltersPage() {
           <p className="mt-2 text-xs text-[#8d949e]">ویژگی‌ها را انتخاب و ترتیب و منطق ترکیب شرط‌ها را مشخص کنید.</p>
         </div>
         <button type="button" onClick={() => void save()} disabled={saving} className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#ff5a1f] px-5 text-xs font-bold text-white disabled:opacity-50">
-          <AppIcon name="save" size={15} /> {saving ? 'در حال ذخیره...' : 'ذخیره تنظیمات'}
+          <AppIcon name="check-circle" size={15} /> {saving ? 'در حال ذخیره...' : 'ذخیره تنظیمات'}
         </button>
       </header>
 
@@ -177,7 +177,7 @@ export default function ProductFiltersPage() {
               <div className="flex items-center gap-1">
                 <button type="button" onClick={() => moveGroup(groupIndex, -1)} disabled={groupIndex === 0} aria-label="انتقال گروه به بالا" className="rounded-lg border border-[#e5e7eb] p-2 disabled:opacity-30 dark:border-white/10"><AppIcon name="chevron" size={14} /></button>
                 <button type="button" onClick={() => moveGroup(groupIndex, 1)} disabled={groupIndex === config.groups.length - 1} aria-label="انتقال گروه به پایین" className="rounded-lg border border-[#e5e7eb] p-2 disabled:opacity-30 dark:border-white/10"><AppIcon name="chevron" size={14} className="-rotate-180" /></button>
-                <button type="button" onClick={() => setConfig((current) => ({ ...current, groups: current.groups.filter((_, i) => i !== groupIndex).map((item, i) => ({ ...item, sortOrder: i })) }))} aria-label="حذف گروه" className="rounded-lg border border-rose-200 p-2 text-rose-500 dark:border-rose-500/20"><AppIcon name="trash" size={14} /></button>
+                <button type="button" onClick={() => setConfig((current) => ({ ...current, groups: current.groups.filter((_, i) => i !== groupIndex).map((item, i) => ({ ...item, sortOrder: i })) }))} aria-label="حذف گروه" className="rounded-lg border border-rose-200 p-2 text-rose-500 dark:border-rose-500/20"><AppIcon name="minus-circle" size={14} /></button>
               </div>
             </header>
             <div className="space-y-3 p-4">
