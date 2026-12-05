@@ -25,7 +25,7 @@ const emptyForm: CategoryForm = { name: '', slug: '', description: '' };
 const inputClass =
   'h-11 w-full rounded-xl border border-[#e7e9ed] bg-white px-3 text-xs text-[#303740] outline-none focus:border-[#ff9b78] dark:border-white/10 dark:bg-[#1d222a] dark:text-white';
 
-export default function CategoryManager({ parentId = null }: { parentId?: string | null }) {
+export default function CategoryManager({ parentId = null, viewMode = 'tree' }: { parentId?: string | null; viewMode?: 'tree' | 'levels' }) {
   const request = useRequestClient();
   const [categories, setCategories] = useState<Category[]>([]);
   const [form, setForm] = useState<CategoryForm>(emptyForm);
@@ -34,6 +34,8 @@ export default function CategoryManager({ parentId = null }: { parentId?: string
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
+  const [selectedLevel, setSelectedLevel] = useState(1);
+  const [selectedParentId, setSelectedParentId] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -55,20 +57,65 @@ export default function CategoryManager({ parentId = null }: { parentId?: string
     void load();
   }, [load]);
 
+  const categoryById = useMemo(() => new Map(categories.map((category) => [category._id, category])), [categories]);
+
+  const getCategoryLevel = useCallback((category: Category) => {
+    let level = 0;
+    let parentKey = String(category.parent ?? '');
+    const visited = new Set<string>([category._id]);
+    while (parentKey && !visited.has(parentKey)) {
+      visited.add(parentKey);
+      const parent = categoryById.get(parentKey);
+      if (!parent) break;
+      level += 1;
+      parentKey = String(parent.parent ?? '');
+    }
+    return level;
+  }, [categoryById]);
+
+  const getCategoryPath = useCallback((category: Category) => {
+    const names = [category.name];
+    let parentKey = String(category.parent ?? '');
+    const visited = new Set<string>([category._id]);
+    while (parentKey && !visited.has(parentKey)) {
+      visited.add(parentKey);
+      const parent = categoryById.get(parentKey);
+      if (!parent) break;
+      names.unshift(parent.name);
+      parentKey = String(parent.parent ?? '');
+    }
+    return names.join(' / ');
+  }, [categoryById]);
+
   const parentCategory = useMemo(
     () => (parentId ? categories.find((category) => category._id === parentId) ?? null : null),
     [categories, parentId],
   );
 
-  const visibleCategories = useMemo(
-    () =>
-      categories
-        .filter((category) =>
-          parentId ? String(category.parent ?? '') === parentId : !category.parent,
-        )
-        .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name, 'fa')),
-    [categories, parentId],
-  );
+  const categoryLevels = useMemo(() => {
+    const maxLevel = categories.reduce((max, category) => Math.max(max, getCategoryLevel(category)), 0);
+    return Array.from({ length: Math.max(1, maxLevel + 1) }, (_, index) => index + 1);
+  }, [categories, getCategoryLevel]);
+
+  const parentOptions = useMemo(() => categories
+    .filter((category) => getCategoryLevel(category) === selectedLevel - 1)
+    .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name, 'fa')),
+    [categories, getCategoryLevel, selectedLevel]);
+
+  const visibleCategories = useMemo(() => (viewMode === 'levels'
+    ? categories.filter((category) => getCategoryLevel(category) === selectedLevel)
+    : categories.filter((category) => parentId
+      ? String(category.parent ?? '') === parentId
+      : !category.parent))
+    .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name, 'fa')),
+    [categories, getCategoryLevel, parentId, selectedLevel, viewMode]);
+
+  useEffect(() => {
+    if (viewMode !== 'levels') return;
+    if (!parentOptions.some((category) => category._id === selectedParentId)) {
+      setSelectedParentId(parentOptions[0]?._id ?? '');
+    }
+  }, [parentOptions, selectedParentId, viewMode]);
 
   const activeCount = visibleCategories.filter((category) => category.isActive).length;
 
@@ -99,7 +146,7 @@ export default function CategoryManager({ parentId = null }: { parentId?: string
       name: form.name.trim(),
       slug: form.slug.trim().toLowerCase(),
       description: form.description.trim(),
-      ...(!editing ? { parent: parentId } : {}),
+      ...(!editing ? { parent: viewMode === 'levels' ? selectedParentId || null : parentId } : {}),
     };
 
     try {
@@ -171,25 +218,41 @@ export default function CategoryManager({ parentId = null }: { parentId?: string
             <Link href="/admin" className="hover:text-[#ff5a1f]">داشبورد</Link>
             <span>/</span>
             <Link href="/admin/groups" className="hover:text-[#ff5a1f]">دسته‌بندی‌ها</Link>
-            {parentCategory && <><span>/</span><span className="text-[#ff5a1f]">{parentCategory.name}</span></>}
+            {viewMode !== 'levels' && parentCategory && <><span>/</span><span className="text-[#ff5a1f]">{parentCategory.name}</span></>}
           </div>
           <h1 className="text-2xl font-extrabold text-[#17191d] dark:text-white">
-            {parentCategory ? 'زیر‌دسته‌های ' + parentCategory.name : 'مدیریت دسته‌بندی‌ها'}
+            {viewMode === 'levels' ? 'مدیریت زیرگروه‌ها' : parentCategory ? 'زیر‌دسته‌های ' + parentCategory.name : 'مدیریت گروه‌ها'}
           </h1>
           <p className="mt-2 text-xs text-[#8d949e] dark:text-white/45">
-            {parentCategory
-              ? 'زیر‌دسته‌های این بخش را مدیریت کنید یا وارد سطح بعدی شوید.'
-              : 'دسته‌بندی‌های اصلی و ساختار چندسطحی محصولات را مدیریت کنید.'}
+            {viewMode === 'levels' ? 'دسته‌ها را بر اساس سطح ساختار بررسی کنید و محصولات هر دسته را جداگانه مدیریت کنید.' : parentCategory ? 'زیر‌دسته‌های این بخش را مدیریت کنید یا وارد سطح بعدی شوید.' : 'فقط گروه‌های اصلی بدون والد در این صفحه نمایش داده می‌شوند.'}
           </p>
         </div>
         <button
           type="button"
           onClick={openCreate}
-          className="inline-flex h-11 items-center justify-center rounded-xl bg-[#ff5a1f] px-5 text-xs font-bold text-white"
+          disabled={viewMode === 'levels' && parentOptions.length === 0}
+          className="inline-flex h-11 items-center justify-center rounded-xl bg-[#ff5a1f] px-5 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-40"
         >
-          افزودن {parentCategory ? 'زیر‌دسته' : 'دسته‌بندی'}
+          افزودن {viewMode === 'levels' ? 'زیرگروه' : parentCategory ? 'زیر‌دسته' : 'گروه'}
         </button>
       </header>
+
+      {viewMode === 'levels' && (
+        <section className="rounded-2xl border border-[#e9ebef] bg-white p-4 dark:border-white/10 dark:bg-[#20242c]">
+          <h2 className="text-xs font-bold text-[#303740] dark:text-white">سطح دسته‌بندی</h2>
+          <p className="mt-1 text-[10px] text-[#9299a3]">تب‌ها بر اساس عمق واقعی دسته‌ها ساخته شده‌اند.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {categoryLevels.map((level) => <button key={level} type="button" onClick={() => setSelectedLevel(level)} className={selectedLevel === level ? 'rounded-xl bg-[#ff5a1f] px-4 py-2.5 text-[11px] font-bold text-white' : 'rounded-xl border border-[#e7e9ed] px-4 py-2.5 text-[11px] font-semibold text-[#68717d] dark:border-white/10 dark:text-white/65'}>سطح {level.toLocaleString('fa-IR')}</button>)}
+          </div>
+          <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
+            <label htmlFor="category-level-parent" className="text-[10px] font-semibold text-[#68717d] dark:text-white/60">والد این سطح:</label>
+            <select id="category-level-parent" value={selectedParentId} onChange={(event) => setSelectedParentId(event.target.value)} className="h-10 min-w-0 rounded-xl border border-[#e7e9ed] bg-white px-3 text-xs dark:border-white/10 dark:bg-[#1d222a] dark:text-white sm:min-w-[260px]">
+              {parentOptions.length === 0 && <option value="">والدی در سطح قبل وجود ندارد</option>}
+              {parentOptions.map((category) => <option key={category._id} value={category._id}>{getCategoryPath(category)}</option>)}
+            </select>
+          </div>
+        </section>
+      )}
 
       <div className="grid gap-3 sm:grid-cols-3">
         <div className="rounded-2xl border border-[#e9ebef] bg-white p-4 dark:border-white/10 dark:bg-[#20242c]">
@@ -225,7 +288,7 @@ export default function CategoryManager({ parentId = null }: { parentId?: string
           <table className="w-full min-w-[850px] border-separate border-spacing-0 text-right">
             <thead>
               <tr className="bg-[#f7f8fa] text-[10px] text-[#9299a3] dark:bg-white/[0.035]">
-                {['عنوان دسته‌بندی', 'نامک (Slug)', 'زیر‌دسته‌ها', 'وضعیت', 'مدیریت محصولات', 'عملیات'].map((label) => (
+                {['عنوان دسته‌بندی', ...(viewMode === 'levels' ? ['سطح و مسیر والد'] : []), 'نامک (Slug)', 'زیر‌دسته‌ها', 'وضعیت', 'مدیریت محصولات', 'عملیات'].map((label) => (
                   <th key={label} className="border-b border-[#edf0f3] px-4 py-3 font-semibold dark:border-white/10">{label}</th>
                 ))}
               </tr>
@@ -233,7 +296,7 @@ export default function CategoryManager({ parentId = null }: { parentId?: string
             <tbody>
               {loading && Array.from({ length: 4 }).map((_, index) => (
                 <tr key={index}>
-                  {Array.from({ length: 6 }).map((__, cell) => (
+                  {Array.from({ length: viewMode === 'levels' ? 7 : 6 }).map((__, cell) => (
                     <td key={cell} className="border-b border-[#f0f1f3] px-4 py-4 dark:border-white/[0.06]">
                       <div className="h-8 animate-pulse rounded-lg bg-[#eef0f3] dark:bg-white/[0.07]" />
                     </td>
@@ -248,6 +311,7 @@ export default function CategoryManager({ parentId = null }: { parentId?: string
                       <div className="font-bold text-[#343a43] dark:text-white/85">{category.name}</div>
                       {category.description && <p className="mt-1 max-w-xs truncate text-[9px] text-[#9299a3]">{category.description}</p>}
                     </td>
+                    {viewMode === 'levels' && <td className="border-b border-[#f0f1f3] px-4 py-4 dark:border-white/[0.06]"><span className="font-semibold text-[#e94b12] dark:text-[#ff8c63]">سطح {getCategoryLevel(category).toLocaleString('fa-IR')}</span><p className="mt-1 max-w-xs truncate text-[9px] text-[#9299a3]">{getCategoryPath(category)}</p></td>}
                     <td dir="ltr" className="border-b border-[#f0f1f3] px-4 py-4 font-mono text-[10px] text-[#9299a3] dark:border-white/[0.06]">{category.slug}</td>
                     <td className="border-b border-[#f0f1f3] px-4 py-4 text-[#59616c] dark:border-white/[0.06]">
                       <Link href={'/admin/subgroups?parent=' + category._id} className="font-semibold text-[#e94b12] hover:underline dark:text-[#ff8c63]">
@@ -275,7 +339,7 @@ export default function CategoryManager({ parentId = null }: { parentId?: string
                 );
               })}
               {!loading && visibleCategories.length === 0 && (
-                <tr><td colSpan={6} className="px-4 py-14 text-center text-xs text-[#9299a3]">در این سطح دسته‌بندی‌ای ثبت نشده است.</td></tr>
+                <tr><td colSpan={viewMode === 'levels' ? 7 : 6} className="px-4 py-14 text-center text-xs text-[#9299a3]">در این سطح دسته‌بندی‌ای ثبت نشده است.</td></tr>
               )}
             </tbody>
           </table>
@@ -294,6 +358,7 @@ export default function CategoryManager({ parentId = null }: { parentId?: string
               </div>
               <button type="button" disabled={saving} onClick={() => setModalOpen(false)} className="text-2xl text-[#9299a3]">×</button>
             </div>
+            {!editing && viewMode === 'levels' && <label className="mb-4 block space-y-2 text-[10px] font-semibold text-[#68717d] dark:text-white/60">گروه والد <span className="text-rose-500">*</span><select required value={selectedParentId} onChange={(event) => setSelectedParentId(event.target.value)} className={inputClass}><option value="">انتخاب گروه والد</option>{parentOptions.map((category) => <option key={category._id} value={category._id}>{getCategoryPath(category)}</option>)}</select></label>}
             <label className="mb-4 block space-y-2 text-[10px] font-semibold text-[#68717d] dark:text-white/60">
               عنوان فارسی <span className="text-rose-500">*</span>
               <input required minLength={2} maxLength={100} value={form.name} onChange={(event) => setForm((value) => ({ ...value, name: event.target.value }))} className={inputClass} placeholder="مثلاً لپ‌تاپ" />
