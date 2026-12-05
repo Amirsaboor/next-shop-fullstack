@@ -5,19 +5,30 @@ import { useRequestClient } from '@/hooks/use-request-client';
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 
 type MenuLocation = 'header' | 'footer';
+type MenuTargetType = 'category' | 'brand' | 'page' | 'custom';
 type MenuItem = {
   _id?: string;
   label: string;
+  targetType: MenuTargetType;
+  targetId?: string;
   href: string;
   target: '_self' | '_blank';
   isActive: boolean;
   children: MenuItem[];
 };
 type MenuData = Record<MenuLocation, MenuItem[]>;
-type ItemForm = Pick<MenuItem, 'label' | 'href' | 'target' | 'isActive'>;
+type MenuOption = { id: string; label: string; href: string };
+type ItemForm = {
+  label: string;
+  targetType: MenuTargetType;
+  targetId: string;
+  href: string;
+  target: '_self' | '_blank';
+  isActive: boolean;
+};
 
 const emptyMenus: MenuData = { header: [], footer: [] };
-const emptyForm: ItemForm = { label: '', href: '', target: '_self', isActive: true };
+const emptyForm: ItemForm = { label: '', targetType: 'custom', targetId: '', href: '', target: '_self', isActive: true };
 const inputClass = 'h-11 w-full rounded-xl border border-[#e5e0d7] bg-white px-3 text-xs text-[#252a2d] outline-none transition placeholder:text-[#b0aca3] focus:border-[#ff9b78] focus:ring-3 focus:ring-[#ff5a1f]/10 dark:border-white/10 dark:bg-[#202526] dark:text-white dark:placeholder:text-white/25';
 const fieldClass = 'block space-y-2 text-[10px] font-semibold text-[#77766f] dark:text-white/60';
 
@@ -58,6 +69,9 @@ function ensureItemIds(items: MenuItem[]): MenuItem[] {
   return items.map((item) => ({
     ...item,
     _id: item._id || createId(),
+    targetType: item.targetType ?? 'custom',
+    targetId: item.targetId ?? undefined,
+    href: item.href ?? '',
     children: ensureItemIds(item.children ?? []),
   }));
 }
@@ -74,6 +88,8 @@ export default function MenusPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [parentId, setParentId] = useState<string | null>(null);
   const [form, setForm] = useState<ItemForm>(emptyForm);
+  const [options, setOptions] = useState<MenuOption[]>([]);
+  const [optionsLoading, setOptionsLoading] = useState(false);
 
   const loadMenus = useCallback(async () => {
     setLoading(true);
@@ -94,6 +110,32 @@ export default function MenusPage() {
 
   useEffect(() => { void loadMenus(); }, [loadMenus]);
 
+  useEffect(() => {
+    if (!modalOpen || form.targetType === 'custom') {
+      setOptions([]);
+      return;
+    }
+
+    let isCurrent = true;
+    setOptionsLoading(true);
+
+    void request<MenuOption[]>({
+      url: '/api/admin/menus/options?type=' + form.targetType,
+      errorTitle: 'دریافت مقصدهای منو',
+    }).then((result) => {
+      if (isCurrent) setOptions(result?.data ?? []);
+    }).catch((reason) => {
+      if (isCurrent) {
+        setOptions([]);
+        setError(reason instanceof Error ? reason.message : 'دریافت مقصدها ناموفق بود.');
+      }
+    }).finally(() => {
+      if (isCurrent) setOptionsLoading(false);
+    });
+
+    return () => { isCurrent = false; };
+  }, [modalOpen, form.targetType, request]);
+
   const items = menus[location];
 
   function openCreate(targetParentId: string | null = null) {
@@ -107,20 +149,39 @@ export default function MenusPage() {
   function openEdit(item: MenuItem) {
     setEditingId(item._id ?? null);
     setParentId(null);
-    setForm({ label: item.label, href: item.href, target: item.target, isActive: item.isActive });
+    setForm({
+      label: item.label,
+      targetType: item.targetType ?? 'custom',
+      targetId: item.targetId ?? '',
+      href: item.href ?? '',
+      target: item.target,
+      isActive: item.isActive,
+    });
     setError('');
     setModalOpen(true);
   }
 
   function submitItem(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const selectedOption = options.find((option) => option.id === form.targetId);
+    if (form.targetType !== 'custom' && !form.targetId) {
+      setError('یک مقصد از فهرست انتخاب کنید.');
+      return;
+    }
+
+    const itemData = {
+      ...form,
+      targetId: form.targetType === 'custom' ? undefined : form.targetId,
+      href: form.targetType === 'custom' ? form.href : selectedOption?.href ?? '',
+    };
+
     if (editingId) {
       setMenus((current) => ({
         ...current,
-        [location]: updateItem(current[location], editingId, (item) => ({ ...item, ...form })),
+        [location]: updateItem(current[location], editingId, (item) => ({ ...item, ...itemData })),
       }));
     } else {
-      const newItem: MenuItem = { ...form, _id: createId(), children: [] };
+      const newItem: MenuItem = { ...itemData, _id: createId(), children: [] };
       setMenus((current) => ({
         ...current,
         [location]: appendItem(current[location], parentId, newItem),
@@ -235,7 +296,31 @@ export default function MenusPage() {
             <div className="mb-5 flex items-start justify-between"><div><p className="text-[10px] font-bold text-[#ff5a1f]">{location === 'header' ? 'منوی هدر' : 'منوی فوتر'}</p><h2 className="mt-1 text-lg font-black">{editingId ? 'ویرایش آیتم منو' : parentId ? 'افزودن زیرمنو' : 'افزودن آیتم منو'}</h2></div><button type="button" onClick={() => setModalOpen(false)} aria-label="بستن" className="rounded-lg p-2 text-[#85877f] hover:bg-[#efede8] dark:hover:bg-white/[0.06]"><AppIcon name="close" /></button></div>
             <div className="space-y-4">
               <label className={fieldClass}>عنوان نمایشی<input required maxLength={80} autoFocus value={form.label} onChange={(event) => setForm((current) => ({ ...current, label: event.target.value }))} placeholder="مثلاً محصولات" className={inputClass} /></label>
-              <label className={fieldClass}>آدرس لینک<input required maxLength={500} value={form.href} onChange={(event) => setForm((current) => ({ ...current, href: event.target.value }))} placeholder="/products یا https://example.com" className={inputClass} dir="ltr" /></label>
+              <label className={fieldClass}>نوع مقصد
+                <select value={form.targetType} onChange={(event) => setForm((current) => ({ ...current, targetType: event.target.value as MenuTargetType, targetId: '', href: '' }))} className={inputClass}>
+                  <option value="category">دسته‌بندی</option>
+                  <option value="brand">برند</option>
+                  <option value="page">صفحه ثابت منتشرشده</option>
+                  <option value="custom">لینک سفارشی</option>
+                </select>
+              </label>
+              {form.targetType === 'custom' ? (
+                <label className={fieldClass}>آدرس لینک
+                  <input required maxLength={500} value={form.href} onChange={(event) => setForm((current) => ({ ...current, href: event.target.value }))} placeholder="/products یا https://example.com" className={inputClass} dir="ltr" />
+                </label>
+              ) : (
+                <label className={fieldClass}>انتخاب مقصد
+                  <select required value={form.targetId} onChange={(event) => {
+                    const selected = options.find((option) => option.id === event.target.value);
+                    setForm((current) => ({ ...current, targetId: event.target.value, href: selected?.href ?? '', label: selected?.label ?? current.label }));
+                  }} className={inputClass} disabled={optionsLoading}>
+                    <option value="">{optionsLoading ? 'در حال دریافت فهرست...' : 'یک مورد انتخاب کنید'}</option>
+                    {options.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
+                  </select>
+                  {form.targetId && <span dir="ltr" className="block rounded-lg bg-[#f0eee8] px-3 py-2 text-left font-mono text-[10px] text-[#77766f] dark:bg-white/[0.05] dark:text-white/50">{options.find((option) => option.id === form.targetId)?.href ?? form.href}</span>}
+                  {!optionsLoading && options.length === 0 && <span className="text-[10px] font-medium text-amber-600">مورد فعالی برای این نوع مقصد پیدا نشد.</span>}
+                </label>
+              )}
               <label className={fieldClass}>نحوه باز شدن لینک<select value={form.target} onChange={(event) => setForm((current) => ({ ...current, target: event.target.value as ItemForm['target'] }))} className={inputClass}><option value="_self">همان تب</option><option value="_blank">تب جدید</option></select></label>
               <label className="flex items-center gap-2 text-xs text-[#555d68] dark:text-white/70"><input type="checkbox" checked={form.isActive} onChange={(event) => setForm((current) => ({ ...current, isActive: event.target.checked }))} className="h-4 w-4 accent-[#ff5a1f]" /> این آیتم فعال باشد</label>
             </div>
